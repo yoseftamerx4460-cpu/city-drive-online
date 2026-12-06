@@ -9,6 +9,8 @@ const FLOOR_H: = 3.4
 const BAY_W: = 3.6
 const RIVER_W: = 150.0
 const MEDIAN_W: = 2.0
+const SHOWROOM_I: = 6
+const SHOWROOM_J: = 1
 
 
 const D_RES: = "res"
@@ -326,6 +328,9 @@ func _build_block(i: int, j: int) -> void :
 	add_box("sidewalk", Vector3(cx, 0.06, cz), Vector3(sw, 0.24, sw), 4.0)
 	_add_collision(Vector3(cx, 0.06, cz), Vector3(sw, 0.24, sw))
 	if dist_name == D_PLAZA or dist_name == D_PARK:
+		return
+	if i == SHOWROOM_I and j == SHOWROOM_J:
+		# reserved for the showroom: the site has to be clear, not built over
 		return
 	match dist_name:
 		D_DOWN:

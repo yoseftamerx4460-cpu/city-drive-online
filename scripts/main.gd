@@ -11,6 +11,7 @@ const PlacesScript = preload("res://scripts/places.gd")
 const DialogScript = preload("res://scripts/dialog.gd")
 const IntroScript = preload("res://scripts/intro.gd")
 const MapScript = preload("res://scripts/map.gd")
+const Showroom = preload("res://scripts/showroom.gd")
 const PropsScript = preload("res://scripts/properties.gd")
 const LifeScript = preload("res://scripts/life.gd")
 
@@ -41,6 +42,7 @@ func _ready() -> void :
 	city = CityScript.new()
 	add_child(city)
 	city.build(Spec.WORLD_SEED)
+	_place_showroom()
 	var font: Font = load("res://assets/fonts/NotoSansArabic-Regular.ttf")
 	places = PlacesScript.new()
 	add_child(places)
@@ -154,6 +156,8 @@ func _ready() -> void :
 		await _run_padshot()
 	elif "--kitpreview" in args:
 		await _run_kitpreview()
+	elif "--showroomshot" in args:
+		await _run_showroomshot()
 	elif "--driveframes" in args:
 		await _run_driveframes()
 	elif "--citytest" in args:
@@ -1584,3 +1588,53 @@ func _kit_aabb(n: Node) -> String:
 	if not found:
 		return "empty"
 	return "size %.1f x %.1f x %.1f" % [mx.x - mn.x, mx.y - mn.y, mx.z - mn.z]
+
+
+var showroom: Node3D = null
+var showroom_front_z: = 0.0
+
+## The one showroom, on a commercial block, facing the street.
+func _place_showroom() -> void :
+	var i: = 6
+	var j: = 1
+	var cx: float = city.road_x(i) + 8.0 + 52.0
+	var cz: float = city.road_x(j) + 8.0 + 52.0
+	showroom_front_z = cz - 52.0 + 14.0
+	var cars: Array = []
+	for path in ["res://assets/models/_scn/sedan.scn", "res://assets/models/_scn/taxi.scn", "res://assets/models/_scn/player_sedan.scn"]:
+		var ps: PackedScene = load(path)
+		if ps != null:
+			cars.append(ps)
+		else:
+			print("SHOWROOM missing car scene ", path)
+	showroom = Showroom.new()
+	showroom.name = "Showroom"
+	add_child(showroom)
+	showroom.build(Vector3(cx, 0.0, 0.0), showroom_front_z, 43.0, cars)
+	print("SHOWROOM built at x=", cx, " front_z=", showroom_front_z, " cars=", cars.size())
+
+func _run_showroomshot() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/sr")
+	game_active = true
+	player.frozen = true
+	var cx: float = city.road_x(6) + 8.0 + 52.0
+	var shots: = [
+		["street", Vector3(cx + 26.0, 3.0, showroom_front_z + 46.0), Vector3(cx, 4.6, showroom_front_z)],
+		["door", Vector3(cx - 1.0, 1.7, showroom_front_z + 9.0), Vector3(cx, 1.9, showroom_front_z - 6.0)],
+		["inside", Vector3(cx - 3.0, 1.9, showroom_front_z - 1.5), Vector3(cx + 6.0, 1.6, showroom_front_z - 14.0)],
+	]
+	for sh in shots:
+		var c: = Camera3D.new()
+		c.far = 2000.0
+		c.fov = 62.0
+		add_child(c)
+		c.global_position = sh[1]
+		c.look_at(sh[2], Vector3.UP)
+		c.current = true
+		for k in range(16):
+			await get_tree().process_frame
+		RenderingServer.force_draw(false)
+		get_viewport().get_texture().get_image().save_png("/tmp/sr/%s.png" % sh[0])
+		c.queue_free()
+		await get_tree().process_frame
+	get_tree().quit()
