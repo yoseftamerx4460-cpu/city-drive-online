@@ -175,6 +175,8 @@ func _ready() -> void :
 		await _run_driveframes()
 	elif "--citytest" in args:
 		_run_citytest()
+	elif "--srquick" in args:
+		await _run_srquick()
 	elif "--carone" in args:
 		await _run_carone()
 	elif "--carsheet" in args:
@@ -2089,3 +2091,76 @@ func _run_carone() -> void :
 	get_viewport().get_texture().get_image().save_png("/tmp/carone/%s.png" % id)
 	print("CARONE done ", id)
 	get_tree().quit()
+
+
+func _run_srquick() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/srq")
+	game_active = false
+	hud.visible = false
+	map.visible = false
+	var cars: Array = []
+	for c in CarReg.by_tier("expensive"):
+		var ps: PackedScene = load(String(c["model"]))
+		if ps == null:
+			continue
+		var n: Node3D = ps.instantiate()
+		n.set_meta("vendor", true)
+		n.set_meta("car_id", String(c["id"]))
+		n.set_meta("car_scale", float(c["scale"]))
+		n.set_meta("car_axis", String(c["axis"]))
+		cars.append(n)
+		if cars.size() >= 4:
+			break
+	# hide the city and every HUD canvas layer so the frame shows the hall and nothing else
+	city.visible = false
+	for n in get_children():
+		if n is CanvasLayer:
+			(n as CanvasLayer).visible = false
+	_hide_canvas(get_tree().root)
+	for li in [Vector3(-9.0, 4.2, -5.0), Vector3(0.0, 4.2, -5.0), Vector3(9.0, 4.2, -5.0)]:
+		var om: = OmniLight3D.new()
+		om.position = li
+		om.light_energy = 3.2
+		om.omni_range = 14.0
+		om.light_color = Color(1.0, 0.95, 0.85)
+		add_child(om)
+	# pavement under the hall, since there is no city in this mode
+	var ground: = MeshInstance3D.new()
+	var pm: = PlaneMesh.new()
+	pm.size = Vector2(160.0, 160.0)
+	ground.mesh = pm
+	var gmat: = StandardMaterial3D.new()
+	gmat.albedo_color = Color(0.34, 0.33, 0.31)
+	gmat.roughness = 0.95
+	ground.material_override = gmat
+	add_child(ground)
+	var sr: Node3D = Showroom.new()
+	add_child(sr)
+	sr.build(Vector3(0.0, 0.0, 0.0), 0.0, 43.0, cars)
+	print("SRQUICK cars=", cars.size())
+	var cam: = Camera3D.new()
+	cam.far = 400.0
+	cam.fov = 55.0
+	add_child(cam)
+	cam.global_position = Vector3(0.0, 3.4, 30.0)
+	cam.look_at(Vector3(0.0, 3.0, 0.0), Vector3.UP)
+	cam.current = true
+	for k in range(16):
+		await get_tree().process_frame
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/srq/outside.png")
+	cam.global_position = Vector3(-7.0, 2.0, -4.0)
+	cam.look_at(Vector3(4.0, 1.6, -9.0), Vector3.UP)
+	for k in range(12):
+		await get_tree().process_frame
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/srq/inside.png")
+	print("SRQUICK done")
+	get_tree().quit()
+
+
+func _hide_canvas(n: Node) -> void :
+	if n is CanvasLayer:
+		(n as CanvasLayer).visible = false
+	for c in n.get_children():
+		_hide_canvas(c)
