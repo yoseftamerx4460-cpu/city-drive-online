@@ -6,6 +6,7 @@ const CityScript = preload("res://scripts/city.gd")
 const LookScript = preload("res://scripts/look.gd")
 const CarScript = preload("res://scripts/car.gd")
 const PlayerScript = preload("res://scripts/player.gd")
+const WeaponRegScript = preload("res://scripts/weapon_registry.gd")
 const CamScript = preload("res://scripts/chase_cam.gd")
 const HudScript = preload("res://scripts/hud.gd")
 const Spec = preload("res://scripts/spec.gd")
@@ -180,6 +181,8 @@ func _ready() -> void :
 		await _run_carshow()
 	elif "--playershot" in args:
 		await _run_playershot()
+	elif "--gunwall" in args:
+		await _run_gunwall()
 	elif "--dressshot" in args:
 		await _run_dressshot()
 	elif "--chardbg" in args:
@@ -2266,6 +2269,61 @@ func _run_carall() -> void :
 		get_viewport().get_texture().get_image().save_png("/tmp/carall/%s.png" % String(c["id"]))
 		print("CARALL shot ", c["id"])
 	print("CARALL done")
+	get_tree().quit()
+
+
+func _run_gunwall() -> void :
+	game_active = false
+	hud.visible = false
+	if map != null:
+		map.set_process(false)
+		map.visible = false
+	_hide_canvas(get_tree().root)
+	var holder: Node3D = Node3D.new()
+	add_child(holder)
+	var i: int = 0
+	var cols: int = 8
+	var bad: Array = []
+	for g in WeaponRegScript.GUNS:
+		# an OBJ imports as a mesh, not as a scene
+		var res: Resource = load(String(g["model"]))
+		if res == null:
+			bad.append(String(g["id"]))
+			continue
+		var n: Node3D = Node3D.new()
+		var gm: MeshInstance3D = MeshInstance3D.new()
+		gm.mesh = res as Mesh
+		n.add_child(gm)
+		n.scale = Vector3.ONE * float(g["scale"])
+		var cx: float = float(i % cols) * 0.62
+		var cz: float = float(i / cols) * 0.75
+		holder.add_child(n)
+		n.position = Vector3(cx, 1.2, cz)
+		var ab: AABB = AABB()
+		var first: bool = true
+		for mi in n.find_children("*", "MeshInstance3D", true, false):
+			var m: MeshInstance3D = mi
+			if m.mesh == null:
+				continue
+			var a: AABB = m.global_transform * m.mesh.get_aabb()
+			ab = a if first else ab.merge(a)
+			first = false
+		if not first:
+			n.position.y += 1.35 - ab.position.y
+		i += 1
+	print("GUNWALL placed=", i, " failed=", bad)
+	var cam4: = Camera3D.new()
+	cam4.far = 400.0
+	cam4.fov = 40.0
+	add_child(cam4)
+	cam4.global_position = Vector3(2.2, 2.6, -3.4)
+	cam4.look_at(Vector3(2.2, 1.3, 2.6), Vector3.UP)
+	cam4.current = true
+	for k in range(6):
+		await get_tree().process_frame
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/gunwall.png")
+	print("GUNWALL saved")
 	get_tree().quit()
 
 
