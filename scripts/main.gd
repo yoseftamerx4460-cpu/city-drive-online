@@ -173,6 +173,8 @@ func _ready() -> void :
 		await _run_driveframes()
 	elif "--citytest" in args:
 		_run_citytest()
+	elif "--mapshot" in args:
+		await _run_mapshot()
 	elif "--cityshot" in args:
 		await _run_cityshot()
 	elif "--sweep" in args:
@@ -1912,4 +1914,17 @@ func _run_lodshot() -> void :
 		get_viewport().get_texture().get_image().save_png("/tmp/lod/after_%s.png" % pr[0])
 		print("LOD %s dist_to_block=%.1f %s" % [pr[0], bd, str(city.lod_stats())])
 		c.queue_free()
+	get_tree().quit()
+
+
+func _run_mapshot() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/shots6")
+	game_active = true
+	hud.visible = true
+	map.visible = true
+	player.global_position = Vector3(60, 0.2, -348)
+	await _frames(40)
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/shots6/minimap.png")
+	print("MAPSHOT done size=", get_viewport().get_texture().get_image().get_size())
 	get_tree().quit()
