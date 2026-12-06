@@ -177,6 +177,12 @@ func _ready() -> void :
 		_run_citytest()
 	elif "--carshow" in args:
 		await _run_carshow()
+	elif "--chardbg" in args:
+		await _run_chardbg()
+	elif "--cardbg" in args:
+		await _run_cardbg()
+	elif "--carswapall" in args:
+		await _run_carswapall()
 	elif "--carall" in args:
 		await _run_carall()
 	elif "--signtest" in args:
@@ -2259,6 +2265,134 @@ func _run_carall() -> void :
 	get_tree().quit()
 
 
+func _run_chardbg() -> void :
+	var pl: Node = player
+	print("CHARDBG player=", pl, " children=", pl.get_child_count() if pl != null else -1)
+	if pl == null:
+		get_tree().quit()
+		return
+	for mi in pl.find_children("*", "MeshInstance3D", true, false):
+		var m: MeshInstance3D = mi
+		print("CHARDBG node=", String(m.get_path()).replace(String(pl.get_path()), ""), " visible=", m.visible, " mesh=", m.mesh)
+		if m.mesh == null:
+			continue
+		for si in range(m.mesh.get_surface_count()):
+			var mat: Material = m.mesh.surface_get_material(si)
+			var line: String = "CHARDBG   surf" + str(si) + " mat=" + (mat.resource_path if mat != null else "<null>")
+			if mat is StandardMaterial3D:
+				var sm: StandardMaterial3D = mat
+				line += " albedo_tex=" + (sm.albedo_texture.resource_path if sm.albedo_texture != null else "<none>")
+				line += " albedo=" + str(sm.albedo_color)
+				line += " shading=" + str(sm.shading_mode)
+			print(line)
+		if m.material_override != null:
+			print("CHARDBG   override=", m.material_override.resource_path)
+	get_tree().quit()
+
+
+func _run_cardbg() -> void :
+	var uargs: = OS.get_cmdline_user_args()
+	var id: String = "casini-75"
+	for i in range(uargs.size()):
+		if uargs[i] == "--cardbg" and i + 1 < uargs.size():
+			id = uargs[i + 1]
+	var c: Dictionary = CarReg.get_car(id)
+	print("DBG car ", id, " model=", c.get("model", "?"), " scale=", c.get("scale", 0), " axis=", c.get("axis", "?"), " wheel=", c.get("wheel", "?"))
+	var ps: PackedScene = load(String(c["model"]))
+	if ps == null:
+		print("DBG loadfail")
+		get_tree().quit()
+		return
+	var n: Node3D = ps.instantiate()
+	n.scale = Vector3.ONE * float(c["scale"])
+	if String(c["axis"]) == "x":
+		n.rotation_degrees.y = 90.0
+	add_child(n)
+	await get_tree().process_frame
+	var stack: Array = [n]
+	var count: int = 0
+	while not stack.is_empty() and count < 80:
+		var x: Node = stack.pop_back()
+		count += 1
+		var line: String = "DBG   " + String(x.get_path()).replace(String(n.get_path()), "")
+		line += "  [" + x.get_class() + "]"
+		if x is MeshInstance3D:
+			var mi: MeshInstance3D = x
+			if mi.mesh == null:
+				line += " mesh=null"
+			else:
+				var ab: AABB = mi.global_transform * mi.mesh.get_aabb()
+				line += " aabb=" + str(ab.size.snapped(Vector3(0.01, 0.01, 0.01))) + " min_y=" + str(snappedf(ab.position.y, 0.001))
+		if x is Node3D:
+			var n3: Node3D = x
+			line += " pos=" + str(n3.position.snapped(Vector3(0.01, 0.01, 0.01))) + " scl=" + str(n3.scale.snapped(Vector3(0.01, 0.01, 0.01)))
+		print(line)
+		for ch in x.get_children():
+			stack.append(ch)
+	print("DBG total_nodes=", count)
+	get_tree().quit()
+
+
+func _run_carswapall() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/carswap")
+	game_active = false
+	hud.visible = false
+	if map != null:
+		map.set_process(false)
+		map.visible = false
+	if hud != null:
+		hud.set_process(false)
+	_hide_canvas(get_tree().root)
+	var cam: = Camera3D.new()
+	cam.far = 800.0
+	cam.fov = 50.0
+	add_child(cam)
+	var cp: Vector3 = car.global_position
+	cam.global_position = cp + Vector3(5.4, 2.0, 6.0)
+	cam.look_at(cp + Vector3(0.0, 0.55, 0.0), Vector3.UP)
+	cam.current = true
+	var only: String = "all"
+	var uargs: = OS.get_cmdline_user_args()
+	for i in range(uargs.size()):
+		if uargs[i] == "--carswapall" and i + 1 < uargs.size():
+			only = uargs[i + 1]
+	for c in CarReg.CARS:
+		var id: String = String(c["id"])
+		if only != "all" and id != only:
+			continue
+		car.use_registry_car(id)
+		for k in range(4):
+			await get_tree().process_frame
+		# measure: tyre bottoms and body bottom against the road under the car
+		var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+		var from: Vector3 = car.global_position + Vector3(0.0, 12.0, 0.0)
+		var q: = PhysicsRayQueryParameters3D.create(from, from - Vector3(0.0, 24.0, 0.0))
+		var hit: Dictionary = space.intersect_ray(q)
+		var gy: float = float(hit["position"].y) if not hit.is_empty() else 0.0
+		var tyre_min: float = 99.0
+		for w in car.vendor_wheels:
+			var wn: Node3D = w["n"] as Node3D
+			for mi in wn.find_children("*", "MeshInstance3D", true, false):
+				var m3: MeshInstance3D = mi
+				if m3.mesh == null:
+					continue
+				var ab: AABB = m3.global_transform * m3.mesh.get_aabb()
+				tyre_min = minf(tyre_min, ab.position.y)
+		var body_min: float = 99.0
+		if car.vendor_node != null:
+			for mi in car.vendor_node.find_children("*", "MeshInstance3D", true, false):
+				var m4: MeshInstance3D = mi
+				if m4.mesh == null:
+					continue
+				var ab2: AABB = m4.global_transform * m4.mesh.get_aabb()
+				body_min = minf(body_min, ab2.position.y)
+		print("SWAPSHOT ", id, " ground_y=", snappedf(gy, 0.001), " tyre_min=", snappedf(tyre_min, 0.001), " gap=", snappedf(tyre_min - gy, 0.001), " body_below_tyre=", snappedf(tyre_min - body_min, 0.001))
+		RenderingServer.force_draw(false)
+		get_viewport().get_texture().get_image().save_png("/tmp/carswap/%s.png" % id)
+	print("SWAPALL done")
+	get_tree().quit()
+
+
 func _run_carshow() -> void :
 	DirAccess.make_dir_recursive_absolute("/tmp/carshow")
 	game_active = true
@@ -2288,4 +2422,24 @@ func _run_carshow() -> void :
 	RenderingServer.force_draw(false)
 	get_viewport().get_texture().get_image().save_png("/tmp/carshow/%s.png" % id)
 	print("CARSHOW done ", id, " wheels=", car.vendor_wheels.size())
+	var w0: Node3D = car.vendor_wheels[0]["n"] as Node3D
+	var b0: Basis = w0.transform.basis
+	car.linear_velocity = - car.global_transform.basis.z * 12.0
+	for k in range(24):
+		await get_tree().process_frame
+	var ang: float = b0.get_rotation_quaternion().angle_to(w0.transform.basis.get_rotation_quaternion())
+	print("CARSHOW spin=", car.vendor_spin, " wheel_delta_rad=", ang, " speed=", car.linear_velocity.length())
+	# hold accelerate + steer right so the front wheels are visibly turned in the frame
+	Input.action_press("accelerate")
+	Input.action_press("steer_right")
+	for k in range(30):
+		await get_tree().process_frame
+	print("CARSHOW steering=", car.steering, " speed2=", car.linear_velocity.length())
+	# follow-cam: put the camera beside the moving car (the game camera owns the frame, so drive it)
+	var cb: Basis = car.global_transform.basis
+	cam.global_position = car.global_position + cb * Vector3(4.2, 1.9, 5.4)
+	cam.look_at(car.global_position + Vector3(0, 0.7, 0), Vector3.UP)
+	cam.current = true
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/carshow/%s_moving.png" % id)
 	get_tree().quit()

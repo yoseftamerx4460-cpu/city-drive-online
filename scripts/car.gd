@@ -14,6 +14,11 @@ var auto_steer: = false
 var wheels: Array = []
 var vendor_node: Node3D = null
 var vendor_wheels: Array = []
+var vendor_extra_wheels: Array = []
+# in progress: generated wheels for the six cars with no wheel nodes, and hiding
+# baked shadow planes. Both are built but not right yet, so they stay off.
+const GEN_WHEELS: bool = false
+const HIDE_FLAT_PLANES: bool = false
 var vendor_spin: = 0.0
 var driver_rig: Node3D
 var player: Node = null
@@ -301,6 +306,11 @@ func use_registry_car(id: String) -> void :
 	if c.is_empty():
 		print("CARSWAP unknown id ", id)
 		return
+	for gw in vendor_extra_wheels:
+		var gn: Node = gw["pivot"] as Node
+		if is_instance_valid(gn):
+			gn.queue_free()
+	vendor_extra_wheels.clear()
 	var ps: PackedScene = load(String(c["model"]))
 	if ps == null:
 		print("CARSWAP loadfail ", id)
@@ -309,21 +319,228 @@ func use_registry_car(id: String) -> void :
 	n.scale = Vector3.ONE * float(c["scale"])
 	if String(c["axis"]) == "x":
 		n.rotation_degrees.y = 90.0
+	# some of these GLBs carry their own physics bodies; a body inside a moving
+	# car is simulated in world space and drifts out of the model, so swap each
+	# one for a plain Node3D that keeps the same transform and children.
+	for co in n.find_children("*", "CollisionObject3D", true, false):
+		var body: Node = co
+		var par: Node = body.get_parent()
+		if par == null:
+			continue
+		var plain: Node3D = Node3D.new()
+		plain.name = String(body.name) + "_vis"
+		plain.transform = (body as Node3D).transform
+		var idx: int = body.get_index()
+		par.remove_child(body)
+		par.add_child(plain)
+		par.move_child(plain, idx)
+		for ch3 in body.get_children():
+			body.remove_child(ch3)
+			plain.add_child(ch3)
+		body.queue_free()
 	add_child(n)
 	vendor_node = n
+	# hide the old body and its wheels: the vendor car replaces them
+	for ch in get_children():
+		if ch == n or ch == driver_rig:
+			continue
+		if ch is Node3D:
+			(ch as Node3D).visible = false
+	# drop the model so its lowest point sits where the physics wheels touch the road
+	var box: = AABB()
+	var first: = true
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var m2: MeshInstance3D = mi
+		if m2.mesh == null:
+			continue
+		var g2: AABB = m2.global_transform * m2.mesh.get_aabb()
+		if first:
+			box = g2
+			first = false
+		else:
+			box = box.merge(g2)
+	var bottom: float = - 0.3 - Spec.CAR_WHEEL_RADIUS
+	n.position.y += (global_position.y + bottom) - box.position.y
+	# centre the model on the car: some GLBs carry their parts far off to one side
+	var cinv: Transform3D = global_transform.affine_inverse()
+	var bc: AABB = AABB()
+	var bfirst: bool = true
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var m5: MeshInstance3D = mi
+		if m5.mesh == null:
+			continue
+		var g5: AABB = cinv * (m5.global_transform * m5.mesh.get_aabb())
+		if bfirst:
+			bc = g5
+			bfirst = false
+		else:
+			bc = bc.merge(g5)
+	if not bfirst:
+		n.position.x -= bc.get_center().x
+		n.position.z -= bc.get_center().z
 	vendor_wheels.clear()
 	var pre: String = String(c["wheel"])
 	if pre != "":
 		var stack: Array = [n]
 		while not stack.is_empty():
 			var x: Node = stack.pop_back()
-			if x is Node3D and String(x.name).begins_with(pre):
+			var is_w: bool = x is Node3D and String(x.name).begins_with(pre)
+			# only the topmost node of a wheel counts: the mesh children carry the
+			# same prefix and would be rotated twice
+			if is_w:
 				var nd: Node3D = x
-				var lp: Vector3 = n.to_local(nd.global_position)
-				vendor_wheels.append({"n": nd, "base": nd.transform.basis, "front": lp.z < 0.0})
-			for ch in x.get_children():
-				stack.append(ch)
-	print("CARSWAP ", id, " wheels=", vendor_wheels.size())
+				# spin about the wheel's centre, not about whatever origin the
+				# file uses: some wheels hang off a node with a non-uniform
+				# scale, and rotating that shears the wheel into blades
+				var wc: Vector3 = nd.global_position
+				var wb: AABB = AABB()
+				var wf: bool = true
+				for wm in nd.find_children("*", "MeshInstance3D", true, false):
+					var wmi2: MeshInstance3D = wm
+					if wmi2.mesh == null:
+						continue
+					var wab: AABB = wmi2.global_transform * wmi2.mesh.get_aabb()
+					if wf:
+						wb = wab
+						wf = false
+					else:
+						wb = wb.merge(wab)
+				if not wf:
+					wc = wb.get_center()
+				var gp: Transform3D = nd.global_transform
+				var wp: Node3D = Node3D.new()
+				var par2: Node = nd.get_parent()
+				par2.add_child(wp)
+				wp.global_transform = Transform3D(Basis(), wc)
+				par2.remove_child(nd)
+				wp.add_child(nd)
+				nd.transform = Transform3D(gp.basis, gp.origin - wc)
+				var lp: Vector3 = n.to_local(wc)
+				vendor_wheels.append({"n": wp, "base": Basis(), "front": lp.z < 0.0})
+			else:
+				for ch2 in x.get_children():
+					stack.append(ch2)
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var m6: MeshInstance3D = mi
+		if m6.mesh == null or not m6.visible:
+			continue
+		var ab6: AABB = m6.global_transform * m6.mesh.get_aabb()
+		if HIDE_FLAT_PLANES and ab6.size.y < 0.06 and maxf(ab6.size.x, ab6.size.z) > 1.6:
+			m6.visible = false
+			print("CARSWAP flat_hidden ", id, " ", String(m6.name), " size=", ab6.size.snapped(Vector3(0.01, 0.01, 0.01)))
+	if vendor_wheels.is_empty() and GEN_WHEELS:
+		_vendor_wheels_from_geometry(id, n)
+	print("CARSWAP ", id, " wheels=", vendor_wheels.size(), " extra=", vendor_extra_wheels.size(), " y=", n.position.y)
+
+func _vendor_wheels_from_geometry(id: String, n: Node3D) -> void :
+	var cands: Array = []
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var m: MeshInstance3D = mi
+		if m.mesh == null or not m.visible:
+			continue
+		var ab: AABB = global_transform.affine_inverse() * (m.global_transform * m.mesh.get_aabb())
+		var d: Array = [ab.size.x, ab.size.y, ab.size.z]
+		d.sort()
+		if float(d[1]) < 0.30 or float(d[1]) > 1.40:
+			continue
+		if absf(float(d[2]) - float(d[1])) > 0.16 * float(d[1]):
+			continue
+		if float(d[0]) > 0.60 * float(d[1]):
+			continue
+		cands.append({"mi": m, "c": ab.get_center(), "r": float(d[1]) * 0.5, "w": float(d[0])})
+	if cands.size() < 4:
+		print("CARSWAP nogen ", id, " cands=", cands.size(), " -> building wheels on the physics nodes")
+		_build_wheels_on_physics(id)
+		return
+	var cz: float = 0.0
+	var cx: float = 0.0
+	for k in cands:
+		cz += float(k["c"].z)
+		cx += float(k["c"].x)
+	cz /= float(cands.size())
+	cx /= float(cands.size())
+	var picked: Array = []
+	for k in cands:
+		var c: Vector3 = k["c"]
+		if absf(c.z - cz) > 0.30 and absf(c.x - cx) > 0.10:
+			picked.append(k)
+	if picked.size() < 4:
+		picked = cands
+	picked.sort_custom(func(a, b): return float(a["r"]) > float(b["r"]))
+	var four: Array = picked.slice(0, 4)
+	for k in four:
+		var mi2: MeshInstance3D = k["mi"]
+		var centre: Vector3 = global_transform * (k["c"] as Vector3)
+		mi2.visible = false
+		var pivot: Node3D = Node3D.new()
+		add_child(pivot)
+		pivot.global_position = centre
+		var spin: Node3D = Node3D.new()
+		pivot.add_child(spin)
+		var cyl: CylinderMesh = CylinderMesh.new()
+		cyl.top_radius = float(k["r"])
+		cyl.bottom_radius = float(k["r"])
+		cyl.height = maxf(float(k["w"]), 0.14)
+		cyl.radial_segments = 16
+		cyl.rings = 1
+		var wmi: MeshInstance3D = MeshInstance3D.new()
+		wmi.mesh = cyl
+		var mat: StandardMaterial3D = StandardMaterial3D.new()
+		var src: Material = null
+		if mi2.mesh.get_surface_count() > 0:
+			src = mi2.mesh.surface_get_material(0)
+		mat.albedo_color = Color(0.08, 0.08, 0.09)
+		mat.roughness = 0.85
+		if src is StandardMaterial3D:
+			var sm: StandardMaterial3D = src
+			if sm.albedo_texture != null:
+				mat.albedo_texture = sm.albedo_texture
+			else:
+				mat.albedo_color = sm.albedo_color
+			mat.roughness = sm.roughness
+		wmi.material_override = mat
+		wmi.rotation_degrees.z = 90.0
+		spin.add_child(wmi)
+		# the model's own wheel centre is already the right place: it sits in the
+		# arch, and the model is aligned to the road by its lowest point
+		pivot.global_position = centre
+		var lp: Vector3 = to_local(centre)
+		var is_front: bool = lp.z < 0.0
+		vendor_extra_wheels.append({"pivot": pivot, "spin": spin, "front": is_front, "r": float(k["r"])})
+		vendor_wheels.append({"n": spin, "base": spin.transform.basis, "front": is_front, "generated": true})
+	if not vendor_extra_wheels.is_empty():
+		print("CARSWAP gen ", id, " wheels=", vendor_extra_wheels.size(), " r=", vendor_extra_wheels[0]["r"])
+
+func _build_wheels_on_physics(id: String) -> void :
+	for w in wheels:
+		var vw: VehicleWheel3D = w
+		if vw == null:
+			continue
+		var r: float = Spec.CAR_WHEEL_RADIUS
+		var pivot: Node3D = Node3D.new()
+		add_child(pivot)
+		var c: Vector3 = vw.global_position
+		pivot.global_position = c
+		var spin: Node3D = Node3D.new()
+		pivot.add_child(spin)
+		var cyl: CylinderMesh = CylinderMesh.new()
+		cyl.top_radius = r
+		cyl.bottom_radius = r
+		cyl.height = 0.24
+		cyl.radial_segments = 16
+		cyl.rings = 1
+		var wmi: MeshInstance3D = MeshInstance3D.new()
+		wmi.mesh = cyl
+		var mat: StandardMaterial3D = StandardMaterial3D.new()
+		mat.albedo_color = Color(0.07, 0.07, 0.08)
+		mat.roughness = 0.9
+		wmi.material_override = mat
+		wmi.rotation_degrees.z = 90.0
+		spin.add_child(wmi)
+		var is_front: bool = vw.use_as_steering
+		vendor_extra_wheels.append({"pivot": pivot, "spin": spin, "front": is_front, "r": r})
+		vendor_wheels.append({"n": spin, "base": spin.transform.basis, "front": is_front, "generated": true})
+	print("CARSWAP physics_wheels ", id, " n=", vendor_extra_wheels.size())
 
 func _vendor_wheel_tick(delta: float) -> void :
 	if vendor_wheels.is_empty():
