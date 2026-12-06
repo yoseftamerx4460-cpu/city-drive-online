@@ -134,6 +134,11 @@ func _shopfront(st: Array, p: Vector3, mw: float, door: bool) -> void:
 	var g: Dictionary = st[SLOT_GLASS]
 	var col: Color = tint[SLOT_GLASS]
 	_q(g, Vector3(x0, yb, z), Vector3(x1, yb, z), Vector3(x1, yt, z), Vector3(x0, yt, z), Vector3(0, 0, 1), 2.0, true, col)
+	# dark backing 0.4 m behind the glass, so the ground floor reads as an interior
+	# instead of a window onto the sky (main, 6 Dec: hollow at street level)
+	var zb: float = z - 0.40
+	var bk: Dictionary = st[SLOT_ROOF]
+	_q(bk, Vector3(x0, yb, zb), Vector3(x1, yb, zb), Vector3(x1, yt, zb), Vector3(x0, yt, zb), Vector3(0, 0, 1), 1.0, true, tint[SLOT_ROOF])
 	_slab(st, Vector3(p.x, p.y + 0.17, p.z + 0.05), mw, 0.30, 0.34, 1.0, SLOT_TRIM)
 	_slab(st, Vector3(p.x, p.y + 2.95, p.z + 0.06), mw, 0.34, 0.30, 1.0, SLOT_TRIM)
 	if not door:
