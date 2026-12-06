@@ -2116,6 +2116,12 @@ func _run_srquick() -> void :
 	for n in get_children():
 		if n is CanvasLayer:
 			(n as CanvasLayer).visible = false
+	if map != null:
+		map.set_process(false)
+		map.visible = false
+	if hud != null:
+		hud.set_process(false)
+		hud.visible = false
 	_hide_canvas(get_tree().root)
 	for li in [Vector3(-9.0, 4.2, -5.0), Vector3(0.0, 4.2, -5.0), Vector3(9.0, 4.2, -5.0)]:
 		var om: = OmniLight3D.new()
