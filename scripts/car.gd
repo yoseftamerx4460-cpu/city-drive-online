@@ -233,15 +233,24 @@ func _physics_process(delta: float) -> void :
 
 	var speed: = linear_velocity.length()
 	var forward_speed: = linear_velocity.dot( - global_transform.basis.z)
-	var steer_lock: float = lerp(deg_to_rad(Spec.CAR_STEER_LOCK_DEG), deg_to_rad(Spec.CAR_STEER_HIGH_SPEED_DEG), clamp(speed / Spec.CAR_TOP_SPEED, 0.0, 1.0))
+	# Lock falls off faster than linearly with speed (curve, not constant) so the yaw rate
+	# drops as the car gets faster instead of peaking in the middle of the range.
+	var lock_ratio: float = clamp(speed / Spec.CAR_TOP_SPEED, 0.0, 1.0)
+	var steer_lock: float = lerp(deg_to_rad(Spec.CAR_STEER_LOCK_DEG), deg_to_rad(Spec.CAR_STEER_HIGH_SPEED_DEG), pow(lock_ratio, 0.35))
 	var steer_rate: float = Spec.CAR_STEER_RATE * (1.0 if stats == null else stats.steer_response_multiplier())
 
 
 	steering = move_toward(steering, - steer_in * steer_lock, delta * steer_rate)
 
 	var grip_mult: float = 1.0 if stats == null else stats.grip_multiplier()
+	# Lateral grip falls off with speed so the car understeers instead of pivoting on its tyres.
+	# Without this the yaw rate RISES with speed (measured 59 deg/s at 20 km/h, 87 deg/s at 95):
+	# the steering lock scales down but the tyres still bite, so the car spins at speed.
+	# A rear-only falloff was tried and made it worse (oversteer): symmetric falloff holds.
+	var speed_ratio: float = clamp(speed / Spec.CAR_TOP_SPEED, 0.0, 1.0)
+	var grip_speed: float = lerp(1.0, 0.32, speed_ratio)
 	for w in wheels:
-		(w as VehicleWheel3D).wheel_friction_slip = (Spec.CAR_FRONT_GRIP if w.use_as_steering else Spec.CAR_REAR_GRIP) * grip_mult
+		(w as VehicleWheel3D).wheel_friction_slip = (Spec.CAR_FRONT_GRIP if w.use_as_steering else Spec.CAR_REAR_GRIP) * grip_mult * grip_speed
 
 	if thr_in > 0.05:
 		engine_force = - drive_force(speed) * thr_in

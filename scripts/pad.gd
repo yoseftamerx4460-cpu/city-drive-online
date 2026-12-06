@@ -65,7 +65,7 @@ func _layout() -> void :
 	_steer_rect = Rect2(50.0, s.y - 230.0, 360.0, 200.0)
 	_stick_center = Vector2(200.0, s.y - 170.0)
 	_stick_origin = _stick_center
-	_exit = Vector2(s.x - 300.0, s.y - 300.0)
+	_exit = Vector2(s.x - 330.0, s.y - 340.0)
 	_ctrl.queue_redraw()
 
 func _input(event: InputEvent) -> void :
@@ -150,6 +150,11 @@ func _update() -> void :
 						move_vec = Vector2(move_vec.x, - move_vec.y)
 	_ctrl.queue_redraw()
 
+func _btn(at: Vector2, r: float, fill: Color, ring: Color) -> void :
+	_ctrl.draw_circle(at, r + 4.0, Color(0.0, 0.0, 0.0, 0.34))
+	_ctrl.draw_circle(at, r, fill)
+	_ctrl.draw_arc(at, r, 0, TAU, 40, ring, 3.5)
+
 func _label(text: String, at: Vector2, size: int, col: Color) -> void :
 	if _font == null:
 		return
@@ -162,40 +167,38 @@ func _draw_ui() -> void :
 	var white: = Color(1, 1, 1, 0.55)
 	if mode == "drive":
 		var r: = _steer_rect
-		_ctrl.draw_rect(Rect2(r.position, r.size), Color(1, 1, 1, 0.07), true)
-		var knob_x: = r.position.x + r.size.x * 0.5 + steer * r.size.x * 0.5
-		_ctrl.draw_circle(Vector2(knob_x, r.position.y + r.size.y * 0.5), 46.0, Color(1, 1, 1, 0.18))
-		_ctrl.draw_arc(Vector2(knob_x, r.position.y + r.size.y * 0.5), 46.0, 0, TAU, 24, Color(1, 1, 1, 0.35), 2.0)
-		_ctrl.draw_circle(_gas, 84.0, Color(0.25, 0.85, 0.45, 0.22))
-		_ctrl.draw_arc(_gas, 84.0, 0, TAU, 32, Color(0.4, 1.0, 0.6, 0.5), 3.0)
+		_ctrl.draw_rect(Rect2(r.position - Vector2(4, 4), r.size + Vector2(8, 8)), Color(0.0, 0.0, 0.0, 0.30), true)
+		_ctrl.draw_rect(r, Color(1, 1, 1, 0.10), true)
+		_ctrl.draw_rect(Rect2(r.position, Vector2(r.size.x, 3.0)), Color(1, 1, 1, 0.25), true)
+		_ctrl.draw_rect(Rect2(r.position + Vector2(0, r.size.y - 3.0), Vector2(r.size.x, 3.0)), Color(1, 1, 1, 0.25), true)
+		var knob_at: = Vector2(r.position.x + r.size.x * 0.5 + steer * r.size.x * 0.5, r.position.y + r.size.y * 0.5)
+		_ctrl.draw_circle(knob_at, 50.0, Color(0.0, 0.0, 0.0, 0.30))
+		_ctrl.draw_circle(knob_at, 44.0, Color(0.85, 0.90, 1.0, 0.55))
+		_ctrl.draw_arc(knob_at, 44.0, 0, TAU, 32, Color(1, 1, 1, 0.95), 4.0)
+		_btn(_gas, 84.0, Color(0.10, 0.45, 0.22, 0.55), Color(0.45, 1.0, 0.6, 0.95))
 		_label(Locale.t("btn_gas"), _gas, 26, white)
-		_ctrl.draw_circle(_brake, 64.0, Color(0.9, 0.3, 0.3, 0.2))
-		_ctrl.draw_arc(_brake, 64.0, 0, TAU, 32, Color(1.0, 0.5, 0.5, 0.45), 3.0)
+		_btn(_brake, 64.0, Color(0.45, 0.10, 0.10, 0.55), Color(1.0, 0.5, 0.5, 0.95))
 		_label(Locale.t("btn_brake"), _brake, 22, white)
-		_ctrl.draw_circle(_hand, 52.0, Color(1.0, 0.85, 0.3, 0.18))
-		_ctrl.draw_arc(_hand, 52.0, 0, TAU, 32, Color(1.0, 0.9, 0.4, 0.4), 2.0)
+		_btn(_hand, 52.0, Color(0.42, 0.34, 0.06, 0.55), Color(1.0, 0.9, 0.4, 0.9))
 		_label(Locale.t("btn_hand"), _hand, 18, white)
-		_ctrl.draw_circle(_exit, 54.0, Color(1.0, 0.85, 0.3, 0.18))
-		_ctrl.draw_arc(_exit, 54.0, 0, TAU, 32, Color(1.0, 0.9, 0.4, 0.45), 2.0)
+		_btn(_exit, 54.0, Color(0.42, 0.34, 0.06, 0.55), Color(1.0, 0.9, 0.4, 0.9))
 		_label(Locale.t("btn_exit"), _exit, 22, white)
 	else:
 
 		var base: Vector2 = _stick_origin if _touches.size() > 0 else _stick_center
-		_ctrl.draw_circle(base, _stick_radius, Color(1, 1, 1, 0.06))
-		_ctrl.draw_arc(base, _stick_radius, 0, TAU, 40, Color(1, 1, 1, 0.22), 2.0)
+		_ctrl.draw_circle(base, _stick_radius + 4.0, Color(0.0, 0.0, 0.0, 0.30))
+		_ctrl.draw_circle(base, _stick_radius, Color(1, 1, 1, 0.10))
+		_ctrl.draw_arc(base, _stick_radius, 0, TAU, 40, Color(1, 1, 1, 0.55), 3.0)
 		var knob: = base + Vector2(move_vec.x, - move_vec.y) * _stick_radius * 0.7
-		_ctrl.draw_circle(knob, 42.0, Color(1, 1, 1, 0.2))
-		_ctrl.draw_arc(knob, 42.0, 0, TAU, 28, Color(1, 1, 1, 0.4), 2.0)
+		_ctrl.draw_circle(knob, 46.0, Color(0.0, 0.0, 0.0, 0.30))
+		_ctrl.draw_circle(knob, 40.0, Color(1, 1, 1, 0.45))
+		_ctrl.draw_arc(knob, 40.0, 0, TAU, 32, Color(1, 1, 1, 0.9), 3.5)
 
-		_ctrl.draw_circle(_gas, 84.0, Color(0.25, 0.85, 0.45, 0.2 if not run_held else 0.34))
-		_ctrl.draw_arc(_gas, 84.0, 0, TAU, 32, Color(0.4, 1.0, 0.6, 0.5), 3.0)
+		_btn(_gas, 84.0, Color(0.10, 0.45, 0.22, 0.62 if run_held else 0.45), Color(0.45, 1.0, 0.6, 0.95))
 		_label(Locale.t("btn_run"), _gas, 26, white)
 
-		_ctrl.draw_circle(_brake, 64.0, Color(0.35, 0.6, 1.0, 0.2))
-		_ctrl.draw_arc(_brake, 64.0, 0, TAU, 32, Color(0.55, 0.75, 1.0, 0.45), 3.0)
+		_btn(_brake, 64.0, Color(0.14, 0.30, 0.55, 0.55), Color(0.55, 0.75, 1.0, 0.95))
 		_label(Locale.t("btn_jump"), _brake, 22, white)
 
-		var enter_col: = Color(1.0, 0.85, 0.3, 0.3) if _interact_tapped else Color(1.0, 0.85, 0.3, 0.18)
-		_ctrl.draw_circle(_hand, 62.0, enter_col)
-		_ctrl.draw_arc(_hand, 62.0, 0, TAU, 32, Color(1.0, 0.9, 0.4, 0.5), 2.0)
+		_btn(_hand, 62.0, Color(0.45, 0.34, 0.06, 0.55), Color(1.0, 0.9, 0.4, 0.95))
 		_label(Locale.t("btn_exit" if in_car else "btn_enter"), _hand, 20, white)

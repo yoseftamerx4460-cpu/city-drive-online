@@ -150,6 +150,10 @@ func _ready() -> void :
 		await _run_shopshot()
 	elif "--movetest" in args:
 		await _run_movetest()
+	elif "--padshot" in args:
+		await _run_padshot()
+	elif "--driveframes" in args:
+		await _run_driveframes()
 	elif "--citytest" in args:
 		_run_citytest()
 	elif "--cityshot" in args:
@@ -1423,10 +1427,12 @@ func _run_movetest() -> void :
 	# car: steer response on a clear road at two speeds, and camera lag
 	player.enter_car()
 	await _frames(30)
-	var sp: Vector3 = city.spawn_point()
-	for kmh in [20.0, 95.0]:
-		car.global_transform = Transform3D(Basis(), Vector3(sp.x, 1.0, sp.z))
-		car.rotation.y = 0.0
+	# a clear lane: one road centre offset by 4 m (roads have a 2 m median on the centre line)
+	var lane_x: float = city.road_x(4) + 4.0
+	var lane_z: float = - city.half + 40.0
+	for kmh in [20.0, 60.0, 95.0]:
+		car.global_transform = Transform3D(Basis(), Vector3(lane_x, 1.0, lane_z))
+		car.rotation.y = PI
 		var fwd: Vector3 = - car.global_transform.basis.z
 		car.linear_velocity = fwd * (kmh / 3.6)
 		car.angular_velocity = Vector3.ZERO
@@ -1437,20 +1443,25 @@ func _run_movetest() -> void :
 		await _frames(45)
 		var cd0: float = cam.global_position.distance_to(car.global_position)
 		pad.steer = 1.0
+		# settle first, then measure the steady state so the steering ramp is not in the number
+		for i in range(30):
+			await get_tree().physics_frame
 		var y0: float = car.rotation.y
 		var s_max: = 0.0
-		for i in range(36):
+		var v0: float = car.linear_velocity.length()
+		for i in range(30):
 			await get_tree().physics_frame
 			s_max = maxf(s_max, absf(car.steering))
 		var dy: float = rad_to_deg(wrapf(car.rotation.y - y0, -PI, PI))
 		var v_now: float = car.linear_velocity.length() * 3.6
-		print("CAR steer at ", int(kmh), " km/h: lock_deg=", snappedf(rad_to_deg(s_max), 1.0), " yaw_deg_in_0.6s=", snappedf(dy, 1.0), " yaw_rate_deg_s=", snappedf(dy / 0.6, 1.0), " speed_after=", snappedf(v_now, 1.0), " km/h  cam_dist_m=", snappedf(cd0, 0.01))
+		var radius: float = (v0 + car.linear_velocity.length()) * 0.5 / maxf(absf(deg_to_rad(dy)) / 0.5, 0.001)
+		print("CAR steer at ", int(kmh), " km/h: lock_deg=", snappedf(rad_to_deg(s_max), 1.0), " yaw_rate_deg_s=", snappedf(dy / 0.5, 1.0), " radius_m=", snappedf(radius, 0.1), " speed_end=", snappedf(v_now, 1.0), " km/h  cam_dist_m=", snappedf(cd0, 0.01))
 		pad.steer = 0.0
 		pad.throttle = 0.0
 		await _frames(20)
 	# camera lag in a straight line at speed
-	car.global_transform = Transform3D(Basis(), Vector3(sp.x, 1.0, sp.z))
-	car.rotation.y = 0.0
+	car.global_transform = Transform3D(Basis(), Vector3(lane_x, 1.0, lane_z))
+	car.rotation.y = PI
 	car.linear_velocity = - car.global_transform.basis.z * 26.0
 	pad.throttle = 0.45
 	pad.steer = 0.0
@@ -1458,4 +1469,58 @@ func _run_movetest() -> void :
 	await _frames(60)
 	print("CAM straight 94 km/h: cam_dist_m=", snappedf(cam.global_position.distance_to(car.global_position), 0.01), " rest_m=", snappedf(Vector2(7.6, 3.3).length(), 0.01))
 	pad.throttle = 0.0
+	get_tree().quit()
+
+
+func _run_padshot() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/pad")
+	var pad: = get_node("/root/Pad")
+	game_active = true
+	pad.mode = "foot"
+	pad.in_car = false
+	pad._touches = {}
+	pad._update()
+	await _frames(30)
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/pad/foot.png")
+	pad.mode = "drive"
+	pad.in_car = true
+	pad.steer = 0.35
+	pad.throttle = 1.0
+	pad._update()
+	await _frames(20)
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/pad/drive.png")
+	get_tree().quit()
+
+func _run_driveframes() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/drive")
+	var pad: = get_node("/root/Pad")
+	game_active = true
+	pad.mode = "drive"
+	pad.in_car = true
+	player.enter_car()
+	var lane_x: float = city.road_x(4) + 4.0
+	var lane_z: float = - city.half + 40.0
+	car.global_transform = Transform3D(Basis(), Vector3(lane_x, 1.0, lane_z))
+	car.rotation.y = PI
+	car.linear_velocity = Vector3.ZERO
+	car.angular_velocity = Vector3.ZERO
+	cam.snap = true
+	pad.throttle = 1.0
+	pad.steer = 0.0
+	var shots: = 0
+	for step in range(6):
+		for i in range(30 if step == 0 else 24):
+			await get_tree().physics_frame
+		if step == 3:
+			pad.steer = 0.55
+		if step == 5:
+			pad.steer = -0.4
+		RenderingServer.force_draw(false)
+		get_viewport().get_texture().get_image().save_png("/tmp/drive/f%d.png" % shots)
+		shots += 1
+	pad.throttle = 0.0
+	pad.steer = 0.0
+	print("DRIVEFRAMES saved=", shots, " speed_kmh=", int(car.speed_kmh))
 	get_tree().quit()
