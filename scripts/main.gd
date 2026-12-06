@@ -175,6 +175,8 @@ func _ready() -> void :
 		await _run_driveframes()
 	elif "--citytest" in args:
 		_run_citytest()
+	elif "--carall" in args:
+		await _run_carall()
 	elif "--signtest" in args:
 		_run_signtest()
 	elif "--srquick" in args:
@@ -2202,4 +2204,54 @@ func _run_signtest() -> void :
 	for n in find_children("*", "Label3D", true, false):
 		var l: Label3D = n
 		print("SIGN text=", l.text, " pos=", l.global_position, " size=", l.font_size)
+	get_tree().quit()
+
+
+func _run_carall() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/carall")
+	game_active = false
+	hud.visible = false
+	map.visible = false
+	if map != null:
+		map.set_process(false)
+	if hud != null:
+		hud.set_process(false)
+	_hide_canvas(get_tree().root)
+	var pil: = MeshInstance3D.new()
+	var pb: = BoxMesh.new()
+	pb.size = Vector3(0.4, 6.0, 0.4)
+	pil.mesh = pb
+	var pm2: = StandardMaterial3D.new()
+	pm2.albedo_color = Color(1.0, 0.1, 0.8)
+	pm2.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pil.material_override = pm2
+	pil.position = Vector3( - 4.6, 3.0, -1.6)
+	add_child(pil)
+	var cam: = Camera3D.new()
+	cam.far = 400.0
+	cam.fov = 45.0
+	add_child(cam)
+	cam.global_position = Vector3(6.2, 2.4, 6.8)
+	cam.look_at(Vector3(0.0, 0.9, 0.0), Vector3.UP)
+	cam.current = true
+	var holder: = Node3D.new()
+	add_child(holder)
+	for c in CarReg.CARS:
+		for ch in holder.get_children():
+			ch.queue_free()
+		var ps: PackedScene = load(String(c["model"]))
+		if ps == null:
+			print("CARALL loadfail ", c["id"])
+			continue
+		var n: Node3D = ps.instantiate()
+		n.scale = Vector3.ONE * float(c["scale"])
+		if String(c["axis"]) == "x":
+			n.rotation_degrees.y = 90.0
+		holder.add_child(n)
+		for k in range(6):
+			await get_tree().process_frame
+		RenderingServer.force_draw(false)
+		get_viewport().get_texture().get_image().save_png("/tmp/carall/%s.png" % String(c["id"]))
+		print("CARALL shot ", c["id"])
+	print("CARALL done")
 	get_tree().quit()
