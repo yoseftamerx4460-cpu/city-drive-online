@@ -66,6 +66,7 @@ func _ready() -> void :
 	player = PlayerScript.new()
 	add_child(player)
 	player.global_position = spawn + Vector3(-2.6, -0.9, 1.2)
+	_wire_player_model()
 	player.set_car(car)
 	car.player = player
 	player.properties = props
@@ -177,6 +178,8 @@ func _ready() -> void :
 		_run_citytest()
 	elif "--carshow" in args:
 		await _run_carshow()
+	elif "--playershot" in args:
+		await _run_playershot()
 	elif "--chardbg" in args:
 		await _run_chardbg()
 	elif "--cardbg" in args:
@@ -205,7 +208,6 @@ func _ready() -> void :
 		await _run_trafftest()
 	elif "--carshot" in args:
 		await _run_carshot()
-	elif "--playershot" in args:
 		await _run_playershot()
 	elif "--inputtest" in args:
 		await _run_inputtest()
@@ -2391,6 +2393,53 @@ func _run_carswapall() -> void :
 		get_viewport().get_texture().get_image().save_png("/tmp/carswap/%s.png" % id)
 	print("SWAPALL done")
 	get_tree().quit()
+
+
+func _wire_player_model() -> void :
+	if player == null or player.rig == null:
+		print("PLAYERMODEL no rig")
+		return
+	var rig: Node3D = player.rig
+	var prim_min: float = 0.0
+	var have_prim: bool = false
+	for ch in rig.find_children("*", "MeshInstance3D", true, false):
+		var pm: MeshInstance3D = ch
+		if pm.mesh == null:
+			continue
+		var pa: AABB = pm.global_transform * pm.mesh.get_aabb()
+		prim_min = pa.position.y if not have_prim else minf(prim_min, pa.position.y)
+		have_prim = true
+	for ch in rig.find_children("*", "MeshInstance3D", true, false):
+		(ch as MeshInstance3D).visible = false
+	var ps: PackedScene = load("res://assets/models/people/person_Male.glb")
+	if ps == null:
+		print("PLAYERMODEL loadfail")
+		return
+	var m: Node3D = ps.instantiate()
+	rig.add_child(m)
+	var ab: AABB = AABB()
+	var first: bool = true
+	for mi in m.find_children("*", "MeshInstance3D", true, false):
+		var x: MeshInstance3D = mi
+		if x.mesh == null:
+			continue
+		var a2: AABB = x.global_transform * x.mesh.get_aabb()
+		ab = a2 if first else ab.merge(a2)
+		first = false
+	if ab.size.y > 0.01:
+		m.scale = Vector3.ONE * (1.8 / ab.size.y)
+	var ab2: AABB = AABB()
+	var first2: bool = true
+	for mi in m.find_children("*", "MeshInstance3D", true, false):
+		var x2: MeshInstance3D = mi
+		if x2.mesh == null:
+			continue
+		var a3: AABB = x2.global_transform * x2.mesh.get_aabb()
+		ab2 = a3 if first2 else ab2.merge(a3)
+		first2 = false
+	if not first2 and have_prim:
+		m.position.y += prim_min - ab2.position.y
+	print("PLAYERMODEL src_h=", snappedf(ab.size.y, 0.01), " scale=", snappedf(m.scale.y, 0.001), " foot_shift=", snappedf(m.position.y, 0.001), " prim_min=", snappedf(prim_min, 0.01))
 
 
 func _run_carshow() -> void :
