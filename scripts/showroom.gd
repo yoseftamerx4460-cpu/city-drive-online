@@ -125,7 +125,7 @@ func build(c: Vector3, front_z: float, width: float, cars: Array) -> void:
 		add_child(ol2)
 
 	# --- the street face: glass with one doorway ----------------------------
-	var glass: = _mat(Color(0.20, 0.26, 0.32), 0.09, 0.0, 0.62)
+	var glass: = _mat(Color(0.13, 0.17, 0.21), 0.22, 0.0, 0.62)
 	var frame: = _mat(Color(0.11, 0.12, 0.13), 0.5, 0.6)
 	var door_l: float = c.x - DOOR_W * 0.5
 	var door_r: float = c.x + DOOR_W * 0.5
@@ -161,10 +161,10 @@ func build(c: Vector3, front_z: float, width: float, cars: Array) -> void:
 	var sign: = Label3D.new()
 	sign.text = "CITY DRIVE"
 	sign.font_size = 150
-	sign.pixel_size = 0.011
+	sign.pixel_size = 0.0085
 	sign.modulate = Color(1.0, 0.93, 0.72)
 	sign.outline_size = 0
-	sign.position = Vector3(c.x, y0 + GLASS_H + 0.65, front_z + 0.30)
+	sign.position = Vector3(c.x, y0 + GLASS_H + 0.68, front_z + 0.30)
 	add_child(sign)
 	# canopy: below the sign band, clear of it
 	_box(Vector3(w - 2.0, 0.22, 2.6), Vector3(c.x, y0 + GLASS_H - 0.55, front_z + 1.3), _mat(Color(0.15, 0.16, 0.18), 0.6), false)
