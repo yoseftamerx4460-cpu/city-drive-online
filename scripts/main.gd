@@ -180,6 +180,8 @@ func _ready() -> void :
 		await _run_carshow()
 	elif "--playershot" in args:
 		await _run_playershot()
+	elif "--dressshot" in args:
+		await _run_dressshot()
 	elif "--chardbg" in args:
 		await _run_chardbg()
 	elif "--cardbg" in args:
@@ -2267,6 +2269,37 @@ func _run_carall() -> void :
 	get_tree().quit()
 
 
+func _run_dressshot() -> void :
+	game_active = false
+	hud.visible = false
+	if map != null:
+		map.set_process(false)
+		map.visible = false
+	_hide_canvas(get_tree().root)
+	for k in range(8):
+		await get_tree().process_frame
+	# pedestrians are the same model; hide them so the frame shows the player
+	# move the player to clear ground so no pedestrian stands in the frame
+	player.global_position = player.global_position + Vector3(0.0, 0.0, 9.0)
+	for k in range(4):
+		await get_tree().process_frame
+	var cam3: = Camera3D.new()
+	cam3.far = 400.0
+	cam3.fov = 42.0
+	add_child(cam3)
+	var pp: Vector3 = player.global_position
+	var fb: Basis = player.global_transform.basis
+	cam3.global_position = pp + fb * Vector3(0.9, 1.25, 3.0)
+	cam3.look_at(pp + Vector3(0.0, 1.0, 0.0), Vector3.UP)
+	cam3.current = true
+	for k in range(6):
+		await get_tree().process_frame
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/dressshot.png")
+	print("DRESSSHOT saved")
+	get_tree().quit()
+
+
 func _run_chardbg() -> void :
 	var pl: Node = player
 	print("CHARDBG player=", pl, " children=", pl.get_child_count() if pl != null else -1)
@@ -2395,11 +2428,58 @@ func _run_carswapall() -> void :
 	get_tree().quit()
 
 
+const USE_PERSON_MODEL: bool = false
+
 func _wire_player_model() -> void :
+	# the stand-in is primitives with no materials, so the player renders as bare
+	# skin-coloured geometry. Dress it: shirt, trousers, shoes, skin, hair.
+	# The real person_Male.glb has 147-byte placeholder textures, so it stays off
+	# until the original textures turn up.
 	if player == null or player.rig == null:
-		print("PLAYERMODEL no rig")
+		print("DRESS no rig")
 		return
 	var rig: Node3D = player.rig
+	if USE_PERSON_MODEL:
+		_wire_person_model(rig)
+		return
+	var shirt: StandardMaterial3D = _flat(Color(0.13, 0.26, 0.52))
+	var trousers: StandardMaterial3D = _flat(Color(0.15, 0.16, 0.19))
+	var skin: StandardMaterial3D = _flat(Color(0.72, 0.53, 0.40))
+	var dark: StandardMaterial3D = _flat(Color(0.06, 0.06, 0.07))
+	var hair: StandardMaterial3D = _flat(Color(0.10, 0.08, 0.07))
+	for ch in rig.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = ch
+		if mi.mesh == null:
+			continue
+		var ab: AABB = mi.global_transform * mi.mesh.get_aabb()
+		var ymin: float = ab.position.y - player.global_position.y
+		var ymax: float = ymin + ab.size.y
+		var cx: float = ab.get_center().x - player.global_position.x
+		var mat: StandardMaterial3D = shirt
+		if ymax <= 0.14:
+			mat = dark
+		elif ymax <= 0.56:
+			mat = trousers
+		elif ymax <= 1.02 and ab.size.y > 0.25:
+			mat = trousers
+		elif ymax <= 1.12:
+			mat = trousers
+		elif ymax >= 1.77 and ab.size.x > 0.20:
+			mat = hair
+		elif ymax >= 1.60:
+			mat = dark if ab.size.y < 0.08 else skin
+		elif absf(cx) > 0.20:
+			mat = skin if ymin < 1.15 else shirt
+		mi.material_override = mat
+	print("DRESS done")
+
+func _flat(c: Color) -> StandardMaterial3D:
+	var m: StandardMaterial3D = StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = 0.92
+	return m
+
+func _wire_person_model(rig: Node3D) -> void :
 	var prim_min: float = 0.0
 	var have_prim: bool = false
 	for ch in rig.find_children("*", "MeshInstance3D", true, false):
@@ -2439,8 +2519,7 @@ func _wire_player_model() -> void :
 		first2 = false
 	if not first2 and have_prim:
 		m.position.y += prim_min - ab2.position.y
-	print("PLAYERMODEL src_h=", snappedf(ab.size.y, 0.01), " scale=", snappedf(m.scale.y, 0.001), " foot_shift=", snappedf(m.position.y, 0.001), " prim_min=", snappedf(prim_min, 0.01))
-
+	print("PLAYERMODEL src_h=", snappedf(ab.size.y, 0.01), " scale=", snappedf(m.scale.y, 0.001))
 
 func _run_carshow() -> void :
 	DirAccess.make_dir_recursive_absolute("/tmp/carshow")
