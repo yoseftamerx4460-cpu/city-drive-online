@@ -2086,13 +2086,13 @@ func _run_carone() -> void :
 	add_child(ar)
 	var shaft: = MeshInstance3D.new()
 	var sb: = BoxMesh.new()
-	sb.size = Vector3(0.35, 0.06, 3.2)
+	sb.size = Vector3(0.4, 6.0, 0.4)
 	shaft.mesh = sb
 	var am: = StandardMaterial3D.new()
 	am.albedo_color = Color(1.0, 0.1, 0.8)
 	am.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	shaft.material_override = am
-	shaft.position = Vector3( - 4.6, 0.03, -1.6)
+	shaft.position = Vector3( - 4.6, 3.0, -1.6)
 	ar.add_child(shaft)
 	var head: = MeshInstance3D.new()
 	var cb: = CylinderMesh.new()
