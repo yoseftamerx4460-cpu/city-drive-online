@@ -1,6 +1,6 @@
 extends SceneTree
 func _initialize() -> void:
-	var names: = ["Brick_Plain_3", "Brick_Window_Trim_Single", "Brick_Window_Square_Single", "Brick_BottomTrim", "Brick_TopTrim", "Cornice_Brick_Center", "Roof_4x4", "Roof_Slate_Center", "Floor_4x4", "Entrance_Concrete_2x1", "DoorFrame_Wooden", "Building_Small_1", "Building_Medium_2_001", "Building_Large_2"]
+	var names: = ["Metal_Plain_1", "Metal_Plain_3", "Metal_Window", "Metal_FullWindow", "Metal_FirstFloor_Wall", "Trim_Plain_3", "Trim_FirstFloor_Wall", "Brick_RedWhite_DoubleWindow", "Roof_Slate_Center", "Brick_Plain_4", "Brick_Inset_Window"]
 	for nm in names:
 		var ps: PackedScene = load("res://assets/megakit/%s.gltf" % nm)
 		if ps == null:

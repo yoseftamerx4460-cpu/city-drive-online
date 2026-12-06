@@ -491,7 +491,7 @@ func _building(base: Vector3, w: float, d: float, floors: int, district: String,
 	if building_prefix != "":
 		if not lod_specs.has(building_prefix):
 			lod_specs[building_prefix] = []
-		(lod_specs[building_prefix] as Array).append({"c": base, "w": w, "d": d, "f": floors})
+		(lod_specs[building_prefix] as Array).append({"c": base, "w": w, "d": d, "f": floors, "dist": district})
 	var h: = float(floors) * FLOOR_H
 
 	var footprint: = "rect"
@@ -1139,7 +1139,7 @@ func _pump_kit() -> void :
 				(lod_kit[grp] as Node3D).visible = true
 			return
 		var sp: Dictionary = q.pop_back()
-		var nodes: Array = kit_src.build(sp["w"], sp["d"], sp["f"], int(sp["c"].x * 7.0 + sp["c"].z * 13.0))
+		var nodes: Array = kit_src.build(sp["w"], sp["d"], sp["f"], int(sp["c"].x * 7.0 + sp["c"].z * 13.0), sp["dist"] != "res", str(sp["dist"]))
 		var kn: Node3D = lod_kit[grp]
 		for n in nodes:
 			if n == null:

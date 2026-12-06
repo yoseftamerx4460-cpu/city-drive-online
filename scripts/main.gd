@@ -1868,7 +1868,7 @@ func _run_lodshot() -> void :
 	var probe: = Node3D.new()
 	add_child(probe)
 	city.lod_player = probe
-	var pts: = [["worst", Vector3(265.5, 1.2, 455.5)], ["com", Vector3(-51.4, 1.2, -339.8)]]
+	var pts: = [["worst", Vector3(265.5, 1.2, 455.5)], ["com", Vector3(-51.4, 1.2, -339.8)], ["res", Vector3(-430.0, 1.2, 110.0)], ["down", Vector3(70.0, 1.2, 210.0)]]
 	for pr in pts:
 		var p: Vector3 = pr[1]
 		probe.global_position = p

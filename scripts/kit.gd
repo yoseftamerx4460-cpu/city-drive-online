@@ -14,9 +14,11 @@ const SLOT_TRIM: = 1
 const SLOT_GLASS: = 2
 const SLOT_ROOF: = 3
 const STOREY: = 3.4
+const PIECE_W: = {"Metal_Window": 4.0, "Brick_RedWhite_DoubleWindow": 4.0, "Brick_Inset_Window": 4.0}
 
 var mats: Array = []
 var piece_counts: = {}
+var district: = "old"
 var tint: Array = [Color(1, 1, 1), Color(1, 1, 1), Color(1, 1, 1), Color(1, 1, 1)]
 var _pieces: = {}          # name -> Array of 4 slot dicts {v: PackedVector3Array, n: ..., uv: ...}
 var _tex: = {}             # slot -> Texture2D
@@ -139,8 +141,9 @@ func _shopfront(st: Array, p: Vector3, mw: float, door: bool) -> void:
 	else:
 		_slab(st, Vector3(p.x - 0.62, (yb + yt) * 0.5, p.z + 0.06), 0.10, 0.16, yt - yb, 1.0, SLOT_TRIM)
 		_slab(st, Vector3(p.x + 0.62, (yb + yt) * 0.5, p.z + 0.06), 0.10, 0.16, yt - yb, 1.0, SLOT_TRIM)
-	_slab(st, Vector3(p.x, p.y + 3.20, p.z + 0.52), mw, 1.05, 0.10, 1.0, SLOT_TRIM)
-	_slab(st, Vector3(p.x, p.y + 3.42, p.z + 0.10), mw, 0.24, 0.36, 1.0, SLOT_TRIM)
+	var deep: float = 1.05 if district != "com" else 1.45
+	_slab(st, Vector3(p.x, p.y + 3.20, p.z + deep * 0.5), mw, deep, 0.12, 1.0, SLOT_TRIM)
+	_slab(st, Vector3(p.x, p.y + 3.42, p.z + 0.10), mw, 0.26, 0.42, 1.0, SLOT_TRIM)
 
 func _make_mats() -> void:
 	if not mats.is_empty():
@@ -168,7 +171,8 @@ func _make_mats() -> void:
 func _emit(st: Array, piece: String, pos: Vector3, mw: float, mh: float, yaw: float, dz: float = 1.0) -> void:
 	piece_counts[piece] = piece_counts.get(piece, 0) + 1
 	var slots: = _load_piece(piece)
-	var sx: float = mw / 2.0
+	var pw: float = PIECE_W.get(piece, 2.0)
+	var sx: float = mw / pw
 	var sy: float = mh / 3.0
 	var b: = Basis(Vector3.UP, yaw)
 	for slot in range(4):
@@ -193,7 +197,16 @@ func _emit(st: Array, piece: String, pos: Vector3, mw: float, mh: float, yaw: fl
 			dst["uv"].append(Vector2(uu[i].x * sx, uu[i].y * sy))
 			dst["c"].append(tint[slot])
 
-## One wall side: modules of 2 m, window or plain, stretched to fit exactly.
+func _piece_set() -> Dictionary:
+	match district:
+		"com":
+			return {"plain": "Trim_Plain_3", "win": "Metal_Window", "base": "Metal_FirstFloor_Wall", "top": "Metal_Plain_3"}
+		"down":
+			return {"plain": "Metal_Plain_3", "win": "Metal_FullWindow", "base": "Metal_FirstFloor_Wall", "top": "Metal_Plain_3"}
+		_:
+			return {"plain": "Brick_Plain_3", "win": "Brick_Window_Trim_Single", "base": "Brick_BottomTrim", "top": "Brick_TopTrim"}
+
+## One wall side: modules of one bay, window or plain, stretched to fit exactly.
 func _wall(st: Array, centre: Vector3, along: Vector3, length: float, floors: int, rng: RandomNumberGenerator, front: bool, mod_w: float, shop: bool) -> void:
 	var n: int = maxi(1, int(round(length / mod_w)))
 	var mw: = length / float(n)
@@ -205,37 +218,61 @@ func _wall(st: Array, centre: Vector3, along: Vector3, length: float, floors: in
 			var t: = (float(i) + 0.5) * mw - length * 0.5
 			var p: = centre + along * t
 			p.y = y
-			var piece: = "Brick_Plain_3"
+			var ps: Dictionary = _piece_set()
+			var piece: String = ps["plain"]
 			var roll: = rng.randf()
 			if f == 0 and front and shop:
 				_shopfront(st, p, mw, n >= 3 and i == int(n / 2))
 				continue
-			if f == 0 and front and n >= 3 and i == int(n / 2):
+			if f == 0 and front and n >= 3 and i == int(n / 2) and district != "com" and district != "down":
 				piece = "DoorFrame_Wooden"
-			elif f == 0 and front:
-				piece = "Brick_Window_Trim_Single" if roll < 0.75 else "Brick_Plain_3"
-			elif roll < (0.78 if front else 0.55):
-				piece = "Brick_Window_Trim_Single"
-			if f == 0 and roll < 0.5 and piece == "Brick_Plain_3":
-				piece = "Brick_BottomTrim"
-			elif f == floors - 1 and roll > 0.6 and piece == "Brick_Plain_3":
-				piece = "Brick_TopTrim"
+			elif roll < (0.80 if front else 0.55):
+				piece = ps["win"]
+			if f == 0 and roll < 0.5 and piece == ps["plain"]:
+				piece = ps["base"]
+			elif f == floors - 1 and roll > 0.6 and piece == ps["plain"]:
+				piece = ps["top"]
 			_emit(st, piece, p, mw, STOREY, yaw)
+			# residential: a balcony on the street face of every upper floor
+			if district == "res" and front and f > 0 and mw >= 2.0:
+				_slab(st, Vector3(p.x, p.y + 0.10, p.z + 0.55), mw - 0.20, 1.05, 0.16, 1.0, SLOT_TRIM)
+				_slab(st, Vector3(p.x, p.y + 0.58, p.z + 1.02), mw - 0.20, 0.07, 0.85, 1.0, SLOT_TRIM)
 
 ## Build one building. Returns an Array of 4 MeshInstance3D (one per material).
-func build(w: float, d: float, floors: int, seed_v: int, shop: bool = true) -> Array:
+func build(w: float, d: float, floors: int, seed_v: int, shop: bool = true, dist: String = "old") -> Array:
+	district = dist
 	var t0: = Time.get_ticks_msec()
 	var rng: = RandomNumberGenerator.new()
 	rng.seed = seed_v
 	var st: Array = []
 	for s in range(4):
 		st.append({"v": PackedVector3Array(), "n": PackedVector3Array(), "uv": PackedVector2Array(), "c": PackedColorArray()})
-	var bt: Array = [Color(1.02, 0.97, 0.92), Color(0.88, 0.82, 0.76), Color(1.08, 1.0, 0.92), Color(0.76, 0.73, 0.71), Color(0.94, 0.86, 0.80)]
-	tint[SLOT_BRICK] = bt[rng.randi_range(0, bt.size() - 1)] * rng.randf_range(0.92, 1.05)
-	var tt: Array = [Color(0.60, 0.58, 0.54), Color(0.44, 0.44, 0.45), Color(0.70, 0.66, 0.60), Color(0.52, 0.50, 0.47)]
+	var bt: Array = []
+	var tt: Array = []
+	var mod_w: = 2.2
+	match district:
+		"com":
+			bt = [Color(0.94, 0.90, 0.84), Color(0.84, 0.86, 0.88), Color(0.90, 0.84, 0.72), Color(0.80, 0.82, 0.84)]
+			tt = [Color(0.92, 0.90, 0.86), Color(0.70, 0.72, 0.75), Color(0.86, 0.78, 0.66)]
+			tint[SLOT_ROOF] = Color(0.26, 0.27, 0.30) * rng.randf_range(0.9, 1.1)
+			mod_w = rng.randf_range(3.4, 4.4)
+		"down":
+			bt = [Color(0.72, 0.78, 0.86), Color(0.62, 0.68, 0.76), Color(0.80, 0.84, 0.88)]
+			tt = [Color(0.44, 0.48, 0.54), Color(0.32, 0.35, 0.40)]
+			tint[SLOT_ROOF] = Color(0.20, 0.22, 0.26) * rng.randf_range(0.9, 1.1)
+			mod_w = rng.randf_range(2.4, 3.2)
+		"res":
+			bt = [Color(0.96, 0.82, 0.72), Color(0.86, 0.70, 0.62), Color(0.74, 0.60, 0.54), Color(0.90, 0.78, 0.66)]
+			tt = [Color(0.74, 0.68, 0.60), Color(0.60, 0.55, 0.48)]
+			tint[SLOT_ROOF] = Color(0.66, 0.32, 0.22) * rng.randf_range(0.85, 1.1)
+			mod_w = rng.randf_range(2.2, 3.0)
+		_:
+			bt = [Color(1.02, 0.97, 0.92), Color(0.88, 0.82, 0.76), Color(1.08, 1.0, 0.92), Color(0.76, 0.73, 0.71), Color(0.94, 0.86, 0.80)]
+			tt = [Color(0.60, 0.58, 0.54), Color(0.44, 0.44, 0.45), Color(0.70, 0.66, 0.60), Color(0.52, 0.50, 0.47)]
+			tint[SLOT_ROOF] = Color(0.30, 0.32, 0.36) * rng.randf_range(0.85, 1.12)
+			mod_w = rng.randf_range(1.9, 2.6)
+	tint[SLOT_BRICK] = bt[rng.randi_range(0, bt.size() - 1)] * rng.randf_range(0.94, 1.04)
 	tint[SLOT_TRIM] = tt[rng.randi_range(0, tt.size() - 1)]
-	tint[SLOT_ROOF] = Color(0.30, 0.32, 0.36) * rng.randf_range(0.85, 1.12)
-	var mod_w: = rng.randf_range(1.9, 2.6)
 	var has_cornice: = rng.randf() < 0.7
 	var has_parapet: = rng.randf() < 0.45
 	var h: = float(floors) * STOREY
