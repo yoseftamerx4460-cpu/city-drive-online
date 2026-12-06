@@ -39,6 +39,8 @@ func _region_of(p: Vector3) -> int:
 	return rz * REGION_N + rx
 
 func _chunked(key: String, p: Vector3) -> String:
+	if key_prefix != "":
+		return "%s|%s@%d" % [key_prefix, key, _region_of(p)]
 	return "%s@%d" % [key, _region_of(p)]
 var mats: = {}
 var texcache: = {}
@@ -47,6 +49,20 @@ var foliage_mm: MultiMeshInstance3D
 var extra_tree_spots: Array = []
 var palm_spots: Array = []
 
+const KitScript = preload("res://scripts/kit.gd")
+var key_prefix: = ""          # set while a building is emitted, so its boxes land in its block group
+var building_prefix: = ""     # block group the next _building() belongs to (LOD swap unit)
+var lod_groups: = {}          # grp -> Node3D holding that block's far box meshes
+var lod_specs: = {}           # grp -> Array of {c, w, d, f}
+var lod_centres: = {}         # grp -> Vector3 block centre
+var lod_kit: = {}             # grp -> Node3D holding the kit version (null until built)
+var lod_queue: = {}           # grp -> Array of specs still to build
+var lod_shown: = {}           # grp -> bool, kit visible
+var lod_player: Node3D = null
+var lod_enabled: = true
+var kit_src: Node = null
+const LOD_NEAR: = 80.0
+const LOD_FAR: = 95.0
 var building_sigs: Array = []
 var building_boxes: Array = []  # {c: Vector3, w: float, d: float, h: float, district: String}
 var district_counts: = {}
@@ -84,6 +100,7 @@ func setup_life(p_player: Node3D, p_car: Node3D) -> void :
 	var life: Node3D = LifeScript.new()
 	add_child(life)
 	life.setup(half, p_player, p_car, meshes)
+	lod_player = p_player
 
 func spawn_point() -> Vector3:
 	return Vector3(road_x(5) + 3.3, 1.2, - half + 200.0)
@@ -403,7 +420,11 @@ func _block_oldtown(i: int, j: int, cx: float, cz: float) -> void :
 				var bx: = qx + r.randf_range( - (quad - w) * 0.4, (quad - w) * 0.4)
 				var bz: = qz + r.randf_range( - (quad - d) * 0.4, (quad - d) * 0.4)
 				var floors: = r.randi_range(2, 4)
+				var grp: = "old_%d_%d" % [i, j]
+				lod_centres[grp] = Vector3(cx, 0, cz)
+				building_prefix = grp
 				_building(Vector3(bx, 0.12, bz), w, d, floors, D_OLD, _block_rng(i, j, 300 + qa * 40 + qb * 10 + b), false, Vector2(cx, cz))
+				building_prefix = ""
 
 
 func _block_commercial(i: int, j: int, cx: float, cz: float) -> void :
@@ -461,6 +482,12 @@ func _cap(fcx: float, fcz: float, fw: float, fd: float, y0: float, th: float, co
 	add_box("detail", Vector3(fcx + fw * 0.5, py + 0.5, fcz), Vector3(0.16, 1.0, fd), 1.0, true, pc)
 
 func _building(base: Vector3, w: float, d: float, floors: int, district: String, r: RandomNumberGenerator, landmark: = false, block_c: = Vector2.ZERO) -> void :
+	var prev_prefix: = key_prefix
+	key_prefix = building_prefix
+	if building_prefix != "":
+		if not lod_specs.has(building_prefix):
+			lod_specs[building_prefix] = []
+		(lod_specs[building_prefix] as Array).append({"c": base, "w": w, "d": d, "f": floors})
 	var h: = float(floors) * FLOOR_H
 
 	var footprint: = "rect"
@@ -597,6 +624,7 @@ func _building(base: Vector3, w: float, d: float, floors: int, district: String,
 		beacon.material_override = em
 		beacon.position = Vector3(fcx, y0 + 12.6, fcz)
 		add_child(beacon)
+	key_prefix = prev_prefix
 
 func _mass_details(tex: String, c: Vector3, w: float, d: float, h: float, col: Color) -> void :
 
@@ -980,9 +1008,15 @@ func _commit() -> void :
 		var mesh: ArrayMesh = tool.commit()
 		if mesh == null:
 			continue
-		var key: String = String(ckey).split("@")[0]
+		var raw: String = String(ckey)
+		var grp: = ""
+		if raw.contains("|"):
+			var parts: = raw.split("|")
+			grp = parts[0]
+			raw = parts[1]
+		var key: String = raw.split("@")[0]
 		var mi: = MeshInstance3D.new()
-		mi.name = "M_" + ckey
+		mi.name = "M_" + raw
 		mi.mesh = mesh
 		mi.material_override = mats[key]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if key in no_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -990,7 +1024,16 @@ func _commit() -> void :
 			mi.visibility_range_end = VIS_SMALL
 			mi.visibility_range_end_margin = 25.0
 			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-		add_child(mi)
+		if grp != "":
+			if not lod_groups.has(grp):
+				var gn: = Node3D.new()
+				gn.name = "Far_" + grp
+				add_child(gn)
+				lod_groups[grp] = gn
+				lod_shown[grp] = false
+			(lod_groups[grp] as Node3D).add_child(mi)
+		else:
+			add_child(mi)
 
 
 func paint_map(img: Image, tex_size: int) -> void :
@@ -1046,3 +1089,75 @@ func paint_map(img: Image, tex_size: int) -> void :
 	var m5: = int((road_x(5) + org.x) * ppm - mw * 0.5)
 	img.fill_rect(Rect2i(0, m1, tex_size, mw), Color(0.2, 0.4, 0.2, 1.0))
 	img.fill_rect(Rect2i(m5, 0, mw, tex_size), Color(0.2, 0.4, 0.2, 1.0))
+
+
+# --- near-ring LOD: kit buildings inside LOD_NEAR, the box version outside ---------
+func _process(_dt: float) -> void :
+	if lod_player == null or not lod_enabled:
+		return
+	var p: Vector3 = lod_player.global_position
+	for grp in lod_groups.keys():
+		var cen: Vector3 = lod_centres.get(grp, Vector3.ZERO)
+		var d: = Vector2(cen.x - p.x, cen.z - p.z).length()
+		var shown: bool = lod_shown.get(grp, false)
+		if not shown and d < LOD_NEAR:
+			_kit_request(grp)
+		elif shown and d > LOD_FAR:
+			lod_shown[grp] = false
+			(lod_groups[grp] as Node3D).visible = true
+			if lod_kit.get(grp) != null:
+				(lod_kit[grp] as Node3D).visible = false
+	_pump_kit()
+
+func _kit_request(grp: String) -> void :
+	if lod_queue.has(grp) or lod_shown.get(grp, false):
+		return
+	lod_queue[grp] = (lod_specs.get(grp, []) as Array).duplicate()
+	if lod_kit.get(grp) == null:
+		if kit_src == null:
+			kit_src = KitScript.new()
+			add_child(kit_src)
+		var kn: = Node3D.new()
+		kn.name = "Kit_" + grp
+		add_child(kn)
+		lod_kit[grp] = kn
+
+# one kit building per frame, so the approach never stalls on a whole block
+func _pump_kit() -> void :
+	for grp in lod_queue.keys():
+		var q: Array = lod_queue[grp]
+		if q.is_empty():
+			lod_queue.erase(grp)
+			lod_shown[grp] = true
+			if lod_groups.has(grp):
+				(lod_groups[grp] as Node3D).visible = false
+			if lod_kit.get(grp) != null:
+				(lod_kit[grp] as Node3D).visible = true
+			return
+		var sp: Dictionary = q.pop_back()
+		var nodes: Array = kit_src.build(sp["w"], sp["d"], sp["f"], int(sp["c"].x * 7.0 + sp["c"].z * 13.0))
+		var kn: Node3D = lod_kit[grp]
+		for n in nodes:
+			if n == null:
+				continue
+			n.position = sp["c"]
+			kn.add_child(n)
+		return
+
+func lod_stats() -> Dictionary :
+	var kit_tris: = 0
+	var kit_nodes: = 0
+	for grp in lod_kit.keys():
+		var kn: Node3D = lod_kit[grp]
+		if kn == null:
+			continue
+		kit_nodes += kn.get_child_count()
+		for m in kn.get_children():
+			if m is MeshInstance3D:
+				var mi: = m as MeshInstance3D
+				for si in range(mi.mesh.get_surface_count()):
+					var arr: = mi.mesh.surface_get_arrays(si)
+					var idx = arr[Mesh.ARRAY_INDEX]
+					if idx != null:
+						kit_tris += int(idx.size() / 3)
+	return {"groups": lod_groups.size(), "kit_groups": lod_kit.size(), "kit_nodes": kit_nodes, "kit_tris": kit_tris, "shown": lod_shown.values().count(true)}

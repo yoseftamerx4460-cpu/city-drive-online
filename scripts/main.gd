@@ -14,6 +14,7 @@ const MapScript = preload("res://scripts/map.gd")
 const Showroom = preload("res://scripts/showroom.gd")
 const PropsScript = preload("res://scripts/properties.gd")
 const LifeScript = preload("res://scripts/life.gd")
+const KitScript = preload("res://scripts/kit.gd")
 
 var city: Node3D
 var car: Node3D
@@ -160,6 +161,10 @@ func _ready() -> void :
 		await _run_showroomshot()
 	elif "--doortest" in args:
 		await _run_doortest()
+	elif "--lodshot" in args:
+		await _run_lodshot()
+	elif "--kitshot" in args:
+		await _run_kitshot()
 	elif "--nearring" in args:
 		_run_nearring()
 	elif "--srdebug" in args:
@@ -1812,3 +1817,99 @@ func _count_tris(n: Node, acc: Array) -> void :
 						acc[0] += int(v.size() / 3)
 	for c in n.get_children():
 		_count_tris(c, acc)
+
+
+func _run_kitshot() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/kit2")
+	game_active = false
+	var kit: = KitScript.new()
+	add_child(kit)
+	var specs: = [[12.0, 12.0, 3], [16.0, 13.0, 4], [10.0, 16.0, 2]]
+	var x: = 0.0
+	var total: = 0
+	var meshes: = 0
+	for sp in specs:
+		var nodes: Array = kit.build(sp[0], sp[1], sp[2], 11)
+		var t: int = kit.tri_count(nodes)
+		total += t
+		for n in nodes:
+			if n == null:
+				continue
+			meshes += 1
+			n.position = Vector3(x, 200.0, 0)
+			add_child(n)
+		print("KIT %sx%s f%d tris=%d drawcalls=%d" % [str(sp[0]), str(sp[1]), sp[2], t, nodes.size()])
+		x += sp[0] + 10.0
+	print("KIT total tris=%d drawcalls=%d" % [total, meshes])
+	var c: = Camera3D.new()
+	c.far = 3000.0
+	c.fov = 50.0
+	add_child(c)
+	c.global_position = Vector3(x * 0.5 - 5.0, 206.0, 34.0)
+	c.look_at(Vector3(x * 0.5 - 5.0, 205.5, 0.0), Vector3.UP)
+	c.current = true
+	for k in range(20):
+		await get_tree().process_frame
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/kit2/row.png")
+	# a second frame, close on one building from street level
+	c.global_position = Vector3(6.0, 201.6, 16.0)
+	c.look_at(Vector3(6.0, 205.0, 0.0), Vector3.UP)
+	for k in range(8):
+		await get_tree().process_frame
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/kit2/close.png")
+	get_tree().quit()
+
+
+func _run_lodshot() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/lod")
+	game_active = true
+	var probe: = Node3D.new()
+	add_child(probe)
+	city.lod_player = probe
+	var pts: = [["worst", Vector3(265.5, 1.2, 455.5)], ["down", Vector3(7.5, 1.2, 52.5)]]
+	for pr in pts:
+		var p: Vector3 = pr[1]
+		probe.global_position = p
+		var best: = Vector3.ZERO
+		var bd: = 1e9
+		for grp in city.lod_centres.keys():
+			var cen: Vector3 = city.lod_centres[grp]
+			var d: = Vector2(cen.x - p.x, cen.z - p.z).length()
+			if d < bd:
+				bd = d
+				best = cen
+		var c: = Camera3D.new()
+		c.far = 2000.0
+		c.fov = 45.0
+		add_child(c)
+		c.global_position = Vector3(best.x, 22.0, best.z + 75.0)
+		c.look_at(Vector3(best.x, 9.0, best.z), Vector3.UP)
+		c.current = true
+		city.lod_enabled = false
+		for k in range(8):
+			await get_tree().process_frame
+		RenderingServer.force_draw(false)
+		get_viewport().get_texture().get_image().save_png("/tmp/lod/before_%s.png" % pr[0])
+		city.lod_enabled = true
+		city.lod_enabled = true
+		# build the near kits synchronously: software GL runs at a few frames a second,
+		# so waiting frame by frame would take a minute for what is one second of work
+		for grp in city.lod_groups.keys():
+			var cen: Vector3 = city.lod_centres.get(grp, Vector3.ZERO)
+			if Vector2(cen.x - p.x, cen.z - p.z).length() < city.LOD_NEAR:
+				city._kit_request(grp)
+		var guard: = 0
+		while not city.lod_queue.is_empty() and guard < 4000:
+			city._pump_kit()
+			guard += 1
+		var st: Dictionary = city.lod_stats()
+		print("LOD %s built groups=%d kit_nodes=%d kit_tris=%d shown=%d" % [pr[0], st["kit_groups"], st["kit_nodes"], st["kit_tris"], st["shown"]])
+		for k in range(6):
+			await get_tree().process_frame
+		RenderingServer.force_draw(false)
+		get_viewport().get_texture().get_image().save_png("/tmp/lod/after_%s.png" % pr[0])
+		print("LOD %s dist_to_block=%.1f %s" % [pr[0], bd, str(city.lod_stats())])
+		c.queue_free()
+	get_tree().quit()

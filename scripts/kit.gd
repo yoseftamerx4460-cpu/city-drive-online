@@ -1,0 +1,262 @@
+extends Node
+## Assembles a building out of Downtown MegaKit pieces and merges everything by
+## material, so one kit building is 4 draw calls (brick, trim, glass, roof) instead
+## of 5 materials per piece x 70 pieces.
+##
+## Pieces are 2 m wide, 3 m tall wall modules whose front face sits at z = 0 and
+## whose body runs back to z = -0.2. Storey height in the city is 3.4 m, so a
+## building of N storeys is 3.4 * N tall and the wall modules are stretched in Y
+## to fill each storey exactly.
+
+const PIECE_DIR: = "res://assets/megakit/"
+const SLOT_BRICK: = 0
+const SLOT_TRIM: = 1
+const SLOT_GLASS: = 2
+const SLOT_ROOF: = 3
+const STOREY: = 3.4
+
+var mats: Array = []
+var _pieces: = {}          # name -> Array of 4 slot dicts {v: PackedVector3Array, n: ..., uv: ...}
+var _tex: = {}             # slot -> Texture2D
+
+func _slot_of(mat_name: String) -> int:
+	if mat_name.contains("Glass"):
+		return SLOT_GLASS
+	if mat_name.contains("Asphalt") or mat_name.contains("Roof"):
+		return SLOT_ROOF
+	if mat_name.contains("Trim") or mat_name.contains("Metal") or mat_name.contains("Concrete"):
+		return SLOT_TRIM
+	if mat_name.contains("Brick"):
+		return SLOT_BRICK
+	return -1     # interior wall / fake interior: never seen from outside, dropped
+
+func _load_piece(name: String) -> Array:
+	if _pieces.has(name):
+		return _pieces[name]
+	var slots: Array = []
+	for s in range(4):
+		slots.append({"v": PackedVector3Array(), "n": PackedVector3Array(), "uv": PackedVector2Array()})
+	var ps: PackedScene = load(PIECE_DIR + name + ".gltf")
+	if ps == null:
+		push_warning("kit: missing piece %s" % name)
+		_pieces[name] = slots
+		return slots
+	var inst: = ps.instantiate()
+	add_child(inst)
+	for m in inst.find_children("*", "MeshInstance3D", true, false):
+		var mi: = m as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		for si in range(mi.mesh.get_surface_count()):
+			var mat: = mi.mesh.surface_get_material(si)
+			var mname: = ""
+			if mat is StandardMaterial3D:
+				var sm: = mat as StandardMaterial3D
+				mname = sm.resource_name
+				if sm.albedo_texture != null:
+					var sl: = _slot_of(mname)
+					if sl >= 0 and not _tex.has(sl):
+						_tex[sl] = sm.albedo_texture
+			elif mat != null:
+				mname = mat.resource_name
+			var slot: = _slot_of(mname)
+			if slot < 0:
+				continue
+			var arr: = mi.mesh.surface_get_arrays(si)
+			var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var norms: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+			var uvs: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+			var idx = arr[Mesh.ARRAY_INDEX]
+			var dst: Dictionary = slots[slot]
+			var xf: = mi.transform
+			if idx != null:
+				var ia: PackedInt32Array = idx
+				for k in range(ia.size()):
+					var vi: int = ia[k]
+					dst["v"].append(xf * verts[vi])
+					dst["n"].append((xf.basis * norms[vi]).normalized())
+					dst["uv"].append(uvs[vi])
+			else:
+				for vi in range(verts.size()):
+					dst["v"].append(xf * verts[vi])
+					dst["n"].append((xf.basis * norms[vi]).normalized())
+					dst["uv"].append(uvs[vi])
+	inst.queue_free()
+	_pieces[name] = slots
+	return slots
+
+## A solid roof slab: the kit Roof_4x4 piece is a single flat quad, which leaves the
+## building open to the sky when it faces down, so the roof is built as real geometry.
+func _slab(st: Array, c: Vector3, sx: float, sz: float, th: float, tile: float) -> void:
+	var h: = th * 0.5
+	var x0: = c.x - sx * 0.5
+	var x1: = c.x + sx * 0.5
+	var z0: = c.z - sz * 0.5
+	var z1: = c.z + sz * 0.5
+	var y0: = c.y - h
+	var y1: = c.y + h
+	var dst: Dictionary = st[SLOT_ROOF]
+	_q(dst, Vector3(x0, y1, z0), Vector3(x0, y1, z1), Vector3(x1, y1, z1), Vector3(x1, y1, z0), Vector3.UP, tile, false)
+	_q(dst, Vector3(x0, y0, z0), Vector3(x1, y0, z0), Vector3(x1, y0, z1), Vector3(x0, y0, z1), Vector3.DOWN, tile, false)
+	_q(dst, Vector3(x0, y0, z0), Vector3(x0, y1, z0), Vector3(x1, y1, z0), Vector3(x1, y0, z0), Vector3(0, 0, -1), tile, true)
+	_q(dst, Vector3(x1, y0, z1), Vector3(x1, y1, z1), Vector3(x0, y1, z1), Vector3(x0, y0, z1), Vector3(0, 0, 1), tile, true)
+	_q(dst, Vector3(x1, y0, z0), Vector3(x1, y1, z0), Vector3(x1, y1, z1), Vector3(x1, y0, z1), Vector3(1, 0, 0), tile, true)
+	_q(dst, Vector3(x0, y0, z1), Vector3(x0, y1, z1), Vector3(x0, y1, z0), Vector3(x0, y0, z0), Vector3(-1, 0, 0), tile, true)
+
+func _q(dst: Dictionary, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, tile: float, vert: bool) -> void:
+	var vs: = [a, b, c, d]
+	var uv: Array = []
+	for v in vs:
+		if vert:
+			uv.append(Vector2((v.x + v.z) / tile, v.y / tile))
+		else:
+			uv.append(Vector2(v.x / tile, v.z / tile))
+	for i in [0, 1, 2, 0, 2, 3]:
+		dst["v"].append(vs[i])
+		dst["n"].append(n)
+		dst["uv"].append(uv[i])
+
+func _make_mats() -> void:
+	if not mats.is_empty():
+		return
+	var brick: = StandardMaterial3D.new()
+	brick.albedo_texture = _tex.get(SLOT_BRICK, null)
+	brick.roughness = 0.85
+	var trim: = StandardMaterial3D.new()
+	trim.albedo_texture = _tex.get(SLOT_TRIM, null)
+	trim.roughness = 0.6
+	var glass: = StandardMaterial3D.new()
+	glass.albedo_color = Color(0.10, 0.13, 0.16)
+	glass.roughness = 0.12
+	glass.metallic = 0.6
+	var roof: = StandardMaterial3D.new()
+	roof.albedo_texture = _tex.get(SLOT_ROOF, null)
+	roof.roughness = 0.95
+	mats = [brick, trim, glass, roof]
+
+## Append one piece, scaled to `mw` wide and `mh` tall, yawed by `yaw` and placed at `pos`.
+func _emit(st: Array, piece: String, pos: Vector3, mw: float, mh: float, yaw: float, dz: float = 1.0) -> void:
+	var slots: = _load_piece(piece)
+	var sx: float = mw / 2.0
+	var sy: float = mh / 3.0
+	var b: = Basis(Vector3.UP, yaw)
+	for slot in range(4):
+		var src: Dictionary = slots[slot]
+		var vv: PackedVector3Array = src["v"]
+		if vv.is_empty():
+			continue
+		var nn: PackedVector3Array = src["n"]
+		var uu: PackedVector2Array = src["uv"]
+		var dst: Dictionary = st[slot]
+		for i in range(vv.size()):
+			var v: Vector3 = vv[i]
+			v.x *= sx
+			v.y *= mh / 3.0
+			v.z *= dz
+			dst["v"].append(pos + b * v)
+			var n: Vector3 = nn[i]
+			n.x /= maxf(sx, 0.001)
+			n.y /= maxf(sy, 0.001)
+			n.z /= maxf(dz, 0.001)
+			dst["n"].append((b * n).normalized())
+			dst["uv"].append(Vector2(uu[i].x * sx, uu[i].y * sy))
+
+## One wall side: modules of 2 m, window or plain, stretched to fit exactly.
+func _wall(st: Array, centre: Vector3, along: Vector3, length: float, floors: int, rng: RandomNumberGenerator, front: bool) -> void:
+	var n: int = maxi(1, int(round(length / 2.0)))
+	var mw: = length / float(n)
+	var outward: = Vector3(along.z, 0.0, -along.x)   # right-hand: along x up
+	var yaw: = atan2(outward.x, outward.z)
+	for f in range(floors):
+		var y: = centre.y + float(f) * STOREY
+		for i in range(n):
+			var t: = (float(i) + 0.5) * mw - length * 0.5
+			var p: = centre + along * t
+			p.y = y
+			var piece: = "Brick_Plain_3"
+			var roll: = rng.randf()
+			if f == 0 and front and n >= 3 and i == int(n / 2):
+				piece = "DoorFrame_Wooden"
+			elif f == 0 and front:
+				piece = "Brick_Window_Trim_Single" if roll < 0.75 else "Brick_Plain_3"
+			elif roll < (0.78 if front else 0.55):
+				piece = "Brick_Window_Trim_Single"
+			if f == 0 and roll < 0.5 and piece == "Brick_Plain_3":
+				piece = "Brick_BottomTrim"
+			elif f == floors - 1 and roll > 0.6 and piece == "Brick_Plain_3":
+				piece = "Brick_TopTrim"
+			_emit(st, piece, p, mw, STOREY, yaw)
+
+## Build one building. Returns an Array of 4 MeshInstance3D (one per material).
+func build(w: float, d: float, floors: int, seed_v: int) -> Array:
+	var t0: = Time.get_ticks_msec()
+	var rng: = RandomNumberGenerator.new()
+	rng.seed = seed_v
+	var st: Array = []
+	for s in range(4):
+		st.append({"v": PackedVector3Array(), "n": PackedVector3Array(), "uv": PackedVector2Array()})
+	var h: = float(floors) * STOREY
+	var base: = Vector3(0, 0, 0)
+	# four walls: front (+z), back (-z), right (+x), left (-x)
+	_wall(st, base + Vector3(0, 0, d * 0.5), Vector3(1, 0, 0), w, floors, rng, true)
+	_wall(st, base + Vector3(0, 0, -d * 0.5), Vector3(-1, 0, 0), w, floors, rng, false)
+	_wall(st, base + Vector3(w * 0.5, 0, 0), Vector3(0, 0, -1), d, floors, rng, false)
+	_wall(st, base + Vector3(-w * 0.5, 0, 0), Vector3(0, 0, 1), d, floors, rng, false)
+	# cornice band along the top of all four sides
+	var cy: = h
+	var cw: = w + 0.6
+	var cd: = d + 0.6
+	var cn: int = maxi(1, int(round(cw / 2.0)))
+	var cmw: = cw / float(cn)
+	for i in range(cn):
+		var t: = (float(i) + 0.5) * cmw - cw * 0.5
+		_emit(st, "Cornice_Brick_Center", Vector3(t, cy, cd * 0.5), cmw, 1.0, 0.0)
+		_emit(st, "Cornice_Brick_Center", Vector3(t, cy, -cd * 0.5), cmw, 1.0, PI)
+	var cn2: int = maxi(1, int(round(cd / 2.0)))
+	var cmw2: = cd / float(cn2)
+	for i in range(cn2):
+		var t: = (float(i) + 0.5) * cmw2 - cd * 0.5
+		_emit(st, "Cornice_Brick_Center", Vector3(cw * 0.5, cy, t), cmw2, 1.0, PI * 0.5)
+		_emit(st, "Cornice_Brick_Center", Vector3(-cw * 0.5, cy, t), cmw2, 1.0, -PI * 0.5)
+	# flat roof slab, one quad over the footprint, plus a low parapet
+	_slab(st, Vector3(0, cy + 0.16, 0), w + 0.5, d + 0.5, 0.32, 4.0)
+	var t1: = Time.get_ticks_msec()
+	_make_mats()
+	var out: Array = []
+	for slot in range(4):
+		var src: Dictionary = st[slot]
+		var vv: PackedVector3Array = src["v"]
+		if vv.is_empty():
+			out.append(null)
+			continue
+		var tool: = SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in range(vv.size()):
+			tool.set_normal(src["n"][i])
+			tool.set_uv(src["uv"][i])
+			tool.add_vertex(vv[i])
+		tool.index()
+		var mesh: = tool.commit()
+		var mi: = MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.material_override = mats[slot]
+		out.append(mi)
+	if OS.has_environment("KIT_TIME"):
+		print("KITTIME emit=%d merge=%d" % [t1 - t0, Time.get_ticks_msec() - t1])
+	return out
+
+func tri_count(nodes: Array) -> int:
+	var t: = 0
+	for n in nodes:
+		if n == null:
+			continue
+		var mi: = n as MeshInstance3D
+		for si in range(mi.mesh.get_surface_count()):
+			var arr: = mi.mesh.surface_get_arrays(si)
+			var idx = arr[Mesh.ARRAY_INDEX]
+			var v = arr[Mesh.ARRAY_VERTEX]
+			if idx != null:
+				t += int(idx.size() / 3)
+			elif v != null:
+				t += int(v.size() / 3)
+	return t
