@@ -1619,21 +1619,23 @@ func _place_showroom() -> void :
 	var cx: float = city.road_x(i) + 8.0 + 52.0
 	var cz: float = city.road_x(j) + 8.0 + 52.0
 	showroom_front_z = cz - 52.0 + 14.0
+	# display row: the vendor cars for this district's tier, from the registry
+	var tier: String = "expensive"
 	var cars: Array = []
-	for path in ["res://assets/models/_scn/sedan.scn", "res://assets/models/_scn/taxi.scn"]:
-		var ps: PackedScene = load(path)
-		if ps != null:
-			cars.append(ps)
-		else:
-			print("SHOWROOM missing car scene ", path)
-	# player_sedan.scn will not load (its scene is missing dependencies), so the third
-	# display car is the tevy body mesh itself, which does load.
-	var tevy: Mesh = load("res://assets/models/tevy/player_sedan_tevy.res")
-	if tevy != null:
-		cars.append(tevy)
-		print("SHOWROOM third car from tevy mesh ok")
-	else:
-		print("SHOWROOM tevy mesh missing too")
+	for c in CarReg.by_tier(tier):
+		var ps: PackedScene = load(String(c["model"]))
+		if ps == null:
+			print("SHOWROOM missing car model ", c["id"])
+			continue
+		var node: Node3D = ps.instantiate()
+		node.set_meta("vendor", true)
+		node.set_meta("car_id", String(c["id"]))
+		node.set_meta("car_scale", float(c["scale"]))
+		node.set_meta("car_axis", String(c["axis"]))
+		cars.append(node)
+		if cars.size() >= 4:
+			break
+	print("SHOWROOM tier=", tier, " cars=", cars.size())
 	showroom = Showroom.new()
 	showroom.name = "Showroom"
 	add_child(showroom)

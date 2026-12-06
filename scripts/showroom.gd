@@ -193,7 +193,18 @@ func build(c: Vector3, front_z: float, width: float, cars: Array) -> void:
 			var mi2: = MeshInstance3D.new()
 			mi2.mesh = item as Mesh
 			node = mi2
+		elif item is Node3D:
+			node = item as Node3D
 		if node == null:
+			continue
+		# a vendor car brings its own materials; do not paint over them
+		if node.has_meta("vendor"):
+			var sc: float = float(node.get_meta("car_scale", 1.0))
+			node.scale = Vector3.ONE * sc
+			if String(node.get_meta("car_axis", "z")) == "x":
+				node.rotation_degrees.y = 90.0
+			node.position = Vector3(px, y0 + PLINTH_H, pz)
+			add_child(node)
 			continue
 		var paint: Array = [Color(0.55, 0.09, 0.10), Color(0.62, 0.64, 0.67), Color(0.10, 0.18, 0.38)]
 		var body_mat: = _mat(paint[i % paint.size()], 0.32, 0.55)
