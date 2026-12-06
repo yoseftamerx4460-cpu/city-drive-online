@@ -1868,7 +1868,7 @@ func _run_lodshot() -> void :
 	var probe: = Node3D.new()
 	add_child(probe)
 	city.lod_player = probe
-	var pts: = [["worst", Vector3(265.5, 1.2, 455.5)], ["down", Vector3(7.5, 1.2, 52.5)]]
+	var pts: = [["worst", Vector3(265.5, 1.2, 455.5)], ["com", Vector3(-51.4, 1.2, -339.8)]]
 	for pr in pts:
 		var p: Vector3 = pr[1]
 		probe.global_position = p
@@ -1882,10 +1882,10 @@ func _run_lodshot() -> void :
 				best = cen
 		var c: = Camera3D.new()
 		c.far = 2000.0
-		c.fov = 45.0
+		c.fov = 62.0
 		add_child(c)
-		c.global_position = Vector3(best.x, 22.0, best.z + 75.0)
-		c.look_at(Vector3(best.x, 9.0, best.z), Vector3.UP)
+		c.global_position = Vector3(best.x + 62.0, 4.2, best.z + 62.0)
+		c.look_at(Vector3(best.x, 7.0, best.z + 8.0), Vector3.UP)
 		c.current = true
 		city.lod_enabled = false
 		for k in range(8):

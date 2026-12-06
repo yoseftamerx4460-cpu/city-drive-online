@@ -434,7 +434,11 @@ func _block_commercial(i: int, j: int, cx: float, cz: float) -> void :
 	var floors: = r.randi_range(2, 3)
 
 	var bz: = cz + (BLOCK * 0.5 - d * 0.5 - 8.0)
+	var grp: = "com_%d_%d" % [i, j]
+	lod_centres[grp] = Vector3(cx, 0, cz)
+	building_prefix = grp
 	_building(Vector3(cx, 0.12, bz), w, d, floors, D_COM, _block_rng(i, j, 400), false, Vector2(cx, cz))
+	building_prefix = ""
 	var front: = cz - BLOCK * 0.5 + 10.0
 	var x: = cx - w * 0.4
 	while x < cx + w * 0.4:

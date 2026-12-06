@@ -16,6 +16,7 @@ const SLOT_ROOF: = 3
 const STOREY: = 3.4
 
 var mats: Array = []
+var tint: Array = [Color(1, 1, 1), Color(1, 1, 1), Color(1, 1, 1), Color(1, 1, 1)]
 var _pieces: = {}          # name -> Array of 4 slot dicts {v: PackedVector3Array, n: ..., uv: ...}
 var _tex: = {}             # slot -> Texture2D
 
@@ -35,7 +36,7 @@ func _load_piece(name: String) -> Array:
 		return _pieces[name]
 	var slots: Array = []
 	for s in range(4):
-		slots.append({"v": PackedVector3Array(), "n": PackedVector3Array(), "uv": PackedVector2Array()})
+		slots.append({"v": PackedVector3Array(), "n": PackedVector3Array(), "uv": PackedVector2Array(), "c": PackedColorArray()})
 	var ps: PackedScene = load(PIECE_DIR + name + ".gltf")
 	if ps == null:
 		push_warning("kit: missing piece %s" % name)
@@ -87,7 +88,7 @@ func _load_piece(name: String) -> Array:
 
 ## A solid roof slab: the kit Roof_4x4 piece is a single flat quad, which leaves the
 ## building open to the sky when it faces down, so the roof is built as real geometry.
-func _slab(st: Array, c: Vector3, sx: float, sz: float, th: float, tile: float) -> void:
+func _slab(st: Array, c: Vector3, sx: float, sz: float, th: float, tile: float, slot: int = SLOT_ROOF) -> void:
 	var h: = th * 0.5
 	var x0: = c.x - sx * 0.5
 	var x1: = c.x + sx * 0.5
@@ -95,15 +96,16 @@ func _slab(st: Array, c: Vector3, sx: float, sz: float, th: float, tile: float) 
 	var z1: = c.z + sz * 0.5
 	var y0: = c.y - h
 	var y1: = c.y + h
-	var dst: Dictionary = st[SLOT_ROOF]
-	_q(dst, Vector3(x0, y1, z0), Vector3(x0, y1, z1), Vector3(x1, y1, z1), Vector3(x1, y1, z0), Vector3.UP, tile, false)
-	_q(dst, Vector3(x0, y0, z0), Vector3(x1, y0, z0), Vector3(x1, y0, z1), Vector3(x0, y0, z1), Vector3.DOWN, tile, false)
-	_q(dst, Vector3(x0, y0, z0), Vector3(x0, y1, z0), Vector3(x1, y1, z0), Vector3(x1, y0, z0), Vector3(0, 0, -1), tile, true)
-	_q(dst, Vector3(x1, y0, z1), Vector3(x1, y1, z1), Vector3(x0, y1, z1), Vector3(x0, y0, z1), Vector3(0, 0, 1), tile, true)
-	_q(dst, Vector3(x1, y0, z0), Vector3(x1, y1, z0), Vector3(x1, y1, z1), Vector3(x1, y0, z1), Vector3(1, 0, 0), tile, true)
-	_q(dst, Vector3(x0, y0, z1), Vector3(x0, y1, z1), Vector3(x0, y1, z0), Vector3(x0, y0, z0), Vector3(-1, 0, 0), tile, true)
+	var dst: Dictionary = st[slot]
+	var col: Color = tint[slot]
+	_q(dst, Vector3(x0, y1, z0), Vector3(x0, y1, z1), Vector3(x1, y1, z1), Vector3(x1, y1, z0), Vector3.UP, tile, false, col)
+	_q(dst, Vector3(x0, y0, z0), Vector3(x1, y0, z0), Vector3(x1, y0, z1), Vector3(x0, y0, z1), Vector3.DOWN, tile, false, col)
+	_q(dst, Vector3(x0, y0, z0), Vector3(x0, y1, z0), Vector3(x1, y1, z0), Vector3(x1, y0, z0), Vector3(0, 0, -1), tile, true, col)
+	_q(dst, Vector3(x1, y0, z1), Vector3(x1, y1, z1), Vector3(x0, y1, z1), Vector3(x0, y0, z1), Vector3(0, 0, 1), tile, true, col)
+	_q(dst, Vector3(x1, y0, z0), Vector3(x1, y1, z0), Vector3(x1, y1, z1), Vector3(x1, y0, z1), Vector3(1, 0, 0), tile, true, col)
+	_q(dst, Vector3(x0, y0, z1), Vector3(x0, y1, z1), Vector3(x0, y1, z0), Vector3(x0, y0, z0), Vector3(-1, 0, 0), tile, true, col)
 
-func _q(dst: Dictionary, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, tile: float, vert: bool) -> void:
+func _q(dst: Dictionary, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, tile: float, vert: bool, col: Color) -> void:
 	var vs: = [a, b, c, d]
 	var uv: Array = []
 	for v in vs:
@@ -115,22 +117,27 @@ func _q(dst: Dictionary, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vect
 		dst["v"].append(vs[i])
 		dst["n"].append(n)
 		dst["uv"].append(uv[i])
+		dst["c"].append(col)
 
 func _make_mats() -> void:
 	if not mats.is_empty():
 		return
 	var brick: = StandardMaterial3D.new()
 	brick.albedo_texture = _tex.get(SLOT_BRICK, null)
+	brick.vertex_color_use_as_albedo = true
 	brick.roughness = 0.85
 	var trim: = StandardMaterial3D.new()
 	trim.albedo_texture = _tex.get(SLOT_TRIM, null)
-	trim.roughness = 0.6
+	trim.vertex_color_use_as_albedo = true
+	trim.roughness = 0.7
 	var glass: = StandardMaterial3D.new()
 	glass.albedo_color = Color(0.10, 0.13, 0.16)
+	glass.vertex_color_use_as_albedo = true
 	glass.roughness = 0.12
 	glass.metallic = 0.6
 	var roof: = StandardMaterial3D.new()
 	roof.albedo_texture = _tex.get(SLOT_ROOF, null)
+	roof.vertex_color_use_as_albedo = true
 	roof.roughness = 0.95
 	mats = [brick, trim, glass, roof]
 
@@ -160,10 +167,11 @@ func _emit(st: Array, piece: String, pos: Vector3, mw: float, mh: float, yaw: fl
 			n.z /= maxf(dz, 0.001)
 			dst["n"].append((b * n).normalized())
 			dst["uv"].append(Vector2(uu[i].x * sx, uu[i].y * sy))
+			dst["c"].append(tint[slot])
 
 ## One wall side: modules of 2 m, window or plain, stretched to fit exactly.
-func _wall(st: Array, centre: Vector3, along: Vector3, length: float, floors: int, rng: RandomNumberGenerator, front: bool) -> void:
-	var n: int = maxi(1, int(round(length / 2.0)))
+func _wall(st: Array, centre: Vector3, along: Vector3, length: float, floors: int, rng: RandomNumberGenerator, front: bool, mod_w: float) -> void:
+	var n: int = maxi(1, int(round(length / mod_w)))
 	var mw: = length / float(n)
 	var outward: = Vector3(along.z, 0.0, -along.x)   # right-hand: along x up
 	var yaw: = atan2(outward.x, outward.z)
@@ -194,30 +202,46 @@ func build(w: float, d: float, floors: int, seed_v: int) -> Array:
 	rng.seed = seed_v
 	var st: Array = []
 	for s in range(4):
-		st.append({"v": PackedVector3Array(), "n": PackedVector3Array(), "uv": PackedVector2Array()})
+		st.append({"v": PackedVector3Array(), "n": PackedVector3Array(), "uv": PackedVector2Array(), "c": PackedColorArray()})
+	var bt: Array = [Color(1.02, 0.97, 0.92), Color(0.88, 0.82, 0.76), Color(1.08, 1.0, 0.92), Color(0.76, 0.73, 0.71), Color(0.94, 0.86, 0.80)]
+	tint[SLOT_BRICK] = bt[rng.randi_range(0, bt.size() - 1)] * rng.randf_range(0.92, 1.05)
+	var tt: Array = [Color(0.60, 0.58, 0.54), Color(0.44, 0.44, 0.45), Color(0.70, 0.66, 0.60), Color(0.52, 0.50, 0.47)]
+	tint[SLOT_TRIM] = tt[rng.randi_range(0, tt.size() - 1)]
+	tint[SLOT_ROOF] = Color(0.30, 0.32, 0.36) * rng.randf_range(0.85, 1.12)
+	var mod_w: = rng.randf_range(1.9, 2.6)
+	var has_cornice: = rng.randf() < 0.7
+	var has_parapet: = rng.randf() < 0.45
 	var h: = float(floors) * STOREY
 	var base: = Vector3(0, 0, 0)
 	# four walls: front (+z), back (-z), right (+x), left (-x)
-	_wall(st, base + Vector3(0, 0, d * 0.5), Vector3(1, 0, 0), w, floors, rng, true)
-	_wall(st, base + Vector3(0, 0, -d * 0.5), Vector3(-1, 0, 0), w, floors, rng, false)
-	_wall(st, base + Vector3(w * 0.5, 0, 0), Vector3(0, 0, -1), d, floors, rng, false)
-	_wall(st, base + Vector3(-w * 0.5, 0, 0), Vector3(0, 0, 1), d, floors, rng, false)
+	_wall(st, base + Vector3(0, 0, d * 0.5), Vector3(1, 0, 0), w, floors, rng, true, mod_w)
+	_wall(st, base + Vector3(0, 0, -d * 0.5), Vector3(-1, 0, 0), w, floors, rng, false, mod_w)
+	_wall(st, base + Vector3(w * 0.5, 0, 0), Vector3(0, 0, -1), d, floors, rng, false, mod_w)
+	_wall(st, base + Vector3(-w * 0.5, 0, 0), Vector3(0, 0, 1), d, floors, rng, false, mod_w)
 	# cornice band along the top of all four sides
 	var cy: = h
 	var cw: = w + 0.6
 	var cd: = d + 0.6
-	var cn: int = maxi(1, int(round(cw / 2.0)))
-	var cmw: = cw / float(cn)
-	for i in range(cn):
-		var t: = (float(i) + 0.5) * cmw - cw * 0.5
-		_emit(st, "Cornice_Brick_Center", Vector3(t, cy, cd * 0.5), cmw, 1.0, 0.0)
-		_emit(st, "Cornice_Brick_Center", Vector3(t, cy, -cd * 0.5), cmw, 1.0, PI)
-	var cn2: int = maxi(1, int(round(cd / 2.0)))
-	var cmw2: = cd / float(cn2)
-	for i in range(cn2):
-		var t: = (float(i) + 0.5) * cmw2 - cd * 0.5
-		_emit(st, "Cornice_Brick_Center", Vector3(cw * 0.5, cy, t), cmw2, 1.0, PI * 0.5)
-		_emit(st, "Cornice_Brick_Center", Vector3(-cw * 0.5, cy, t), cmw2, 1.0, -PI * 0.5)
+	if has_cornice:
+		var cn: int = maxi(1, int(round(cw / mod_w)))
+		var cmw: = cw / float(cn)
+		for i in range(cn):
+			var t: = (float(i) + 0.5) * cmw - cw * 0.5
+			_emit(st, "Cornice_Brick_Center", Vector3(t, cy, cd * 0.5), cmw, 0.6, 0.0)
+			_emit(st, "Cornice_Brick_Center", Vector3(t, cy, -cd * 0.5), cmw, 0.6, PI)
+		var cn2: int = maxi(1, int(round(cd / mod_w)))
+		var cmw2: = cd / float(cn2)
+		for i in range(cn2):
+			var t: = (float(i) + 0.5) * cmw2 - cd * 0.5
+			_emit(st, "Cornice_Brick_Center", Vector3(cw * 0.5, cy, t), cmw2, 0.6, PI * 0.5)
+			_emit(st, "Cornice_Brick_Center", Vector3(-cw * 0.5, cy, t), cmw2, 0.6, -PI * 0.5)
+	if has_parapet:
+		var pt: = 0.34
+		var ph: = 0.75
+		_slab(st, Vector3(0, cy + ph * 0.5, cd * 0.5), cw + pt, pt, ph, 2.0, SLOT_BRICK)
+		_slab(st, Vector3(0, cy + ph * 0.5, -cd * 0.5), cw + pt, pt, ph, 2.0, SLOT_BRICK)
+		_slab(st, Vector3(cw * 0.5, cy + ph * 0.5, 0), pt, cd + pt, ph, 2.0, SLOT_BRICK)
+		_slab(st, Vector3(-cw * 0.5, cy + ph * 0.5, 0), pt, cd + pt, ph, 2.0, SLOT_BRICK)
 	# flat roof slab, one quad over the footprint, plus a low parapet
 	_slab(st, Vector3(0, cy + 0.16, 0), w + 0.5, d + 0.5, 0.32, 4.0)
 	var t1: = Time.get_ticks_msec()
@@ -231,9 +255,11 @@ func build(w: float, d: float, floors: int, seed_v: int) -> Array:
 			continue
 		var tool: = SurfaceTool.new()
 		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var cc: PackedColorArray = src["c"]
 		for i in range(vv.size()):
 			tool.set_normal(src["n"][i])
 			tool.set_uv(src["uv"][i])
+			tool.set_color(cc[i])
 			tool.add_vertex(vv[i])
 		tool.index()
 		var mesh: = tool.commit()
