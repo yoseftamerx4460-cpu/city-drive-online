@@ -1,5 +1,7 @@
 extends Node3D
 
+const CarReg = preload("res://scripts/car_registry.gd")
+
 const CityScript = preload("res://scripts/city.gd")
 const LookScript = preload("res://scripts/look.gd")
 const CarScript = preload("res://scripts/car.gd")
@@ -173,6 +175,10 @@ func _ready() -> void :
 		await _run_driveframes()
 	elif "--citytest" in args:
 		_run_citytest()
+	elif "--carone" in args:
+		await _run_carone()
+	elif "--carsheet" in args:
+		await _run_carsheet()
 	elif "--mapshot" in args:
 		await _run_mapshot()
 	elif "--cityshot" in args:
@@ -1927,4 +1933,157 @@ func _run_mapshot() -> void :
 	RenderingServer.force_draw(false)
 	get_viewport().get_texture().get_image().save_png("/tmp/shots6/minimap.png")
 	print("MAPSHOT done size=", get_viewport().get_texture().get_image().get_size())
+	get_tree().quit()
+
+
+func _cs_aabb(n: Node) -> AABB:
+	var box: = AABB()
+	var first: = true
+	var stack: Array = [n]
+	while not stack.is_empty():
+		var c: Node = stack.pop_back()
+		if c is MeshInstance3D:
+			var mi: MeshInstance3D = c
+			if mi.mesh != null:
+				var b: AABB = mi.global_transform * mi.mesh.get_aabb()
+				if first:
+					box = b
+					first = false
+				else:
+					box = box.merge(b)
+		for ch in c.get_children():
+			stack.append(ch)
+	return box
+
+func _cs_tris(n: Node) -> int:
+	var t: = 0
+	var stack: Array = [n]
+	while not stack.is_empty():
+		var c: Node = stack.pop_back()
+		if c is MeshInstance3D and c.mesh != null:
+			for si in range(c.mesh.get_surface_count()):
+				var arr: Array = c.mesh.surface_get_arrays(si)
+				if arr.size() > 0 and arr[Mesh.ARRAY_INDEX] != null:
+					t += (arr[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+				elif arr.size() > 0 and arr[Mesh.ARRAY_VERTEX] != null:
+					t += (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+		for ch in c.get_children():
+			stack.append(ch)
+	return t
+
+func _cs_mats(n: Node) -> Array:
+	var out: Array = []
+	var stack: Array = [n]
+	while not stack.is_empty():
+		var c: Node = stack.pop_back()
+		if c is MeshInstance3D and c.mesh != null:
+			for si in range(c.mesh.get_surface_count()):
+				var m: Material = c.mesh.surface_get_material(si)
+				var nm: String = "<null>"
+				if m != null:
+					nm = m.resource_name
+					if m is StandardMaterial3D:
+						var sm: StandardMaterial3D = m
+						nm += " tex" if sm.albedo_texture != null else " NOTEX"
+				if not out.has(nm):
+					out.append(nm)
+		for ch in c.get_children():
+			stack.append(ch)
+	return out
+
+func _run_carsheet() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/carsheet")
+	game_active = false
+	var root: = Node3D.new()
+	add_child(root)
+	var files: Array = []
+	var d: = DirAccess.open("res://assets/cars")
+	if d != null:
+		for f in d.get_files():
+			if f.ends_with(".glb"):
+				files.append(f)
+	files.sort()
+	var i: = 0
+	for f in files:
+		var packed: PackedScene = load("res://assets/cars/" + f)
+		if packed == null:
+			print("CARSHEET LOADFAIL ", f)
+			continue
+		var n: Node3D = packed.instantiate()
+		root.add_child(n)
+		var box: AABB = _cs_aabb(n)
+		var size: Vector3 = box.size
+		var longest: float = max(size.x, max(size.y, size.z))
+		var s: float = 4.6 / max(longest, 0.001)
+		n.scale = Vector3.ONE * s
+		var col: int = i % 6
+		var row: int = i / 6
+		n.position = Vector3((col - 2.5) * 7.2, -box.position.y * s, (row - 1) * 8.5)
+		print("CARSHEET %-50s tris=%5d scale=%.3f size=%.1fx%.1fx%.1f mats=%s" % [f, _cs_tris(n), s, size.x, size.y, size.z, str(_cs_mats(n))])
+		i += 1
+	print("CARSHEET count=", i)
+	var c: = Camera3D.new()
+	c.far = 500.0
+	c.fov = 55.0
+	add_child(c)
+	c.global_position = Vector3(0.0, 24.0, 30.0)
+	c.look_at(Vector3(0.0, 1.2, 0.0), Vector3.UP)
+	c.current = true
+	for k in range(20):
+		await get_tree().process_frame
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/carsheet/sheet.png")
+	print("CARSHEET done")
+	get_tree().quit()
+
+
+func _run_carone() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/carone")
+	game_active = false
+	hud.visible = false
+	map.visible = false
+	var uargs: = OS.get_cmdline_user_args()
+	var id: String = "pueblo-74"
+	for i in range(uargs.size()):
+		if uargs[i] == "--carone" and i + 1 < uargs.size():
+			id = uargs[i + 1]
+	var c: Dictionary = CarReg.get_car(id)
+	if c.is_empty():
+		print("CARONE unknown id ", id)
+		get_tree().quit()
+		return
+	var packed: PackedScene = load(String(c["model"]))
+	if packed == null:
+		print("CARONE loadfail ", id)
+		get_tree().quit()
+		return
+	var root: = Node3D.new()
+	add_child(root)
+	var n: Node3D = packed.instantiate()
+	n.scale = Vector3.ONE * float(c["scale"])
+	if String(c["axis"]) == "x":
+		n.rotation_degrees.y = 90.0
+	root.add_child(n)
+	var w: Array = []
+	var stack: Array = [n]
+	while not stack.is_empty():
+		var x: Node = stack.pop_back()
+		var pre: String = String(c["wheel"])
+		if pre != "" and String(x.name).begins_with(pre):
+			w.append(String(x.name))
+		for ch in x.get_children():
+			stack.append(ch)
+	print("CARONE ", id, " tris=", _cs_tris(n), " wheels=", w)
+	var cam: = Camera3D.new()
+	cam.far = 400.0
+	cam.fov = 45.0
+	add_child(cam)
+	cam.global_position = Vector3(6.2, 2.4, 6.8)
+	cam.look_at(Vector3(0.0, 0.9, 0.0), Vector3.UP)
+	cam.current = true
+	for k in range(18):
+		await get_tree().process_frame
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/carone/%s.png" % id)
+	print("CARONE done ", id)
 	get_tree().quit()
