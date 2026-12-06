@@ -175,6 +175,8 @@ func _ready() -> void :
 		await _run_driveframes()
 	elif "--citytest" in args:
 		_run_citytest()
+	elif "--signtest" in args:
+		_run_signtest()
 	elif "--srquick" in args:
 		await _run_srquick()
 	elif "--carone" in args:
@@ -2194,3 +2196,10 @@ func _hide_canvas(n: Node) -> void :
 		(n as CanvasLayer).visible = false
 	for c in n.get_children():
 		_hide_canvas(c)
+
+
+func _run_signtest() -> void :
+	for n in find_children("*", "Label3D", true, false):
+		var l: Label3D = n
+		print("SIGN text=", l.text, " pos=", l.global_position, " size=", l.font_size)
+	get_tree().quit()
