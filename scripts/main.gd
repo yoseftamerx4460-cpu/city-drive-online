@@ -1631,7 +1631,7 @@ func _run_showroomshot() -> void :
 	player.frozen = true
 	var cx: float = city.road_x(6) + 8.0 + 52.0
 	var shots: = [
-		["street", Vector3(cx + 17.0, 2.4, showroom_front_z + 24.0), Vector3(cx, 4.4, showroom_front_z)],
+		["street", Vector3(cx + 11.0, 1.9, showroom_front_z + 12.0), Vector3(cx - 3.0, 4.6, showroom_front_z - 1.0)],
 		["door", Vector3(cx, 1.7, showroom_front_z + 9.0), Vector3(cx, 1.7, showroom_front_z - 8.0)],
 		["inside", Vector3(cx - 2.0, 1.7, showroom_front_z - 2.0), Vector3(cx + 5.0, 1.5, showroom_front_z - 16.0)],
 		["hall", Vector3(cx + 10.0, 1.7, showroom_front_z - 8.0), Vector3(cx - 4.0, 1.4, showroom_front_z - 12.0)],

@@ -92,9 +92,15 @@ func build(c: Vector3, front_z: float, width: float, cars: Array) -> void:
 	# ceiling: dark and real, with a soffit, so light falls off instead of washing the glass
 	_box(Vector3(w, 0.3, DEPTH), Vector3(c.x, y0 + GLASS_H + 0.15, front_z - DEPTH * 0.5), _mat(Color(0.24, 0.24, 0.25), 0.9), false)
 	_box(Vector3(w - 1.2, 0.5, DEPTH - 1.2), Vector3(c.x, y0 + GLASS_H - 0.25, front_z - DEPTH * 0.5), _mat(Color(0.20, 0.20, 0.21), 0.9), false)
+	# perimeter: a dropped band around the edge of the ceiling
+	for sz2 in [-1.0, 1.0]:
+		_box(Vector3(w - 0.6, 0.45, 0.7), Vector3(c.x, y0 + GLASS_H - 0.30, front_z - DEPTH * 0.5 + float(sz2) * (DEPTH * 0.5 - 0.35)), _mat(Color(0.17, 0.17, 0.18), 0.85), false)
+	for sx2 in [-1.0, 1.0]:
+		_box(Vector3(0.7, 0.45, DEPTH - 0.6), Vector3(c.x + float(sx2) * (w * 0.5 - 0.35), y0 + GLASS_H - 0.30, front_z - DEPTH * 0.5), _mat(Color(0.17, 0.17, 0.18), 0.85), false)
 	for k in range(5):
 		var lx: float = c.x + (float(k) - 2.0) * (w * 0.19)
-		var lamp: = _box(Vector3(3.2, 0.10, 0.5), Vector3(lx, y0 + GLASS_H - 0.52, front_z - DEPTH * 0.45), _mat(Color(1.0, 0.97, 0.90), 0.3, 0.0, 1.0, 2.2), false)
+		_box(Vector3(3.6, 0.22, 0.8), Vector3(lx, y0 + GLASS_H - 0.42, front_z - DEPTH * 0.45), _mat(Color(0.13, 0.13, 0.14), 0.7), false)
+		var lamp: = _box(Vector3(3.2, 0.10, 0.5), Vector3(lx, y0 + GLASS_H - 0.55, front_z - DEPTH * 0.45), _mat(Color(1.0, 0.97, 0.90), 0.3, 0.0, 1.0, 2.2), false)
 		lamp.name = "HallLamp%d" % k
 		var ol: = OmniLight3D.new()
 		ol.light_color = Color(1.0, 0.95, 0.86)
@@ -175,6 +181,16 @@ func build(c: Vector3, front_z: float, width: float, cars: Array) -> void:
 			node = mi2
 		if node == null:
 			continue
+		var paint: Array = [Color(0.55, 0.09, 0.10), Color(0.62, 0.64, 0.67), Color(0.10, 0.18, 0.38)]
+		var body_mat: = _mat(paint[i % paint.size()], 0.32, 0.55)
+		var tyre_mat: = _mat(Color(0.05, 0.05, 0.06), 0.9)
+		for m in node.find_children("*", "MeshInstance3D", true, false):
+			var mi: = m as MeshInstance3D
+			var nm: = String(mi.name).to_lower()
+			if nm.contains("body"):
+				mi.material_override = body_mat
+			elif nm.contains("wheel"):
+				mi.material_override = tyre_mat
 		add_child(node)
 		node.position = Vector3(px, y0 + PLINTH_H, pz)
 		node.rotation.y = PI + (0.0 if i == 0 else (0.24 if i % 2 == 1 else -0.24))
