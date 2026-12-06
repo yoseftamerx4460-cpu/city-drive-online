@@ -148,6 +148,8 @@ func _ready() -> void :
 		await _run_looktest()
 	elif "--shopshot" in args:
 		await _run_shopshot()
+	elif "--movetest" in args:
+		await _run_movetest()
 	elif "--citytest" in args:
 		_run_citytest()
 	elif "--cityshot" in args:
@@ -1351,4 +1353,109 @@ func _run_driveshot() -> void :
 		RenderingServer.force_draw(false)
 		get_viewport().get_texture().get_image().save_png("/tmp/shots5/drive%d.png" % i)
 	print("DRIVESHOT done driver_visible=", car.driver_rig.visible)
+	get_tree().quit()
+
+
+func _run_movetest() -> void :
+	print("== movetest (ticks at 60 Hz) ==")
+	var pad: = get_node("/root/Pad")
+	game_active = true
+	player.global_position = Vector3(60, 0.3, 60)
+	player.rotation.y = 0.0
+	cam.snap = true
+	await _frames(60)
+	var flo: = 0
+	var ticks: = 0
+	pad.move_vec = Vector2(0, 1)
+	var t_walk: = -1
+	var t_jog: = -1
+	var p0: Vector3 = player.global_position
+	for i in range(240):
+		await get_tree().physics_frame
+		ticks += 1
+		if not player.is_on_floor():
+			flo += 1
+		var v: float = player.speed_now
+		if t_walk < 0 and v >= 1.5:
+			t_walk = ticks
+		if t_jog < 0 and v >= 4.0:
+			t_jog = ticks
+	print("FOOT accel: ticks_to_1.5ms=", t_walk, " ticks_to_4.0ms=", t_jog, " speed_after_4s=", snappedf(player.speed_now, 0.01), " off_floor_ticks=", flo, " of 240 dist_m=", snappedf(player.global_position.distance_to(p0), 0.1))
+	pad.move_vec = Vector2.ZERO
+	var p1: Vector3 = player.global_position
+	var t_stop: = -1
+	for i in range(120):
+		await get_tree().physics_frame
+		if t_stop < 0 and player.speed_now < 0.05:
+			t_stop = i + 1
+	print("FOOT stop: ticks_to_stop=", t_stop, " slide_m=", snappedf(player.global_position.distance_to(p1), 0.01))
+	# camera following: hold stick right for 3 s, compare heading, camera yaw
+	for dirv in [Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)]:
+		player.global_position = Vector3(60, 0.3, 60)
+		player.rotation.y = 0.0
+		cam.snap = true
+		await _frames(30)
+		pad.move_vec = dirv
+		var p2: Vector3 = player.global_position
+		await _frames(180)
+		var cf: Vector3 = - cam.global_transform.basis.z
+		var cam_yaw: float = atan2(-cf.x, -cf.z)
+		var moved: Vector3 = player.global_position - p2
+		var travel_yaw: float = atan2(-moved.x, -moved.z)
+		var rel: float = rad_to_deg(wrapf(travel_yaw - cam_yaw, -PI, PI))
+		print("CAM foot stick=", dirv, " travel_vs_camera_deg=", snappedf(rel, 0.1), " (0 = running away from camera view, 180 = toward camera) moved_m=", snappedf(moved.length(), 0.1), " cam_dist_m=", snappedf(cam.global_position.distance_to(player.global_position), 2))
+		pad.move_vec = Vector2.ZERO
+		await _frames(30)
+	# pad layout at this viewport
+	var sz: = get_viewport().get_visible_rect().size
+	print("PAD viewport=", sz, " aspect=", snappedf(sz.x / sz.y, 0.001))
+	print("PAD foot stick centre=", pad._stick_center, " radius=", pad._stick_radius, " run=", pad._gas, " jump=", pad._brake, " enter=", pad._hand)
+	for off in [Vector2(2, 0), Vector2(6, 0), Vector2(12, 0), Vector2(30, 0)]:
+		pad._touches = {0: {"zone": "steer", "pos": pad._stick_center + off, "start": pad._stick_center}}
+		pad._update()
+		print("PAD deadzone drag_px=", off.x, " move_vec=", pad.move_vec)
+	pad._stick_origin = Vector2(300, 400)
+	pad._touches = {0: {"zone": "steer", "pos": Vector2(300, 400) + Vector2(3, 0), "start": Vector2(300, 400)}}
+	pad._update()
+	print("PAD floating-start touch at (300,400) drag 3px -> move_vec=", pad.move_vec, " (drawn stick is fixed at ", pad._stick_center, ")")
+	pad._touches = {}
+	pad._update()
+	# car: steer response on a clear road at two speeds, and camera lag
+	player.enter_car()
+	await _frames(30)
+	var sp: Vector3 = city.spawn_point()
+	for kmh in [20.0, 95.0]:
+		car.global_transform = Transform3D(Basis(), Vector3(sp.x, 1.0, sp.z))
+		car.rotation.y = 0.0
+		var fwd: Vector3 = - car.global_transform.basis.z
+		car.linear_velocity = fwd * (kmh / 3.6)
+		car.angular_velocity = Vector3.ZERO
+		car.steering = 0.0
+		pad.throttle = 0.45
+		pad.steer = 0.0
+		cam.snap = true
+		await _frames(45)
+		var cd0: float = cam.global_position.distance_to(car.global_position)
+		pad.steer = 1.0
+		var y0: float = car.rotation.y
+		var s_max: = 0.0
+		for i in range(36):
+			await get_tree().physics_frame
+			s_max = maxf(s_max, absf(car.steering))
+		var dy: float = rad_to_deg(wrapf(car.rotation.y - y0, -PI, PI))
+		var v_now: float = car.linear_velocity.length() * 3.6
+		print("CAR steer at ", int(kmh), " km/h: lock_deg=", snappedf(rad_to_deg(s_max), 1.0), " yaw_deg_in_0.6s=", snappedf(dy, 1.0), " yaw_rate_deg_s=", snappedf(dy / 0.6, 1.0), " speed_after=", snappedf(v_now, 1.0), " km/h  cam_dist_m=", snappedf(cd0, 0.01))
+		pad.steer = 0.0
+		pad.throttle = 0.0
+		await _frames(20)
+	# camera lag in a straight line at speed
+	car.global_transform = Transform3D(Basis(), Vector3(sp.x, 1.0, sp.z))
+	car.rotation.y = 0.0
+	car.linear_velocity = - car.global_transform.basis.z * 26.0
+	pad.throttle = 0.45
+	pad.steer = 0.0
+	cam.snap = true
+	await _frames(60)
+	print("CAM straight 94 km/h: cam_dist_m=", snappedf(cam.global_position.distance_to(car.global_position), 0.01), " rest_m=", snappedf(Vector2(7.6, 3.3).length(), 0.01))
+	pad.throttle = 0.0
 	get_tree().quit()

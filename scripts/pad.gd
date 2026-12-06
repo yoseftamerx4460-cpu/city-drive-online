@@ -23,6 +23,8 @@ var _steer_rect: = Rect2()
 var _exit: = Vector2.ZERO
 var _stick_center: = Vector2.ZERO
 var _stick_radius: = 78.0
+var _stick_origin: = Vector2.ZERO
+const STICK_DEADZONE: = 0.14
 
 func _ready() -> void :
 	layer = 4
@@ -57,12 +59,13 @@ func _define_actions() -> void :
 
 func _layout() -> void :
 	var s: = get_viewport().get_visible_rect().size
-	_gas = Vector2(s.x - 120.0, s.y - 130.0)
-	_brake = Vector2(s.x - 275.0, s.y - 105.0)
-	_hand = Vector2(s.x - 120.0, s.y - 300.0)
+	_gas = Vector2(s.x - 110.0, s.y - 120.0)
+	_brake = Vector2(s.x - 300.0, s.y - 95.0)
+	_hand = Vector2(s.x - 110.0, s.y - 300.0)
 	_steer_rect = Rect2(50.0, s.y - 230.0, 360.0, 200.0)
 	_stick_center = Vector2(200.0, s.y - 170.0)
-	_exit = _hand - Vector2(0, 96)
+	_stick_origin = _stick_center
+	_exit = Vector2(s.x - 300.0, s.y - 300.0)
 	_ctrl.queue_redraw()
 
 func _input(event: InputEvent) -> void :
@@ -78,6 +81,8 @@ func _input(event: InputEvent) -> void :
 				_interact_tapped = true
 			if zone == "brake" and mode == "foot":
 				jump_tapped = true
+			if zone == "steer" and mode == "foot":
+				_stick_origin = event.position
 		else:
 			_touches.erase(event.index)
 		_update()
@@ -132,10 +137,17 @@ func _update() -> void :
 					var cx: = _steer_rect.position.x + _steer_rect.size.x * 0.5
 					steer = clamp((float(t["pos"].x) - cx) / (_steer_rect.size.x * 0.5), -1.0, 1.0)
 				else:
-					var d: Vector2 = (t["pos"] - t["start"]) / _stick_radius
-					if d.length() > 1.0:
-						d = d.normalized()
-					move_vec = Vector2(d.x, - d.y)
+					var raw: Vector2 = (t["pos"] - _stick_origin) / _stick_radius
+					var mag: float = raw.length()
+					if mag > 1.0:
+						raw = raw.normalized()
+						mag = 1.0
+					if mag <= STICK_DEADZONE:
+						move_vec = Vector2.ZERO
+					else:
+						var scaled: float = (mag - STICK_DEADZONE) / (1.0 - STICK_DEADZONE)
+						move_vec = raw.normalized() * scaled
+						move_vec = Vector2(move_vec.x, - move_vec.y)
 	_ctrl.queue_redraw()
 
 func _label(text: String, at: Vector2, size: int, col: Color) -> void :
@@ -168,9 +180,10 @@ func _draw_ui() -> void :
 		_label(Locale.t("btn_exit"), _exit, 22, white)
 	else:
 
-		_ctrl.draw_circle(_stick_center, _stick_radius, Color(1, 1, 1, 0.06))
-		_ctrl.draw_arc(_stick_center, _stick_radius, 0, TAU, 40, Color(1, 1, 1, 0.22), 2.0)
-		var knob: = _stick_center + Vector2(move_vec.x, - move_vec.y) * _stick_radius * 0.7
+		var base: Vector2 = _stick_origin if _touches.size() > 0 else _stick_center
+		_ctrl.draw_circle(base, _stick_radius, Color(1, 1, 1, 0.06))
+		_ctrl.draw_arc(base, _stick_radius, 0, TAU, 40, Color(1, 1, 1, 0.22), 2.0)
+		var knob: = base + Vector2(move_vec.x, - move_vec.y) * _stick_radius * 0.7
 		_ctrl.draw_circle(knob, 42.0, Color(1, 1, 1, 0.2))
 		_ctrl.draw_arc(knob, 42.0, 0, TAU, 28, Color(1, 1, 1, 0.4), 2.0)
 

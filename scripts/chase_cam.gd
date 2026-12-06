@@ -79,7 +79,10 @@ func _physics_process(delta: float) -> void :
 		fov = lerp(fov, fov_max if moving else fov_min, clamp(delta * 2.0, 0.0, 1.0))
 	else:
 		var b: = target.global_transform.basis
-		desired = target.global_position + b.z * follow_dist + Vector3.UP * follow_height
+		# lead the target by its velocity so the camera keeps its distance instead of trailing
+		var lead: Vector3 = target.linear_velocity * 0.14
+		lead.y = 0.0
+		desired = target.global_position + lead + b.z * follow_dist + Vector3.UP * follow_height
 		look = target.global_position + Vector3.UP * look_height - b.z * look_ahead
 		var spd: float = target.linear_velocity.length() * 3.6
 		fov = lerp(fov_min, fov_max, clamp(spd / 150.0, 0.0, 1.0))
@@ -91,6 +94,9 @@ func _physics_process(delta: float) -> void :
 		global_position = desired
 		snap = false
 	else:
-		global_position = global_position.lerp(desired, clamp(delta * 7.0, 0.0, 1.0))
+		var rate: = 7.0
+		if not is_foot:
+			rate = 7.0 + target.linear_velocity.length() * 0.55
+		global_position = global_position.lerp(desired, clamp(delta * rate, 0.0, 1.0))
 	if global_position.distance_to(look) > 0.3:
 		look_at(look, Vector3.UP)
