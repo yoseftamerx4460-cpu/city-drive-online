@@ -161,7 +161,7 @@ func _mk(key: String, texname: String, rough: float, metal: float, tint: Color) 
 
 func _make_materials() -> void :
 	_mk("asphalt", "asphalt", 0.92, 0.0, Color(1, 1, 1))
-	_mk("sidewalk", "sidewalk", 0.9, 0.0, Color(1, 1, 1))
+	_mk("sidewalk", "sidewalk", 0.82, 0.0, Color(0.60, 0.58, 0.55))
 	_mk("roof", "roof", 0.95, 0.0, Color(1, 1, 1))
 	_mk("metal", "metal", 0.45, 0.7, Color(0.75, 0.77, 0.8))
 	_mk("paint", "paint", 0.6, 0.0, Color(1, 1, 1))
@@ -180,7 +180,7 @@ func _make_materials() -> void :
 	_mk("facade_old2", "facade_old2", 0.9, 0.0, Color(1, 1, 1))
 	_mk("facade_com1", "facade_com1", 0.55, 0.1, Color(1, 1, 1))
 	_mk("grass", "grass", 0.95, 0.0, Color(1, 1, 1))
-	_mk("paving", "paving", 0.9, 0.0, Color(1, 1, 1))
+	_mk("paving", "paving", 0.88, 0.0, Color(0.50, 0.49, 0.47))
 	var water: = StandardMaterial3D.new()
 	water.albedo_texture = _tex("water")
 	water.roughness = 0.12
@@ -268,7 +268,7 @@ func _river() -> void :
 
 	var cw: = 8.0
 	var cx: = - half - cw * 0.5 + 0.5
-	add_box("sidewalk", Vector3(cx, 0.1, 0), Vector3(cw, 0.24, total + 40.0), 4.0)
+	add_box("sidewalk", Vector3(cx, 0.1, 0), Vector3(cw, 0.24, total + 40.0), 1.6)
 	_add_collision(Vector3(cx, 0.1, 0), Vector3(cw, 0.24, total + 40.0))
 
 	var rx: = - half - cw + 0.9
@@ -324,7 +324,7 @@ func _median_along(horizontal: bool, at: float) -> void :
 		if not near_cross:
 			var c: = Vector3(t, 0.12, at) if horizontal else Vector3(at, 0.12, t)
 			var s: = Vector3(10.0, 0.26, MEDIAN_W) if horizontal else Vector3(MEDIAN_W, 0.26, 10.0)
-			add_box("sidewalk", c, s, 3.0)
+			add_box("sidewalk", c, s, 1.6)
 			_add_collision(c, s)
 			if horizontal:
 				extra_tree_spots.append(Vector3(t, 0.25, at))
@@ -343,7 +343,7 @@ func _build_block(i: int, j: int) -> void :
 	var cx: = road_x(i) + ROAD_W * 0.5 + BLOCK * 0.5
 	var cz: = road_x(j) + ROAD_W * 0.5 + BLOCK * 0.5
 	var sw: = BLOCK + SIDEWALK_W * 2.0
-	add_box("sidewalk", Vector3(cx, 0.06, cz), Vector3(sw, 0.24, sw), 4.0)
+	add_box("sidewalk", Vector3(cx, 0.06, cz), Vector3(sw, 0.24, sw), 1.6)
 	_add_collision(Vector3(cx, 0.06, cz), Vector3(sw, 0.24, sw))
 	if dist_name == D_PLAZA or dist_name == D_PARK:
 		return
@@ -689,11 +689,11 @@ func _park() -> void :
 	add_box("grass", Vector3(cx, 0.1, cz), Vector3(size, 0.22, size), 5.0)
 
 	var mid: = cx
-	add_box("paving", Vector3(cx, 0.16, mid), Vector3(size, 0.1, 5.0), 3.0)
-	add_box("paving", Vector3(mid, 0.16, cz), Vector3(5.0, 0.1, size), 3.0)
+	add_box("paving", Vector3(cx, 0.16, mid), Vector3(size, 0.1, 5.0), 3.6)
+	add_box("paving", Vector3(mid, 0.16, cz), Vector3(5.0, 0.1, size), 3.6)
 
 	add_box("water", Vector3(cx + 52.0, 0.18, cz + 40.0), Vector3(46.0, 0.1, 30.0), 14.0)
-	add_box("paving", Vector3(cx + 52.0, 0.16, cz + 40.0), Vector3(50.0, 0.08, 34.0), 3.0)
+	add_box("paving", Vector3(cx + 52.0, 0.16, cz + 40.0), Vector3(50.0, 0.08, 34.0), 3.6)
 
 	var r: = _block_rng(3, 3, 77)
 	for i in range(10):
@@ -720,7 +720,7 @@ func _mosque() -> void :
 	var cz: = road_x(7) + ROAD_W * 0.5 + BLOCK * 0.5
 	var stone: = Color(0.92, 0.88, 0.78)
 
-	add_box("paving", Vector3(cx, 0.12, cz), Vector3(64.0, 0.14, 64.0), 3.0)
+	add_box("paving", Vector3(cx, 0.12, cz), Vector3(64.0, 0.14, 64.0), 3.6)
 
 	add_box("detail", Vector3(cx, 4.0, cz - 14.0), Vector3(36.0, 8.0, 20.0), 4.0, false, stone)
 	_add_collision(Vector3(cx, 4.0, cz - 14.0), Vector3(36.0, 8.0, 20.0))
