@@ -152,6 +152,8 @@ func _ready() -> void :
 		await _run_movetest()
 	elif "--padshot" in args:
 		await _run_padshot()
+	elif "--kitpreview" in args:
+		await _run_kitpreview()
 	elif "--driveframes" in args:
 		await _run_driveframes()
 	elif "--citytest" in args:
@@ -1524,3 +1526,61 @@ func _run_driveframes() -> void :
 	pad.steer = 0.0
 	print("DRIVEFRAMES saved=", shots, " speed_kmh=", int(car.speed_kmh))
 	get_tree().quit()
+
+
+func _run_kitpreview() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/kit")
+	var ground: = MeshInstance3D.new()
+	var pm: = PlaneMesh.new()
+	pm.size = Vector2(400, 400)
+	ground.mesh = pm
+	var gm: = StandardMaterial3D.new()
+	gm.albedo_color = Color(0.34, 0.34, 0.36)
+	ground.material_override = gm
+	add_child(ground)
+	var names: = ["Building_Small_1", "Building_Medium_2_001", "Building_Large_2"]
+	var x: = -55.0
+	var loaded: = 0
+	for n in names:
+		var path: = "res://assets/megakit/%s.gltf" % n
+		var ps: PackedScene = load(path)
+		if ps == null:
+			print("KIT FAIL load ", path)
+			continue
+		var inst: = ps.instantiate()
+		add_child(inst)
+		inst.position = Vector3(x, 0.0, 0.0)
+		loaded += 1
+		print("KIT ok ", n, " children=", inst.get_child_count(), " aabb=", _kit_aabb(inst))
+		x += 55.0
+	print("KIT loaded=", loaded, " of ", names.size())
+	var c: = Camera3D.new()
+	c.far = 2000.0
+	c.fov = 55.0
+	add_child(c)
+	c.global_position = Vector3(0.0, 26.0, 78.0)
+	c.look_at(Vector3(0.0, 12.0, 0.0), Vector3.UP)
+	c.current = true
+	for i in range(20):
+		await get_tree().process_frame
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/kit/kit.png")
+	get_tree().quit()
+
+func _kit_aabb(n: Node) -> String:
+	var mn: = Vector3(1e9, 1e9, 1e9)
+	var mx: = Vector3(-1e9, -1e9, -1e9)
+	var found: = false
+	for m in n.find_children("*", "MeshInstance3D", true, false):
+		var mi: = m as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		var bb: = mi.mesh.get_aabb()
+		for i in range(8):
+			var p: = mi.global_transform * bb.get_endpoint(i)
+			mn = Vector3(minf(mn.x, p.x), minf(mn.y, p.y), minf(mn.z, p.z))
+			mx = Vector3(maxf(mx.x, p.x), maxf(mx.y, p.y), maxf(mx.z, p.z))
+			found = true
+	if not found:
+		return "empty"
+	return "size %.1f x %.1f x %.1f" % [mx.x - mn.x, mx.y - mn.y, mx.z - mn.z]
