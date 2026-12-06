@@ -2078,6 +2078,30 @@ func _run_carone() -> void :
 		for ch in x.get_children():
 			stack.append(ch)
 	print("CARONE ", id, " tris=", _cs_tris(n), " wheels=", w)
+	# ground reference: a bright arrow on the floor pointing at world -Z, so every
+	# car's nose is measured against a fixed direction instead of against my eye
+	var ar: = Node3D.new()
+	add_child(ar)
+	var shaft: = MeshInstance3D.new()
+	var sb: = BoxMesh.new()
+	sb.size = Vector3(0.35, 0.06, 3.2)
+	shaft.mesh = sb
+	var am: = StandardMaterial3D.new()
+	am.albedo_color = Color(1.0, 0.1, 0.8)
+	am.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	shaft.material_override = am
+	shaft.position = Vector3( - 4.6, 0.03, -1.6)
+	ar.add_child(shaft)
+	var head: = MeshInstance3D.new()
+	var cb: = CylinderMesh.new()
+	cb.top_radius = 0.0
+	cb.bottom_radius = 0.5
+	cb.height = 0.9
+	head.mesh = cb
+	head.material_override = am
+	head.rotation_degrees = Vector3( - 90.0, 0.0, 0.0)
+	head.position = Vector3( - 4.6, 0.03, -3.4)
+	ar.add_child(head)
 	var cam: = Camera3D.new()
 	cam.far = 400.0
 	cam.fov = 45.0
