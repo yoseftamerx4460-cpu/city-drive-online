@@ -48,6 +48,7 @@ var extra_tree_spots: Array = []
 var palm_spots: Array = []
 
 var building_sigs: Array = []
+var building_boxes: Array = []  # {c: Vector3, w: float, d: float, h: float, district: String}
 var district_counts: = {}
 var dup_sigs: Array = []
 var _used_sigs: = {}
@@ -492,6 +493,7 @@ func _building(base: Vector3, w: float, d: float, floors: int, district: String,
 		sig = _sig(district, footprint, tiers, floors, tex, pal_i, awnings, balconies, awning_i)
 	_used_sigs[sig] = true
 	building_sigs.append(sig)
+	building_boxes.append({"c": base + Vector3(0, h * 0.5, 0), "w": w, "d": d, "h": h, "district": district})
 	var col: Color = pal[pal_i]
 
 	var floor_left: = floors

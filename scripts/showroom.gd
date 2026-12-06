@@ -100,15 +100,29 @@ func build(c: Vector3, front_z: float, width: float, cars: Array) -> void:
 	for k in range(5):
 		var lx: float = c.x + (float(k) - 2.0) * (w * 0.19)
 		_box(Vector3(3.6, 0.22, 0.8), Vector3(lx, y0 + GLASS_H - 0.42, front_z - DEPTH * 0.45), _mat(Color(0.13, 0.13, 0.14), 0.7), false)
-		var lamp: = _box(Vector3(3.2, 0.10, 0.5), Vector3(lx, y0 + GLASS_H - 0.55, front_z - DEPTH * 0.45), _mat(Color(1.0, 0.97, 0.90), 0.3, 0.0, 1.0, 2.2), false)
+		# unshaded so the omni beside it cannot blow the panel out to white; the glow is the panel, not a white shape
+		var panel_mat: = StandardMaterial3D.new()
+		panel_mat.albedo_color = Color(0.03, 0.03, 0.03)
+		panel_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		panel_mat.emission_enabled = true
+		panel_mat.emission = Color(1.0, 0.93, 0.80)
+		panel_mat.emission_energy_multiplier = 0.55
+		var lamp: = _box(Vector3(3.2, 0.10, 0.5), Vector3(lx, y0 + GLASS_H - 0.55, front_z - DEPTH * 0.45), panel_mat, false)
 		lamp.name = "HallLamp%d" % k
 		var ol: = OmniLight3D.new()
 		ol.light_color = Color(1.0, 0.95, 0.86)
-		ol.light_energy = 5.0
-		ol.omni_range = 22.0
-		ol.omni_attenuation = 1.4
+		ol.light_energy = 8.0
+		ol.omni_range = 24.0
+		ol.omni_attenuation = 1.2
 		ol.position = Vector3(lx, y0 + GLASS_H - 0.7, front_z - DEPTH * 0.45)
 		add_child(ol)
+		var ol2: = OmniLight3D.new()
+		ol2.light_color = Color(1.0, 0.95, 0.88)
+		ol2.light_energy = 4.0
+		ol2.omni_range = 20.0
+		ol2.omni_attenuation = 1.2
+		ol2.position = Vector3(lx, y0 + GLASS_H - 1.0, front_z - DEPTH * 0.85)
+		add_child(ol2)
 
 	# --- the street face: glass with one doorway ----------------------------
 	var glass: = _mat(Color(0.20, 0.26, 0.32), 0.09, 0.0, 0.62)

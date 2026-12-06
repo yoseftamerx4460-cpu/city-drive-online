@@ -160,6 +160,8 @@ func _ready() -> void :
 		await _run_showroomshot()
 	elif "--doortest" in args:
 		await _run_doortest()
+	elif "--nearring" in args:
+		_run_nearring()
 	elif "--srdebug" in args:
 		_run_srdebug()
 	elif "--driveframes" in args:
@@ -1631,9 +1633,9 @@ func _run_showroomshot() -> void :
 	player.frozen = true
 	var cx: float = city.road_x(6) + 8.0 + 52.0
 	var shots: = [
-		["street", Vector3(cx + 11.0, 1.9, showroom_front_z + 12.0), Vector3(cx - 3.0, 4.6, showroom_front_z - 1.0)],
-		["door", Vector3(cx, 1.7, showroom_front_z + 9.0), Vector3(cx, 1.7, showroom_front_z - 8.0)],
+		["street", Vector3(cx + 4.5, 1.75, showroom_front_z + 13.2), Vector3(cx + 0.5, 5.2, showroom_front_z - 1.0)],
 		["inside", Vector3(cx - 2.0, 1.7, showroom_front_z - 2.0), Vector3(cx + 5.0, 1.5, showroom_front_z - 16.0)],
+		["door", Vector3(cx, 1.7, showroom_front_z + 9.0), Vector3(cx, 1.7, showroom_front_z - 8.0)],
 		["hall", Vector3(cx + 10.0, 1.7, showroom_front_z - 8.0), Vector3(cx - 4.0, 1.4, showroom_front_z - 12.0)],
 	]
 	for sh in shots:
@@ -1713,3 +1715,100 @@ func _run_srdebug() -> void :
 				col = (mi.material_override as StandardMaterial3D).albedo_color.to_html(false)
 			print("SRDEBUG node=", mi.name, " parent=", mi.get_parent().name, " pos=", p, " col=", col, " size=", (mi.mesh.get_aabb().size if mi.mesh != null else Vector3.ZERO))
 	get_tree().quit()
+
+
+func _run_nearring() -> void :
+	print("== nearring ==")
+	var boxes: Array = city.building_boxes
+	print("buildings_total %d" % boxes.size())
+	var pts: Array = [["spawn", city.spawn_point()]]
+	for dn in ["old", "down", "com", "res"]:
+		var sum: = Vector3.ZERO
+		var n: = 0
+		for b in boxes:
+			if b["district"] == dn:
+				sum += b["c"]
+				n += 1
+		if n > 0:
+			pts.append([dn, sum / float(n)])
+			print("district %s buildings %d centroid %s" % [dn, n, str(sum / float(n))])
+	var rads: Array = [50.0, 60.0, 70.0, 80.0, 90.0, 220.0]
+	for pr in pts:
+		var p: Vector3 = pr[1]
+		var parts: Array = []
+		for rad in rads:
+			var c: = 0
+			for b in boxes:
+				var cc: Vector3 = b["c"]
+				if Vector2(cc.x - p.x, cc.z - p.z).length() <= rad:
+					c += 1
+			parts.append("r%d=%d" % [int(rad), c])
+		print("%s  %s" % [pr[0], " ".join(parts)])
+	# worst case anywhere: sweep the whole city on a 10 m grid
+	var mn: = Vector2(1e9, 1e9)
+	var mx: = Vector2(-1e9, -1e9)
+	for b in boxes:
+		var cc: Vector3 = b["c"]
+		mn = Vector2(minf(mn.x, cc.x), minf(mn.y, cc.z))
+		mx = Vector2(maxf(mx.x, cc.x), maxf(mx.y, cc.z))
+	var best90: = 0
+	var best90_at: = Vector2.ZERO
+	var best220: = 0
+	var best220_at: = Vector2.ZERO
+	var sum90: = 0
+	var samples: = 0
+	var x: float = mn.x
+	while x <= mx.x:
+		var z: float = mn.y
+		while z <= mx.y:
+			var c90: = 0
+			var c220: = 0
+			for b in boxes:
+				var cc: Vector3 = b["c"]
+				var dd: = Vector2(cc.x - x, cc.z - z).length()
+				if dd <= 90.0:
+					c90 += 1
+				if dd <= 220.0:
+					c220 += 1
+			if c90 > best90:
+				best90 = c90
+				best90_at = Vector2(x, z)
+			if c220 > best220:
+				best220 = c220
+				best220_at = Vector2(x, z)
+			sum90 += c90
+			samples += 1
+			z += 10.0
+		x += 10.0
+	var curve: Array = []
+	for rad in [60.0, 65.0, 70.0, 75.0, 80.0, 85.0, 90.0]:
+		var c: = 0
+		for b in boxes:
+			var cc: Vector3 = b["c"]
+			if Vector2(cc.x - best90_at.x, cc.z - best90_at.y).length() <= rad:
+				c += 1
+		curve.append("r%d=%d" % [int(rad), c])
+	print("worst_point_curve %s" % " ".join(curve))
+	print("sweep samples %d worst_r90 %d at %s mean_r90 %.1f worst_r220 %d at %s" % [samples, best90, str(best90_at), float(sum90) / float(maxi(1, samples)), best220, str(best220_at)])
+	var acc: Array = [0, 0]
+	_count_tris(city, acc)
+	print("city meshes %d tris %d" % [acc[1], acc[0]])
+	print("== nearring end ==")
+	get_tree().quit()
+
+func _count_tris(n: Node, acc: Array) -> void :
+	if n is MeshInstance3D:
+		var mi: MeshInstance3D = n
+		if mi.mesh != null:
+			acc[1] += 1
+			for si in mi.mesh.get_surface_count():
+				var arr: Array = mi.mesh.surface_get_arrays(si)
+				var idx = arr[Mesh.ARRAY_INDEX]
+				if idx != null:
+					acc[0] += int(idx.size() / 3)
+				else:
+					var v = arr[Mesh.ARRAY_VERTEX]
+					if v != null:
+						acc[0] += int(v.size() / 3)
+	for c in n.get_children():
+		_count_tris(c, acc)
