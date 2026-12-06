@@ -16,6 +16,7 @@ const SLOT_ROOF: = 3
 const STOREY: = 3.4
 
 var mats: Array = []
+var piece_counts: = {}
 var tint: Array = [Color(1, 1, 1), Color(1, 1, 1), Color(1, 1, 1), Color(1, 1, 1)]
 var _pieces: = {}          # name -> Array of 4 slot dicts {v: PackedVector3Array, n: ..., uv: ...}
 var _tex: = {}             # slot -> Texture2D
@@ -143,6 +144,7 @@ func _make_mats() -> void:
 
 ## Append one piece, scaled to `mw` wide and `mh` tall, yawed by `yaw` and placed at `pos`.
 func _emit(st: Array, piece: String, pos: Vector3, mw: float, mh: float, yaw: float, dz: float = 1.0) -> void:
+	piece_counts[piece] = piece_counts.get(piece, 0) + 1
 	var slots: = _load_piece(piece)
 	var sx: float = mw / 2.0
 	var sy: float = mh / 3.0
@@ -173,7 +175,7 @@ func _emit(st: Array, piece: String, pos: Vector3, mw: float, mh: float, yaw: fl
 func _wall(st: Array, centre: Vector3, along: Vector3, length: float, floors: int, rng: RandomNumberGenerator, front: bool, mod_w: float) -> void:
 	var n: int = maxi(1, int(round(length / mod_w)))
 	var mw: = length / float(n)
-	var outward: = Vector3(along.z, 0.0, -along.x)   # right-hand: along x up
+	var outward: = Vector3(-along.z, 0.0, along.x)   # up x along: the side the wall faces
 	var yaw: = atan2(outward.x, outward.z)
 	for f in range(floors):
 		var y: = centre.y + float(f) * STOREY
