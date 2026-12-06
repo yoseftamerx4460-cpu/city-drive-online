@@ -524,14 +524,16 @@ func _run_feeltest() -> void :
 	car.linear_velocity = Vector3.ZERO
 	car.angular_velocity = Vector3.ZERO
 	pad.throttle = 1.0
-	var t0: = Time.get_ticks_msec()
+	var ticks: = 0
 	var t100: = -1
-	while Time.get_ticks_msec() - t0 < 12000:
-		await _frames(6)
+	while ticks < 60 * 20:
+		await get_tree().physics_frame
+		ticks += 1
 		var kmh: float = car.linear_velocity.length() * 3.6
 		if kmh >= 100.0 and t100 < 0:
-			t100 = Time.get_ticks_msec() - t0
+			t100 = int(float(ticks) / 60.0 * 1000.0)
 			break
+	print("FEEL ticks=", ticks, " kmh_now=", int(car.linear_velocity.length() * 3.6))
 	print("FEEL 0-100kmh_ms=", t100)
 
 	car.global_transform = Transform3D(Basis(), Vector3(60, 1.0, 60))
