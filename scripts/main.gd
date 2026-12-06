@@ -175,6 +175,8 @@ func _ready() -> void :
 		await _run_driveframes()
 	elif "--citytest" in args:
 		_run_citytest()
+	elif "--carshow" in args:
+		await _run_carshow()
 	elif "--carall" in args:
 		await _run_carall()
 	elif "--signtest" in args:
@@ -2254,4 +2256,36 @@ func _run_carall() -> void :
 		get_viewport().get_texture().get_image().save_png("/tmp/carall/%s.png" % String(c["id"]))
 		print("CARALL shot ", c["id"])
 	print("CARALL done")
+	get_tree().quit()
+
+
+func _run_carshow() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/carshow")
+	game_active = true
+	if map != null:
+		map.set_process(false)
+		map.visible = false
+	if hud != null:
+		hud.set_process(false)
+		hud.visible = false
+	_hide_canvas(get_tree().root)
+	var uargs: = OS.get_cmdline_user_args()
+	var id: String = "casini-75"
+	for i in range(uargs.size()):
+		if uargs[i] == "--carshow" and i + 1 < uargs.size():
+			id = uargs[i + 1]
+	car.use_registry_car(id)
+	var cam: = Camera3D.new()
+	cam.far = 800.0
+	cam.fov = 55.0
+	add_child(cam)
+	var cp: Vector3 = car.global_position
+	cam.global_position = cp + Vector3(4.5, 2.2, 6.5)
+	cam.look_at(cp + Vector3(0.0, 0.8, 0.0), Vector3.UP)
+	cam.current = true
+	for k in range(40):
+		await get_tree().process_frame
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/carshow/%s.png" % id)
+	print("CARSHOW done ", id, " wheels=", car.vendor_wheels.size())
 	get_tree().quit()

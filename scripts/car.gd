@@ -1,5 +1,7 @@
 extends VehicleBody3D
 
+const CarReg = preload("res://scripts/car_registry.gd")
+
 
 
 const Spec = preload("res://scripts/spec.gd")
@@ -10,6 +12,9 @@ var auto_drive: = false
 var auto_time: = 0.0
 var auto_steer: = false
 var wheels: Array = []
+var vendor_node: Node3D = null
+var vendor_wheels: Array = []
+var vendor_spin: = 0.0
 var driver_rig: Node3D
 var player: Node = null
 var has_driver: = false
@@ -211,6 +216,7 @@ func drive_force(speed: float) -> float:
 	return Spec.CAR_PEAK_DRIVE_FORCE * max(0.0, 1.0 - pow(ratio, 6.0))
 
 func _physics_process(delta: float) -> void :
+	_vendor_wheel_tick(delta)
 	var pad: = get_node_or_null("/root/Pad")
 	var steer_in: = Input.get_axis("steer_left", "steer_right")
 	var thr_in: = Input.get_axis("brake", "accelerate")
@@ -286,3 +292,50 @@ func _physics_process(delta: float) -> void :
 	distance_driven += speed * delta
 	if has_driver and stats != null:
 		stats.add_xp("driving", 0.06 * speed * delta)
+
+
+## Swap the visual body for a vendor car and take over its own wheel nodes.
+## The physics stays exactly as it is: same four VehicleWheel3D, same Spec values.
+func use_registry_car(id: String) -> void :
+	var c: Dictionary = CarReg.get_car(id)
+	if c.is_empty():
+		print("CARSWAP unknown id ", id)
+		return
+	var ps: PackedScene = load(String(c["model"]))
+	if ps == null:
+		print("CARSWAP loadfail ", id)
+		return
+	var n: Node3D = ps.instantiate()
+	n.scale = Vector3.ONE * float(c["scale"])
+	if String(c["axis"]) == "x":
+		n.rotation_degrees.y = 90.0
+	add_child(n)
+	vendor_node = n
+	vendor_wheels.clear()
+	var pre: String = String(c["wheel"])
+	if pre != "":
+		var stack: Array = [n]
+		while not stack.is_empty():
+			var x: Node = stack.pop_back()
+			if x is Node3D and String(x.name).begins_with(pre):
+				var nd: Node3D = x
+				var lp: Vector3 = n.to_local(nd.global_position)
+				vendor_wheels.append({"n": nd, "base": nd.transform.basis, "front": lp.z < 0.0})
+			for ch in x.get_children():
+				stack.append(ch)
+	print("CARSWAP ", id, " wheels=", vendor_wheels.size())
+
+func _vendor_wheel_tick(delta: float) -> void :
+	if vendor_wheels.is_empty():
+		return
+	var v: float = linear_velocity.length()
+	vendor_spin += (v / 0.34) * delta
+	var st: float = 0.0
+	if wheels.size() > 0:
+		st = (wheels[0] as VehicleWheel3D).steering
+	var spin_b: = Basis(Vector3.RIGHT, vendor_spin)
+	for w in vendor_wheels:
+		var nd: Node3D = w["n"]
+		var b: Basis = w["base"]
+		var steer_b: = Basis(Vector3.UP, st) if bool(w["front"]) else Basis()
+		nd.transform.basis = steer_b * b * spin_b
