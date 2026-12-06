@@ -833,6 +833,14 @@ func _recolor_tree(mesh: Mesh, leaf: Color) -> Mesh:
 		m.surface_set_material(si, nmat)
 	return m
 
+## The showroom site has to stay clear: a tree planted inside the hall or on the
+## forecourt reads as a bug, and one from the neighbouring block landed in the hall.
+func in_showroom_site(p: Vector3) -> bool:
+	var scx: = road_x(SHOWROOM_I) + ROAD_W * 0.5 + BLOCK * 0.5
+	var scz: = road_x(SHOWROOM_J) + ROAD_W * 0.5 + BLOCK * 0.5
+	var front: = scz - BLOCK * 0.5 + 14.0
+	return absf(p.x - scx) < 26.0 and p.z > front - 24.0 and p.z < front + 18.0
+
 func _trees() -> void :
 	var leaf_mesh: Mesh = _recolor_tree(_glb_first_mesh("res://assets/models/tree_default.glb"), Color(0.17, 0.36, 0.13))
 	var fat_mesh: Mesh = _recolor_tree(_glb_first_mesh("res://assets/models/tree_fat.glb"), Color(0.22, 0.42, 0.15))
@@ -857,7 +865,7 @@ func _trees() -> void :
 	var clear: Array = []
 	for sv in spots:
 		var d2: = Vector2((sv as Vector3).x - sp.x, (sv as Vector3).z - sp.z).length()
-		if d2 > 16.0:
+		if d2 > 16.0 and not in_showroom_site(sv as Vector3):
 			clear.append(sv)
 	spots = clear
 

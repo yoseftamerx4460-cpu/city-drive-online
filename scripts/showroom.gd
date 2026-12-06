@@ -62,15 +62,20 @@ func build(c: Vector3, front_z: float, width: float, cars: Array) -> void:
 	var y0: = 0.20
 
 	# --- the hall -----------------------------------------------------------
-	var floor_mat: = _mat(Color(0.38, 0.38, 0.39), 0.55)
+	var floor_mat: = _mat(Color(0.48, 0.48, 0.49), 0.5)
 	var floor_mi: = _box(Vector3(w, 0.24, DEPTH), Vector3(c.x, y0 - 0.12, front_z - DEPTH * 0.5), floor_mat, false)
 	floor_mi.name = "HallFloor"
 	_box(Vector3(w + 0.6, 0.3, DEPTH + 0.6), Vector3(c.x, y0 - 0.30, front_z - DEPTH * 0.5), _mat(Color(0.20, 0.20, 0.21), 0.8), false)
 
 	# back wall: darker inside finish, lit band at 3.2 m, dark skirting
-	var back_mat: = _mat(Color(0.22, 0.23, 0.25), 0.8)
+	var back_mat: = _mat(Color(0.36, 0.37, 0.39), 0.8)
 	_box(Vector3(w, HALL_H, 0.4), Vector3(c.x, y0 + HALL_H * 0.5, back_z - 0.2), back_mat)
 	_box(Vector3(w - 0.4, 0.12, 0.12), Vector3(c.x, y0 + 3.2, back_z + 0.04), _mat(Color(1.0, 0.94, 0.78), 0.4, 0.0, 1.0, 1.4), false)
+	# a lit panel on the back wall: the straight-through view from the door must land on
+	# something deliberate, and the hall has to read as a room from the pavement
+	_box(Vector3(14.0, 3.4, 0.10), Vector3(c.x, y0 + 4.6, back_z + 0.02), _mat(Color(0.16, 0.18, 0.22), 0.5, 0.2), false)
+	_box(Vector3(13.6, 0.10, 0.14), Vector3(c.x, y0 + 6.25, back_z + 0.05), _mat(Color(1.0, 0.95, 0.80), 0.4, 0.0, 1.0, 1.8), false)
+	_box(Vector3(13.6, 0.10, 0.14), Vector3(c.x, y0 + 2.95, back_z + 0.05), _mat(Color(1.0, 0.95, 0.80), 0.4, 0.0, 1.0, 1.8), false)
 	_box(Vector3(w, 0.35, 0.10), Vector3(c.x, y0 + 0.175, back_z + 0.05), _mat(Color(0.12, 0.12, 0.13), 0.9), false)
 
 	# side walls, end elevations get a plinth and a lit band rather than a blank slab
@@ -85,16 +90,16 @@ func build(c: Vector3, front_z: float, width: float, cars: Array) -> void:
 			_box(Vector3(0.9, HALL_H - 0.6, 0.28), Vector3(side_x + float(sx) * 0.3, y0 + (HALL_H - 0.6) * 0.5, fz), _mat(Color(0.28, 0.29, 0.31), 0.7), false)
 
 	# ceiling: dark and real, with a soffit, so light falls off instead of washing the glass
-	_box(Vector3(w, 0.3, DEPTH), Vector3(c.x, y0 + GLASS_H + 0.15, front_z - DEPTH * 0.5), _mat(Color(0.16, 0.16, 0.17), 0.9), false)
+	_box(Vector3(w, 0.3, DEPTH), Vector3(c.x, y0 + GLASS_H + 0.15, front_z - DEPTH * 0.5), _mat(Color(0.24, 0.24, 0.25), 0.9), false)
 	_box(Vector3(w - 1.2, 0.5, DEPTH - 1.2), Vector3(c.x, y0 + GLASS_H - 0.25, front_z - DEPTH * 0.5), _mat(Color(0.20, 0.20, 0.21), 0.9), false)
-	for k in range(3):
-		var lx: float = c.x + (float(k) - 1.0) * (w * 0.28)
+	for k in range(5):
+		var lx: float = c.x + (float(k) - 2.0) * (w * 0.19)
 		var lamp: = _box(Vector3(3.2, 0.10, 0.5), Vector3(lx, y0 + GLASS_H - 0.52, front_z - DEPTH * 0.45), _mat(Color(1.0, 0.97, 0.90), 0.3, 0.0, 1.0, 2.2), false)
 		lamp.name = "HallLamp%d" % k
 		var ol: = OmniLight3D.new()
 		ol.light_color = Color(1.0, 0.95, 0.86)
-		ol.light_energy = 2.4
-		ol.omni_range = 16.0
+		ol.light_energy = 5.0
+		ol.omni_range = 22.0
 		ol.omni_attenuation = 1.4
 		ol.position = Vector3(lx, y0 + GLASS_H - 0.7, front_z - DEPTH * 0.45)
 		add_child(ol)
@@ -132,10 +137,11 @@ func build(c: Vector3, front_z: float, width: float, cars: Array) -> void:
 
 	# --- sign band, canopy, roof -------------------------------------------
 	_box(Vector3(w, HALL_H - GLASS_H, 0.5), Vector3(c.x, y0 + GLASS_H + (HALL_H - GLASS_H) * 0.5, front_z - 0.1), _mat(Color(0.09, 0.09, 0.10), 0.7))
+	_box(Vector3(w - 6.0, 0.10, 0.06), Vector3(c.x, y0 + GLASS_H + 0.18, front_z + 0.32), _mat(Color(1.0, 0.92, 0.72), 0.4, 0.0, 1.0, 1.6), false)
 	var sign: = Label3D.new()
 	sign.text = "CITY DRIVE"
-	sign.font_size = 190
-	sign.pixel_size = 0.012
+	sign.font_size = 150
+	sign.pixel_size = 0.011
 	sign.modulate = Color(1.0, 0.93, 0.72)
 	sign.outline_size = 0
 	sign.position = Vector3(c.x, y0 + GLASS_H + 0.65, front_z + 0.30)
@@ -151,24 +157,31 @@ func build(c: Vector3, front_z: float, width: float, cars: Array) -> void:
 	# --- display cars: one row just behind the glass, angled alternately ----
 	var plinth_mat: = _mat(Color(0.26, 0.26, 0.27), 0.6)
 	var n: int = cars.size()
-	var row_z: float = front_z - 3.4
+	var row_z: float = front_z - 5.0
 	for i in range(n):
-		var t: float = (float(i) + 0.5) / float(maxi(n, 1))
-		var px: float = c.x - half_w + 2.0 + t * (w - 4.0)
-		var pz: float = row_z if i % 2 == 0 else row_z - 6.0
+		# first car dead centre behind the doorway, the rest spread out and set back
+		var px: float = c.x if i == 0 else c.x + (1.0 if i % 2 == 1 else -1.0) * (5.0 + float(i / 2) * 6.0)
+		var pz: float = row_z if i < 3 else row_z - 7.0
 		_box(Vector3(6.0, PLINTH_H, 3.2), Vector3(px, y0 + PLINTH_H * 0.5, pz), plinth_mat, false)
-		var scene: PackedScene = cars[i]
-		if scene == null:
+		# A display car is either a packed scene or a bare mesh (the tevy ArrayMesh), so a
+		# car whose scene will not load can still stand in the hall.
+		var item = cars[i]
+		var node: Node3D = null
+		if item is PackedScene:
+			node = (item as PackedScene).instantiate() as Node3D
+		elif item is Mesh:
+			var mi2: = MeshInstance3D.new()
+			mi2.mesh = item as Mesh
+			node = mi2
+		if node == null:
 			continue
-		var inst: = scene.instantiate()
-		add_child(inst)
-		inst.position = Vector3(px, y0 + PLINTH_H, pz)
-		inst.rotation.y = PI + (0.22 if i % 2 == 0 else -0.22)
-		inst.scale = Vector3.ONE
+		add_child(node)
+		node.position = Vector3(px, y0 + PLINTH_H, pz)
+		node.rotation.y = PI + (0.0 if i == 0 else (0.24 if i % 2 == 1 else -0.24))
 
 	# --- outside: forecourt, bays, light poles, planters, lawn --------------
 	var fore_z: float = front_z + SETBACK * 0.5
-	_box(Vector3(w + 18.0, 0.10, SETBACK), Vector3(c.x, y0 - 0.05, fore_z), _mat(Color(0.26, 0.26, 0.27), 0.85), false)
+	_box(Vector3(100.0, 0.12, SETBACK + 4.0), Vector3(c.x, y0 - 0.04, front_z + SETBACK * 0.5 - 1.0), _mat(Color(0.20, 0.20, 0.21), 0.85), false)
 	var paint: = _mat(Color(0.90, 0.90, 0.88), 0.6)
 	for k in range(5):
 		var bx: float = c.x - half_w + 1.0 + float(k) * 8.0
@@ -176,11 +189,20 @@ func build(c: Vector3, front_z: float, width: float, cars: Array) -> void:
 	for sx in [-1.0, 1.0]:
 		_box(Vector3(0.22, 6.0, 0.22), Vector3(c.x + float(sx) * (half_w + 4.0), y0 + 3.0, front_z + 9.0), _mat(Color(0.22, 0.22, 0.24), 0.6))
 		_box(Vector3(1.1, 0.14, 0.5), Vector3(c.x + float(sx) * (half_w + 4.0), y0 + 6.0, front_z + 9.0), _mat(Color(1.0, 0.94, 0.76), 0.4, 0.0, 1.0, 1.6), false)
-		_box(Vector3(2.4, 0.9, 2.4), Vector3(c.x + float(sx) * (DOOR_W * 0.5 + 2.6), y0 + 0.45, front_z + 2.6), _mat(Color(0.30, 0.31, 0.33), 0.8))
-		_box(Vector3(2.0, 0.7, 2.0), Vector3(c.x + float(sx) * (DOOR_W * 0.5 + 2.6), y0 + 1.2, front_z + 2.6), _mat(Color(0.16, 0.30, 0.17), 0.95), false)
+		var px: float = c.x + float(sx) * (DOOR_W * 0.5 + 2.9)
+		_box(Vector3(2.6, 0.10, 2.6), Vector3(px, y0 + 0.05, front_z + 2.8), _mat(Color(0.24, 0.24, 0.25), 0.85), false)
+		_box(Vector3(2.2, 0.75, 2.2), Vector3(px, y0 + 0.45, front_z + 2.8), _mat(Color(0.32, 0.32, 0.34), 0.8))
+		_box(Vector3(2.0, 0.10, 2.0), Vector3(px, y0 + 0.85, front_z + 2.8), _mat(Color(0.14, 0.12, 0.10), 0.95), false)
+		for b in range(3):
+			var ox: float = (float(b) - 1.0) * 0.55
+			var oz: float = 0.35 if b % 2 == 0 else -0.35
+			var h: float = 0.75 + 0.25 * float(b % 2)
+			_box(Vector3(0.85, h, 0.85), Vector3(px + ox, y0 + 0.9 + h * 0.5, front_z + 2.8 + oz), _mat(Color(0.13, 0.26, 0.13), 0.95), false)
 	# lawn strips down both block edges so the site is not one grey apron
 	for sx in [-1.0, 1.0]:
-		_box(Vector3(6.0, 0.12, 30.0), Vector3(c.x + float(sx) * (half_w + 12.0), y0 - 0.06, front_z + 4.0), _mat(Color(0.20, 0.36, 0.18), 0.95), false)
+		_box(Vector3(7.0, 0.12, 34.0), Vector3(c.x + float(sx) * (half_w + 13.0), y0 - 0.06, front_z + 3.0), _mat(Color(0.20, 0.36, 0.18), 0.95), false)
+		_box(Vector3(1.6, 1.1, 34.0), Vector3(c.x + float(sx) * (half_w + 10.0), y0 + 0.55, front_z + 3.0), _mat(Color(0.14, 0.28, 0.14), 0.95), false)
+		_box(Vector3(1.7, 0.14, 34.0), Vector3(c.x + float(sx) * (half_w + 10.0), y0 + 1.12, front_z + 3.0), _mat(Color(0.18, 0.34, 0.17), 0.95), false)
 	# pylon sign at the kerb
 	_box(Vector3(0.4, 7.0, 0.4), Vector3(c.x + half_w + 8.0, y0 + 3.5, front_z + 12.0), _mat(Color(0.20, 0.20, 0.22), 0.6))
 	var pylon: = Label3D.new()

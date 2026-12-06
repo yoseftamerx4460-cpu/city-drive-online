@@ -158,6 +158,10 @@ func _ready() -> void :
 		await _run_kitpreview()
 	elif "--showroomshot" in args:
 		await _run_showroomshot()
+	elif "--doortest" in args:
+		await _run_doortest()
+	elif "--srdebug" in args:
+		_run_srdebug()
 	elif "--driveframes" in args:
 		await _run_driveframes()
 	elif "--citytest" in args:
@@ -1601,12 +1605,20 @@ func _place_showroom() -> void :
 	var cz: float = city.road_x(j) + 8.0 + 52.0
 	showroom_front_z = cz - 52.0 + 14.0
 	var cars: Array = []
-	for path in ["res://assets/models/_scn/sedan.scn", "res://assets/models/_scn/taxi.scn", "res://assets/models/_scn/player_sedan.scn"]:
+	for path in ["res://assets/models/_scn/sedan.scn", "res://assets/models/_scn/taxi.scn"]:
 		var ps: PackedScene = load(path)
 		if ps != null:
 			cars.append(ps)
 		else:
 			print("SHOWROOM missing car scene ", path)
+	# player_sedan.scn will not load (its scene is missing dependencies), so the third
+	# display car is the tevy body mesh itself, which does load.
+	var tevy: Mesh = load("res://assets/models/tevy/player_sedan_tevy.res")
+	if tevy != null:
+		cars.append(tevy)
+		print("SHOWROOM third car from tevy mesh ok")
+	else:
+		print("SHOWROOM tevy mesh missing too")
 	showroom = Showroom.new()
 	showroom.name = "Showroom"
 	add_child(showroom)
@@ -1619,9 +1631,10 @@ func _run_showroomshot() -> void :
 	player.frozen = true
 	var cx: float = city.road_x(6) + 8.0 + 52.0
 	var shots: = [
-		["street", Vector3(cx + 26.0, 3.0, showroom_front_z + 46.0), Vector3(cx, 4.6, showroom_front_z)],
-		["door", Vector3(cx - 1.0, 1.7, showroom_front_z + 9.0), Vector3(cx, 1.9, showroom_front_z - 6.0)],
-		["inside", Vector3(cx - 3.0, 1.9, showroom_front_z - 1.5), Vector3(cx + 6.0, 1.6, showroom_front_z - 14.0)],
+		["street", Vector3(cx + 17.0, 2.4, showroom_front_z + 24.0), Vector3(cx, 4.4, showroom_front_z)],
+		["door", Vector3(cx, 1.7, showroom_front_z + 9.0), Vector3(cx, 1.7, showroom_front_z - 8.0)],
+		["inside", Vector3(cx - 2.0, 1.7, showroom_front_z - 2.0), Vector3(cx + 5.0, 1.5, showroom_front_z - 16.0)],
+		["hall", Vector3(cx + 10.0, 1.7, showroom_front_z - 8.0), Vector3(cx - 4.0, 1.4, showroom_front_z - 12.0)],
 	]
 	for sh in shots:
 		var c: = Camera3D.new()
@@ -1637,4 +1650,66 @@ func _run_showroomshot() -> void :
 		get_viewport().get_texture().get_image().save_png("/tmp/sr/%s.png" % sh[0])
 		c.queue_free()
 		await get_tree().process_frame
+	get_tree().quit()
+
+
+func _run_doortest() -> void :
+	print("== doortest ==")
+	var pad: = get_node("/root/Pad")
+	game_active = true
+	player.frozen = false
+	var cx: float = city.road_x(6) + 8.0 + 52.0
+	# 1. straight at the doorway: must end up inside the hall
+	player.global_position = Vector3(cx, 0.45, showroom_front_z + 7.0)
+	player.rotation.y = 0.0
+	player.velocity = Vector3.ZERO
+	cam.snap = true
+	await _frames(20)
+	pad.move_vec = Vector2(0, 1)
+	var entered: = false
+	var ticks_used: = 240
+	for i in range(240):
+		await get_tree().physics_frame
+		if player.global_position.z < showroom_front_z - 1.5:
+			entered = true
+			ticks_used = i
+			break
+	print("DOOR walk through: entered=", entered, " z_now=", snappedf(player.global_position.z, 0.01), " door_plane_z=", snappedf(showroom_front_z, 0.01), " ticks=", ticks_used)
+	# keep walking to see if the hall is enterable space, not a 1 m pocket
+	pad.move_vec = Vector2.ZERO
+	await _frames(10)
+	player.global_position = Vector3(cx, 0.45, showroom_front_z - 2.0)
+	await _frames(5)
+	pad.move_vec = Vector2(0, 1)
+	for i in range(180):
+		await get_tree().physics_frame
+	print("DOOR inside depth reached: z=", snappedf(player.global_position.z, 0.01), " (back wall at ", snappedf(showroom_front_z - 20.0, 0.01), ")")
+	pad.move_vec = Vector2.ZERO
+	# 2. at the glass, off the door: must be stopped
+	player.global_position = Vector3(cx + 8.0, 0.45, showroom_front_z + 6.0)
+	player.rotation.y = 0.0
+	player.velocity = Vector3.ZERO
+	await _frames(10)
+	pad.move_vec = Vector2(0, 1)
+	for i in range(180):
+		await get_tree().physics_frame
+	var blocked: = player.global_position.z > showroom_front_z - 0.4
+	print("GLASS walk at x+8: blocked=", blocked, " z=", snappedf(player.global_position.z, 0.01), " (glass at ", snappedf(showroom_front_z, 0.01), ")")
+	pad.move_vec = Vector2.ZERO
+	get_tree().quit()
+
+
+func _run_srdebug() -> void :
+	var cx: float = city.road_x(6) + 8.0 + 52.0
+	var z0: float = showroom_front_z + 10.0
+	var z1: float = showroom_front_z - 22.0
+	print("SRDEBUG hall x ", cx - 24.0, " .. ", cx + 24.0, "  z ", z1, " .. ", z0)
+	for n in find_children("*", "MeshInstance3D", true, false):
+		var mi: = n as MeshInstance3D
+		var p: Vector3 = mi.global_position
+		if p.x > cx - 24.0 and p.x < cx + 24.0 and p.z > z1 and p.z < z0:
+			var col: = ""
+			if mi.material_override is StandardMaterial3D:
+				col = (mi.material_override as StandardMaterial3D).albedo_color.to_html(false)
+			print("SRDEBUG node=", mi.name, " parent=", mi.get_parent().name, " pos=", p, " col=", col, " size=", (mi.mesh.get_aabb().size if mi.mesh != null else Vector3.ZERO))
 	get_tree().quit()
