@@ -1884,8 +1884,8 @@ func _run_lodshot() -> void :
 		c.far = 2000.0
 		c.fov = 62.0
 		add_child(c)
-		c.global_position = Vector3(best.x + 62.0, 4.2, best.z + 62.0)
-		c.look_at(Vector3(best.x, 7.0, best.z + 8.0), Vector3.UP)
+		c.global_position = Vector3(best.x + 58.0, 1.7, best.z + 58.0)
+		c.look_at(Vector3(best.x, 6.5, best.z + 6.0), Vector3.UP)
 		c.current = true
 		city.lod_enabled = false
 		for k in range(8):

@@ -120,6 +120,28 @@ func _q(dst: Dictionary, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vect
 		dst["uv"].append(uv[i])
 		dst["c"].append(col)
 
+## Street level shopfront: glass from 0.35 m to 2.8 m with a trim plinth, header,
+## a mullion, a projecting awning and a signage band above it. Front wall only, so
+## everything here is axis aligned with the facade at +z.
+func _shopfront(st: Array, p: Vector3, mw: float, door: bool) -> void:
+	var x0: = p.x - mw * 0.5 + 0.10
+	var x1: = p.x + mw * 0.5 - 0.10
+	var z: = p.z + 0.03
+	var yb: = p.y + 0.35
+	var yt: = p.y + 2.80
+	var g: Dictionary = st[SLOT_GLASS]
+	var col: Color = tint[SLOT_GLASS]
+	_q(g, Vector3(x0, yb, z), Vector3(x1, yb, z), Vector3(x1, yt, z), Vector3(x0, yt, z), Vector3(0, 0, 1), 2.0, true, col)
+	_slab(st, Vector3(p.x, p.y + 0.17, p.z + 0.05), mw, 0.30, 0.34, 1.0, SLOT_TRIM)
+	_slab(st, Vector3(p.x, p.y + 2.95, p.z + 0.06), mw, 0.34, 0.30, 1.0, SLOT_TRIM)
+	if not door:
+		_slab(st, Vector3(p.x, (yb + yt) * 0.5, p.z + 0.05), 0.09, 0.14, yt - yb, 1.0, SLOT_TRIM)
+	else:
+		_slab(st, Vector3(p.x - 0.62, (yb + yt) * 0.5, p.z + 0.06), 0.10, 0.16, yt - yb, 1.0, SLOT_TRIM)
+		_slab(st, Vector3(p.x + 0.62, (yb + yt) * 0.5, p.z + 0.06), 0.10, 0.16, yt - yb, 1.0, SLOT_TRIM)
+	_slab(st, Vector3(p.x, p.y + 3.20, p.z + 0.52), mw, 1.05, 0.10, 1.0, SLOT_TRIM)
+	_slab(st, Vector3(p.x, p.y + 3.42, p.z + 0.10), mw, 0.24, 0.36, 1.0, SLOT_TRIM)
+
 func _make_mats() -> void:
 	if not mats.is_empty():
 		return
@@ -172,7 +194,7 @@ func _emit(st: Array, piece: String, pos: Vector3, mw: float, mh: float, yaw: fl
 			dst["c"].append(tint[slot])
 
 ## One wall side: modules of 2 m, window or plain, stretched to fit exactly.
-func _wall(st: Array, centre: Vector3, along: Vector3, length: float, floors: int, rng: RandomNumberGenerator, front: bool, mod_w: float) -> void:
+func _wall(st: Array, centre: Vector3, along: Vector3, length: float, floors: int, rng: RandomNumberGenerator, front: bool, mod_w: float, shop: bool) -> void:
 	var n: int = maxi(1, int(round(length / mod_w)))
 	var mw: = length / float(n)
 	var outward: = Vector3(-along.z, 0.0, along.x)   # up x along: the side the wall faces
@@ -185,6 +207,9 @@ func _wall(st: Array, centre: Vector3, along: Vector3, length: float, floors: in
 			p.y = y
 			var piece: = "Brick_Plain_3"
 			var roll: = rng.randf()
+			if f == 0 and front and shop:
+				_shopfront(st, p, mw, n >= 3 and i == int(n / 2))
+				continue
 			if f == 0 and front and n >= 3 and i == int(n / 2):
 				piece = "DoorFrame_Wooden"
 			elif f == 0 and front:
@@ -198,7 +223,7 @@ func _wall(st: Array, centre: Vector3, along: Vector3, length: float, floors: in
 			_emit(st, piece, p, mw, STOREY, yaw)
 
 ## Build one building. Returns an Array of 4 MeshInstance3D (one per material).
-func build(w: float, d: float, floors: int, seed_v: int) -> Array:
+func build(w: float, d: float, floors: int, seed_v: int, shop: bool = true) -> Array:
 	var t0: = Time.get_ticks_msec()
 	var rng: = RandomNumberGenerator.new()
 	rng.seed = seed_v
@@ -216,10 +241,10 @@ func build(w: float, d: float, floors: int, seed_v: int) -> Array:
 	var h: = float(floors) * STOREY
 	var base: = Vector3(0, 0, 0)
 	# four walls: front (+z), back (-z), right (+x), left (-x)
-	_wall(st, base + Vector3(0, 0, d * 0.5), Vector3(1, 0, 0), w, floors, rng, true, mod_w)
-	_wall(st, base + Vector3(0, 0, -d * 0.5), Vector3(-1, 0, 0), w, floors, rng, false, mod_w)
-	_wall(st, base + Vector3(w * 0.5, 0, 0), Vector3(0, 0, -1), d, floors, rng, false, mod_w)
-	_wall(st, base + Vector3(-w * 0.5, 0, 0), Vector3(0, 0, 1), d, floors, rng, false, mod_w)
+	_wall(st, base + Vector3(0, 0, d * 0.5), Vector3(1, 0, 0), w, floors, rng, true, mod_w, shop)
+	_wall(st, base + Vector3(0, 0, -d * 0.5), Vector3(-1, 0, 0), w, floors, rng, false, mod_w, false)
+	_wall(st, base + Vector3(w * 0.5, 0, 0), Vector3(0, 0, -1), d, floors, rng, false, mod_w, false)
+	_wall(st, base + Vector3(-w * 0.5, 0, 0), Vector3(0, 0, 1), d, floors, rng, false, mod_w, false)
 	# cornice band along the top of all four sides
 	var cy: = h
 	var cw: = w + 0.6
