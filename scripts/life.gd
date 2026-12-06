@@ -1,0 +1,368 @@
+extends Node3D
+
+
+
+
+
+const ROAD_W: = 16.0
+const BLOCK: = 104.0
+const GRID: = 9
+
+var rng: = RandomNumberGenerator.new()
+var half: = 0.0
+var pitch: = ROAD_W + BLOCK
+
+
+var ped_body_mm: MultiMesh
+var ped_head_mm: MultiMesh
+var ped_leg_l_mm: MultiMesh
+var ped_leg_r_mm: MultiMesh
+var ped_arm_l_mm: MultiMesh
+var ped_arm_r_mm: MultiMesh
+var peds: Array = []
+
+
+var car_mms: = {}
+var cars: Array = []
+
+var player: Node3D = null
+var _t: = 0.0
+var car: Node3D = null
+
+func setup(p_half: float, p_player: Node3D, p_car: Node3D, car_meshes: Dictionary) -> void :
+	half = p_half
+	player = p_player
+	car = p_car
+	rng.seed = 4242
+	_build_peds()
+	_build_avatars(10)
+	_build_traffic(car_meshes)
+
+
+
+var av_nodes: Array = []
+var av_assign: Array = []
+var _assign_t: = 0.0
+
+func _build_avatars(n: int) -> void :
+	var cloth: = [Color(0.95, 0.5, 0.45), Color(0.5, 0.75, 0.95), Color(0.6, 0.9, 0.6), Color(0.95, 0.85, 0.45), Color(0.8, 0.6, 0.9), Color(0.9, 0.9, 0.9)]
+	for i in range(n):
+		var av: = Avatar.make(i % 2 == 1, i)
+		if av == null:
+			return
+		av.visible = false
+		add_child(av)
+		var ap: = Avatar.player_of(av)
+		if ap != null:
+			ap.play("Walk")
+			ap.seek(rng.randf() * 1.0, true)
+		av_nodes.append(av)
+		av_assign.append(-1)
+
+func _hide_ped(i: int, pos: Vector3) -> void :
+	var z: = Transform3D(Basis().scaled(Vector3.ZERO), pos)
+	ped_body_mm.set_instance_transform(i, z)
+	ped_head_mm.set_instance_transform(i, z)
+	ped_leg_l_mm.set_instance_transform(i, z)
+	ped_leg_r_mm.set_instance_transform(i, z)
+	ped_arm_l_mm.set_instance_transform(i, z)
+	ped_arm_r_mm.set_instance_transform(i, z)
+
+func _update_avatars(dt: float) -> void :
+	if av_nodes.is_empty() or player == null:
+		return
+	_assign_t -= dt
+	if _assign_t <= 0.0:
+		_assign_t = 0.5
+		var ref: = player.global_position
+		if car != null and player.has_method("is_on_floor") == false:
+			ref = car.global_position
+		var order: Array = []
+		for i in range(peds.size()):
+			var p: Dictionary = peds[i]
+			var x: float
+			var z: float
+			if p["axis"] == 0:
+				x = p["pos"];z = p["line"]
+			else:
+				x = p["line"];z = p["pos"]
+			order.append([Vector2(x - ref.x, z - ref.z).length(), i])
+		order.sort_custom( func(a, b): return a[0] < b[0])
+		for k in range(av_nodes.size()):
+			av_assign[k] = int(order[k][1]) if float(order[k][0]) < 70.0 else -1
+	for k in range(av_nodes.size()):
+		var av: Node3D = av_nodes[k]
+		var pi: int = int(av_assign[k])
+		if pi < 0:
+			av.visible = false
+			continue
+		var p: Dictionary = peds[pi]
+		var x: float
+		var z: float
+		var yaw: float
+		if p["axis"] == 0:
+			x = p["pos"];z = p["line"]
+			yaw = PI * 0.5 if p["dir"] > 0.0 else - PI * 0.5
+		else:
+			x = p["line"];z = p["pos"]
+			yaw = 0.0 if p["dir"] > 0.0 else PI
+		av.visible = true
+		av.global_position = Vector3(x, 0.12, z)
+		av.rotation = Vector3(0, yaw + AV_YAW_FIX, 0)
+		var ap: = Avatar.player_of(av)
+		if ap != null:
+			ap.speed_scale = float(p["speed"]) / 1.4
+		_hide_ped(pi, Vector3(x, 0, z))
+
+const AV_YAW_FIX: = 0.0
+
+func _road_c(k: int) -> float:
+	return - half + ROAD_W * 0.5 + float(k) * pitch
+
+func _build_peds() -> void :
+
+	var capsule: = CapsuleMesh.new()
+	capsule.radius = 0.2
+	capsule.height = 0.75
+	capsule.radial_segments = 8
+	capsule.rings = 3
+	var sphere: = SphereMesh.new()
+	sphere.radius = 0.15
+	sphere.height = 0.3
+	sphere.radial_segments = 8
+	sphere.rings = 4
+	var limb: = CapsuleMesh.new()
+	limb.radius = 0.07
+	limb.height = 0.68
+	limb.radial_segments = 6
+	limb.rings = 2
+	var count: = 64
+	ped_body_mm = _ped_mm(capsule, count, true)
+	ped_head_mm = _ped_mm(sphere, count, true)
+	ped_leg_l_mm = _ped_mm(limb, count, true)
+	ped_leg_r_mm = _ped_mm(limb, count, true)
+	ped_arm_l_mm = _ped_mm(limb, count, true)
+	ped_arm_r_mm = _ped_mm(limb, count, true)
+	var cloth: = [Color(0.7, 0.25, 0.2), Color(0.2, 0.35, 0.65), Color(0.85, 0.75, 0.4), Color(0.3, 0.55, 0.35), Color(0.55, 0.4, 0.6), Color(0.85, 0.85, 0.82), Color(0.25, 0.25, 0.3), Color(0.75, 0.45, 0.25)]
+	var skin: = [Color(0.85, 0.65, 0.5), Color(0.65, 0.45, 0.3), Color(0.45, 0.3, 0.2), Color(0.92, 0.75, 0.6)]
+	var pants: = [Color(0.2, 0.22, 0.3), Color(0.3, 0.28, 0.25), Color(0.15, 0.15, 0.18), Color(0.35, 0.3, 0.35)]
+	for i in range(count):
+
+		var axis: = rng.randi() % 2
+		var line: = rng.randi_range(0, GRID - 1)
+		var off: = (ROAD_W * 0.5 - 1.6) * (1 if rng.randi() % 2 == 0 else -1)
+		var p: = {
+			"axis": axis, 
+			"line": _road_c(line) + off if rng.randi() % 2 == 0 else _road_c(line) + off, 
+			"pos": rng.randf_range( - half, half), 
+			"dir": 1.0 if rng.randi() % 2 == 0 else -1.0, 
+			"speed": rng.randf_range(1.1, 1.8), 
+			"phase": rng.randf() * TAU, 
+		}
+		p["far"] = false
+		p["far"] = false
+		peds.append(p)
+		var cc: Color = cloth[rng.randi() % cloth.size()]
+		ped_body_mm.set_instance_color(i, cc)
+		ped_arm_l_mm.set_instance_color(i, cc.darkened(0.1))
+		ped_arm_r_mm.set_instance_color(i, cc.darkened(0.1))
+		ped_head_mm.set_instance_color(i, skin[rng.randi() % skin.size()])
+		var pc: Color = pants[rng.randi() % pants.size()]
+		ped_leg_l_mm.set_instance_color(i, pc)
+		ped_leg_r_mm.set_instance_color(i, pc)
+	_update_ped(0, 0.0)
+
+func _ped_mm(mesh: Mesh, count: int, colored: bool) -> MultiMesh:
+
+	if colored:
+		var mat: = StandardMaterial3D.new()
+		mat.vertex_color_use_as_albedo = true
+		mat.roughness = 0.85
+		mesh.material = mat
+	var mm: = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	if colored:
+		mm.use_colors = true
+	mm.mesh = mesh
+	mm.instance_count = count
+	var mmi: = MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
+	return mm
+
+func _update_ped(i: int, _dt: float) -> void :
+	var p: Dictionary = peds[i]
+
+	var spd: float = float(p["speed"])
+	var ph: float = _t * 5.0 * spd + float(p["phase"])
+	var swing: float = sin(ph) * 0.55
+	var bob: float = absf(sin(ph)) * 0.05
+	var x: float
+	var z: float
+	var yaw: float
+	if p["axis"] == 0:
+		x = p["pos"]
+		z = p["line"]
+		yaw = PI * 0.5 if p["dir"] > 0.0 else - PI * 0.5
+	else:
+		x = p["line"]
+		z = p["pos"]
+		yaw = 0.0 if p["dir"] > 0.0 else PI
+	var yb: = Basis(Vector3.UP, yaw)
+	var base: = Vector3(x, bob, z)
+	ped_body_mm.set_instance_transform(i, Transform3D(yb, base + yb * Vector3(0, 1.12, 0)))
+	ped_head_mm.set_instance_transform(i, Transform3D(yb, base + yb * Vector3(0, 1.66, 0)))
+
+	var leg_sw_l: = Basis(Vector3.RIGHT, swing)
+	var leg_sw_r: = Basis(Vector3.RIGHT, - swing)
+	var arm_sw_l: = Basis(Vector3.RIGHT, - swing * 0.7)
+	var arm_sw_r: = Basis(Vector3.RIGHT, swing * 0.7)
+	var hip_l: = Vector3(0.11, 0.78, 0)
+	var hip_r: = Vector3(-0.11, 0.78, 0)
+	var sh_l: = Vector3(0.26, 1.42, 0)
+	var sh_r: = Vector3(-0.26, 1.42, 0)
+	var hang: = Vector3(0, -0.34, 0)
+	ped_leg_l_mm.set_instance_transform(i, Transform3D(yb * leg_sw_l, base + yb * hip_l + yb * leg_sw_l * hang))
+	ped_leg_r_mm.set_instance_transform(i, Transform3D(yb * leg_sw_r, base + yb * hip_r + yb * leg_sw_r * hang))
+	ped_arm_l_mm.set_instance_transform(i, Transform3D(yb * arm_sw_l, base + yb * sh_l + yb * arm_sw_l * hang))
+	ped_arm_r_mm.set_instance_transform(i, Transform3D(yb * arm_sw_r, base + yb * sh_r + yb * arm_sw_r * hang))
+
+func _build_traffic(car_meshes: Dictionary) -> void :
+	var models: = ["family-sedan", "city-taxi", "family-minivan", "estate-car", "delivery-van", "police-car_v1", "city-bus", "ambulance"]
+	var per_model: = 3
+	var ground_offsets: = {}
+	for m in models:
+		if not car_meshes.has(m):
+			continue
+		ground_offsets[m] = - (car_meshes[m] as Mesh).get_aabb().position.y
+		var mm: = MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = car_meshes[m]
+		mm.instance_count = per_model
+		var mmi: = MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mmi)
+		car_meshes[m] = mm
+		mm.set_meta("ground_y", float(ground_offsets[m]))
+		for i in range(per_model):
+			var axis: = rng.randi() % 2
+			var line: = _road_c(rng.randi_range(0, GRID))
+			var lane: = 2.6 * (1 if rng.randi() % 2 == 0 else -1)
+			cars.append({
+				"mm": mm, "idx": i, 
+				"axis": axis, "line": line, "lane": lane, 
+				"pos": rng.randf_range( - half, half), 
+				"dir": 1.0 if lane > 0.0 else -1.0, 
+				"speed": rng.randf_range(7.0, 11.0), 
+				"last_turn": -9999.0, 
+				"far": false, 
+			})
+	_update_car(cars.size() - 1, 0.0)
+
+func _update_car(i: int, _dt: float) -> void :
+	var c: Dictionary = cars[i]
+	var x: float
+	var z: float
+	var yaw: float
+	if c["axis"] == 0:
+		x = c["pos"]
+		z = c["line"] + c["lane"]
+		yaw = - PI * 0.5 * c["dir"]
+	else:
+		x = c["line"] + c["lane"]
+		z = c["pos"]
+		yaw = 0.0 if c["dir"] > 0.0 else PI
+	var b: = Basis(Vector3.UP, yaw + PI)
+	(c["mm"] as MultiMesh).set_instance_transform(c["idx"], Transform3D(b, Vector3(x, float((c["mm"] as MultiMesh).get_meta("ground_y")), z)))
+
+
+const PED_FAR: = 150.0
+const CAR_FAR: = 320.0
+
+func _ref_pos() -> Vector3:
+	if player != null:
+		return player.global_position
+	if car != null:
+		return car.global_position
+	return Vector3.ZERO
+
+func _process(dt: float) -> void :
+	_t += dt
+	var ref: = _ref_pos()
+	for i in range(peds.size()):
+		var p: Dictionary = peds[i]
+		p["pos"] = fmod(float(p["pos"]) + float(p["dir"]) * float(p["speed"]) * dt + half, half * 2.0) - half
+		var px: float
+		var pz: float
+		if p["axis"] == 0:
+			px = p["pos"];pz = p["line"]
+		else:
+			px = p["line"];pz = p["pos"]
+		var d2: = Vector2(px - ref.x, pz - ref.z).length_squared()
+		if d2 > PED_FAR * PED_FAR:
+			if not p["far"]:
+				p["far"] = true
+				_hide_ped(i, Vector3(px, 0, pz))
+			continue
+		if p["far"]:
+			p["far"] = false
+		_update_ped(i, dt)
+	_update_avatars(dt)
+	for i in range(cars.size()):
+		var c: Dictionary = cars[i]
+
+		var speed: float = float(c["speed"])
+		var cx: float
+		var cz: float
+		if c["axis"] == 0:
+			cx = c["pos"];cz = float(c["line"]) + float(c["lane"])
+		else:
+			cx = float(c["line"]) + float(c["lane"]);cz = c["pos"]
+
+		var cd2: = Vector2(cx - ref.x, cz - ref.z).length_squared()
+		if cd2 > CAR_FAR * CAR_FAR:
+			if not c["far"]:
+				c["far"] = true
+				(c["mm"] as MultiMesh).set_instance_transform(c["idx"], Transform3D(Basis().scaled(Vector3.ZERO), Vector3(cx, 0, cz)))
+		elif c["far"]:
+			c["far"] = false
+			_update_car(i, dt)
+		if car != null:
+			var cp: = car.global_position
+			var dx: = cp.x - cx
+			var dz: = cp.z - cz
+			var ahead: float = (dx * float(c["dir"])) if c["axis"] == 0 else (dz * float(c["dir"]))
+			var side: float = absf(dz) if c["axis"] == 0 else absf(dx)
+			if ahead > 0.0 and ahead < 14.0 and side < 3.0:
+				speed = maxf(0.0, speed * (ahead / 14.0))
+
+		for j in range(cars.size()):
+			if j == i:
+				continue
+			var o: Dictionary = cars[j]
+			if o["axis"] != c["axis"] or not is_equal_approx(float(o["line"]), float(c["line"])) or sign(float(o["lane"])) != sign(float(c["lane"])):
+				continue
+			var gap: float = (float(o["pos"]) - float(c["pos"])) * float(c["dir"])
+			if gap > 0.0 and gap < 10.0:
+				speed = minf(speed, maxf(0.0, float(c["speed"]) * (gap / 10.0) * 0.8))
+		c["pos"] = fmod(float(c["pos"]) + float(c["dir"]) * speed * dt + half, half * 2.0) - half
+		if c["far"]:
+			continue
+
+		var posf: = float(c["pos"])
+		if posf - float(c["last_turn"]) > 60.0 or float(c["last_turn"]) - posf > 60.0:
+			var rel: float = posf + half - ROAD_W * 0.5
+			var k: int = int(floor(rel / pitch)) + (1 if float(c["dir"]) > 0.0 else 0)
+			var cross: float = - half + ROAD_W * 0.5 + float(k) * pitch
+			var dist: float = (cross - posf) * float(c["dir"])
+			if dist > -1.0 and dist < 1.5 and absf(cross) < half - 1.0 and rng.randf() < 0.35:
+				var old_perp: float = float(c["line"]) + float(c["lane"])
+				c["axis"] = 1 - int(c["axis"])
+				c["line"] = cross
+				c["lane"] = 2.6 * (1 if rng.randi() % 2 == 0 else -1)
+				c["dir"] = 1.0 if float(c["lane"]) > 0.0 else -1.0
+				c["pos"] = old_perp
+				c["last_turn"] = old_perp
+		_update_car(i, dt)

@@ -1,0 +1,372 @@
+extends Node3D
+
+
+
+const HumanRig = preload("res://scripts/human.gd")
+const Data = preload("res://scripts/story_data.gd")
+
+var font: Font
+var player: Node3D
+var cam: Camera3D
+var fade: ColorRect
+var places: = {}
+var doors: = []
+var outdoor: = []
+var props_owner: Node3D
+var props: = []
+var texts: = []
+var marker: MeshInstance3D
+var busy: = false
+var current: = ""
+var _mats: = {}
+var _t: = 0.0
+
+const ROOM_X: = 12.0
+const ROOM_Z: = 10.0
+const ROOM_H: = 3.2
+const IY: = 500.0
+
+func _m(c: Color, emissive: = 0.0) -> StandardMaterial3D:
+	var key: = "%s_%s" % [c.to_html(), emissive]
+	if _mats.has(key):
+		return _mats[key]
+	var m: = StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = 0.85
+	if emissive > 0.0:
+		m.emission_enabled = true
+		m.emission = c
+		m.emission_energy_multiplier = emissive
+	_mats[key] = m
+	return m
+
+func _box(parent: Node3D, size: Vector3, pos: Vector3, c: Color, solid: = true, emissive: = 0.0) -> MeshInstance3D:
+	var mi: = MeshInstance3D.new()
+	var bm: = BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.material_override = _m(c, emissive)
+	mi.position = pos
+	parent.add_child(mi)
+	if solid:
+		var sb: = StaticBody3D.new()
+		var cs: = CollisionShape3D.new()
+		var sh: = BoxShape3D.new()
+		sh.size = size
+		cs.shape = sh
+		sb.add_child(cs)
+		mi.add_child(sb)
+	return mi
+
+func _label(parent: Node3D, key: String, pos: Vector3, yaw_deg: float, size: int, col: Color) -> void :
+	var l: = Label3D.new()
+	l.font = font
+	l.font_size = size
+	l.pixel_size = 0.012
+	l.modulate = col
+	l.outline_size = 8
+	l.position = pos
+	l.rotation_degrees = Vector3(0, yaw_deg, 0)
+	l.double_sided = false
+	parent.add_child(l)
+	texts.append({"node": l, "key": key})
+	l.text = Locale.t(key)
+
+func build(font_in: Font) -> void :
+	font = font_in
+	var defs: = [
+		{"id": "apartment", "z": -395.0, "col": Color(0.74, 0.62, 0.48), "key": "place_apartment"}, 
+		{"id": "garage", "z": -372.0, "col": Color(0.42, 0.45, 0.5), "key": "place_garage"}, 
+		{"id": "shop", "z": -348.0, "col": Color(0.78, 0.35, 0.28), "key": "place_shop"}, 
+		{"id": "cafe", "z": -325.0, "col": Color(0.3, 0.5, 0.45), "key": "place_cafe"}, 
+	]
+	var idx: = 0
+	for d in defs:
+		var zc: float = d["z"]
+		var ext: = Node3D.new()
+		add_child(ext)
+
+		var col: Color = d["col"]
+		var dark: = col.darkened(0.5)
+		var cream: = Color(0.93, 0.9, 0.84)
+
+		_box(ext, Vector3(20, 7, 16), Vector3(90, 3.5, zc), col)
+		_box(ext, Vector3(21, 0.5, 17), Vector3(90, 7.25, zc), Color(0.18, 0.18, 0.2))
+
+		_box(ext, Vector3(20.6, 0.7, 16.6), Vector3(90, 0.35, zc), Color(0.25, 0.24, 0.26), false)
+		_box(ext, Vector3(20.5, 0.35, 16.5), Vector3(90, 6.62, zc), cream, false)
+
+		_box(ext, Vector3(6.0, 0.14, 17.0), Vector3(77.2, 0.07, zc), Color(0.62, 0.6, 0.57), false)
+
+		_box(ext, Vector3(0.35, 1.6, 12.4), Vector3(79.85, 5.55, zc), dark, false)
+		_box(ext, Vector3(0.2, 1.15, 11.6), Vector3(79.68, 5.55, zc), cream, false, 0.35)
+		_label(ext, d["key"], Vector3(79.5, 5.55, zc), -90.0, 92, dark)
+
+		for seg in range(6):
+			var scol: Color = col if seg % 2 == 0 else cream
+			var awn: = _box(ext, Vector3(2.4, 0.1, 2.0), Vector3(79.1, 4.15, zc - 5.0 + seg * 2.0), scol, false)
+			awn.rotation.z = 0.42
+			_box(ext, Vector3(0.08, 0.42, 2.0), Vector3(78.15, 3.7, zc - 5.0 + seg * 2.0), scol, false)
+
+		for side in [-1.0, 1.0]:
+			var wz: float = zc + side * 4.9
+			_box(ext, Vector3(0.32, 2.2, 4.4), Vector3(79.85, 1.9, wz), Color(0.16, 0.15, 0.17), false)
+			_box(ext, Vector3(0.18, 1.9, 4.0), Vector3(79.72, 1.9, wz), Color(0.5, 0.68, 0.85), false, 0.45)
+			_box(ext, Vector3(0.2, 0.08, 4.0), Vector3(79.7, 1.9, wz), Color(0.16, 0.15, 0.17), false)
+			_box(ext, Vector3(0.2, 1.9, 0.08), Vector3(79.7, 1.9, wz), Color(0.16, 0.15, 0.17), false)
+
+		_box(ext, Vector3(0.35, 3.2, 2.9), Vector3(79.85, 1.6, zc), Color(0.16, 0.15, 0.17), false)
+		_box(ext, Vector3(0.2, 2.9, 2.3), Vector3(79.72, 1.5, zc), Color(1.0, 0.82, 0.35), false, 0.85)
+		_box(ext, Vector3(0.22, 2.9, 0.1), Vector3(79.7, 1.5, zc), Color(0.16, 0.15, 0.17), false)
+		_box(ext, Vector3(1.4, 0.16, 3.2), Vector3(79.1, 0.08, zc), Color(0.7, 0.68, 0.64), false)
+
+		for side in [-1.0, 1.0]:
+			_box(ext, Vector3(0.25, 0.3, 0.25), Vector3(79.7, 6.55, zc + side * 6.3), Color(0.2, 0.2, 0.22), false)
+			_box(ext, Vector3(0.3, 0.16, 0.3), Vector3(79.62, 6.38, zc + side * 6.3), Color(1.0, 0.85, 0.5), false, 1.4)
+
+		for side in [-1.0, 1.0]:
+			var pz: float = zc + side * 7.3
+			_box(ext, Vector3(0.9, 0.55, 1.3), Vector3(78.7, 0.35, pz), Color(0.42, 0.3, 0.22), false)
+			_box(ext, Vector3(0.78, 0.3, 1.15), Vector3(78.7, 0.72, pz), Color(0.25, 0.5, 0.26), false)
+		var ox: = 2000.0 + float(idx) * 30.0
+		var origin: = Vector3(ox, IY, 0.0)
+		places[d["id"]] = {"origin": origin, "label": d["key"], "ext_door": Vector3(78.2, 0.2, zc)}
+		doors.append({"place": d["id"], "inside": false, "pos": Vector3(78.2, 0.2, zc), "dest": origin + Vector3(0, 0.15, ROOM_Z * 0.5 - 2.6), "yaw": 0.0})
+		doors.append({"place": d["id"], "inside": true, "pos": origin + Vector3(0, 0.0, ROOM_Z * 0.5 - 0.6), "dest": Vector3(76.2, 0.25, zc), "yaw": PI * 0.5})
+		_build_room(d["id"], origin, d["col"])
+		idx += 1
+
+	marker = MeshInstance3D.new()
+	var bm: = BoxMesh.new()
+	bm.size = Vector3(0.7, 40.0, 0.7)
+	marker.mesh = bm
+	var mm: = StandardMaterial3D.new()
+	mm.albedo_color = Color(1.0, 0.85, 0.2, 0.35)
+	mm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mm.emission_enabled = true
+	mm.emission = Color(1.0, 0.85, 0.2)
+	marker.material_override = mm
+	marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(marker)
+	Locale.changed.connect(_relabel)
+
+func _relabel() -> void :
+	for t in texts:
+		(t["node"] as Label3D).text = Locale.t(String(t["key"]))
+
+func _build_room(id: String, o: Vector3, tint: Color) -> void :
+	var r: = Node3D.new()
+	r.position = o
+	add_child(r)
+	var hx: = ROOM_X * 0.5
+	var hz: = ROOM_Z * 0.5
+	var wall: = Color(0.86, 0.83, 0.78).lerp(tint, 0.18)
+	_box(r, Vector3(ROOM_X + 0.6, 0.3, ROOM_Z + 0.6), Vector3(0, -0.15, 0), Color(0.45, 0.35, 0.28).lerp(tint, 0.1))
+	_box(r, Vector3(ROOM_X + 0.6, 0.3, ROOM_Z + 0.6), Vector3(0, ROOM_H + 0.15, 0), Color(0.92, 0.92, 0.9))
+	_box(r, Vector3(ROOM_X + 0.6, ROOM_H, 0.3), Vector3(0, ROOM_H * 0.5, - hz - 0.15), wall)
+	_box(r, Vector3(ROOM_X + 0.6, ROOM_H, 0.3), Vector3(0, ROOM_H * 0.5, hz + 0.15), wall)
+	_box(r, Vector3(0.3, ROOM_H, ROOM_Z), Vector3( - hx - 0.15, ROOM_H * 0.5, 0), wall)
+	_box(r, Vector3(0.3, ROOM_H, ROOM_Z), Vector3(hx + 0.15, ROOM_H * 0.5, 0), wall)
+
+	_box(r, Vector3(1.6, 2.4, 0.1), Vector3(0, 1.2, hz - 0.02), Color(1.0, 0.82, 0.35), false, 0.9)
+	for lx in [-3.0, 3.0]:
+		var ol: = OmniLight3D.new()
+		ol.position = Vector3(lx, ROOM_H - 0.4, 0)
+		ol.omni_range = 11.0
+		ol.light_energy = 1.1
+		ol.light_color = Color(1.0, 0.95, 0.85)
+		r.add_child(ol)
+	match id:
+		"apartment":
+			_box(r, Vector3(2.0, 0.5, 1.2), Vector3(-4.2, 0.25, -3.6), Color(0.3, 0.38, 0.6))
+			_box(r, Vector3(0.6, 0.15, 0.9), Vector3(-5.0, 0.58, -3.6), Color(0.95, 0.95, 0.95), false)
+			_box(r, Vector3(1.6, 0.08, 1.0), Vector3(1.5, 0.74, -3.9), Color(0.5, 0.33, 0.2))
+			for lg in [Vector2(0.75, 0.45), Vector2(-0.75, 0.45), Vector2(0.75, -0.45), Vector2(-0.75, -0.45)]:
+				_box(r, Vector3(0.08, 0.7, 0.08), Vector3(1.5 + lg.x, 0.35, -3.9 + lg.y), Color(0.35, 0.22, 0.14), false)
+			_box(r, Vector3(1.4, 2.2, 0.6), Vector3(5.0, 1.1, -4.6), Color(0.4, 0.28, 0.2))
+			_box(r, Vector3(0.1, 1.3, 2.4), Vector3(hx - 0.03, 1.7, 0.0), Color(0.55, 0.8, 1.0), false, 1.2)
+			_box(r, Vector3(2.6, 0.02, 1.8), Vector3(-1.0, 0.01, -1.0), Color(0.6, 0.2, 0.2), false)
+			_prop(r, id, "note", Vector3(1.5, 0.8, -3.9), Color(1, 1, 1), 0.7, "prop_note")
+		"garage":
+			_box(r, Vector3(3.0, 0.9, 0.8), Vector3(-3.0, 0.45, -4.4), Color(0.3, 0.3, 0.33))
+			_box(r, Vector3(0.7, 0.7, 0.7), Vector3(3.8, 0.35, -2.0), Color(0.15, 0.15, 0.16), false)
+			_box(r, Vector3(0.7, 0.7, 0.7), Vector3(3.8, 1.05, -2.0), Color(0.15, 0.15, 0.16), false)
+			_box(r, Vector3(2.0, 1.0, 0.1), Vector3(-3.0, 1.9, -4.9), Color(0.55, 0.4, 0.2), false)
+			_box(r, Vector3(0.9, 0.9, 0.9), Vector3(0.0, 0.45, -3.4), Color(0.5, 0.34, 0.18))
+			_box(r, Vector3(0.92, 0.12, 0.92), Vector3(0.0, 0.5, -3.4), Color(0.6, 0.12, 0.1), false)
+			_prop(r, id, "box", Vector3(0.0, 1.05, -3.4), Color(1.0, 0.85, 0.2), 1.0, "prop_box")
+		"shop":
+			_box(r, Vector3(6.0, 1.0, 0.9), Vector3(0.0, 0.5, -2.8), Color(0.45, 0.3, 0.2))
+			for sx in [-4.5, 4.5]:
+				_box(r, Vector3(0.6, 2.2, 3.5), Vector3(sx, 1.1, -2.5), Color(0.35, 0.25, 0.18))
+				for k in range(4):
+					_box(r, Vector3(0.45, 0.35, 0.5), Vector3(sx - sign(sx) * 0.05, 0.4 + k * 0.5, -3.3 + float(k % 2) * 1.5), Color.from_hsv(float(k) * 0.2, 0.6, 0.85), false)
+			_box(r, Vector3(5.0, 2.0, 0.5), Vector3(0.0, 1.2, -4.7), Color(0.4, 0.28, 0.2))
+			_npc(r, id, "hassan", Vector3(0.0, 0.0, -3.9), Color(0.55, 0.28, 0.12), "prop_hassan")
+		"cafe":
+			_box(r, Vector3(5.0, 1.0, 0.8), Vector3(3.0, 0.5, -4.2), Color(0.3, 0.22, 0.15))
+			for tp in [Vector2(-3.5, -1.5), Vector2(-3.5, 1.0), Vector2(0.5, 1.0)]:
+				var cyl: = MeshInstance3D.new()
+				var cm: = CylinderMesh.new()
+				cm.top_radius = 0.5
+				cm.bottom_radius = 0.5
+				cm.height = 0.75
+				cyl.mesh = cm
+				cyl.material_override = _m(Color(0.5, 0.35, 0.22))
+				cyl.position = Vector3(tp.x, 0.375, tp.y)
+				r.add_child(cyl)
+				var sb: = StaticBody3D.new()
+				var cs: = CollisionShape3D.new()
+				var sh: = CylinderShape3D.new()
+				sh.radius = 0.5
+				sh.height = 0.75
+				cs.shape = sh
+				sb.add_child(cs)
+				cyl.add_child(sb)
+			_npc(r, id, "waiter", Vector3(3.0, 0.0, -3.4), Color(0.92, 0.92, 0.9), "prop_waiter")
+
+func _prop(parent: Node3D, place: String, id: String, local: Vector3, _col: Color, _glow: float, key: String) -> void :
+	var gem: = _box(parent, Vector3(0.18, 0.18, 0.18), local + Vector3(0, 0.55, 0), Color(1.0, 0.85, 0.2), false, 2.0)
+	gem.rotation = Vector3(0.6, 0.0, 0.6)
+	props.append({"id": id, "place": place, "pos": parent.position + local, "label": key, "gem": gem})
+
+func _npc(parent: Node3D, place: String, id: String, local: Vector3, jacket: Color, key: String) -> void :
+	var h: = HumanRig.new()
+	h._jacket = jacket
+	h.position = local
+	h.rotation.y = 0.0
+	parent.add_child(h)
+	h.build()
+	var sb: = StaticBody3D.new()
+	var cs: = CollisionShape3D.new()
+	var sh: = CylinderShape3D.new()
+	sh.radius = 0.4
+	sh.height = 1.8
+	cs.shape = sh
+	cs.position = Vector3(0, 0.9, 0)
+	sb.add_child(cs)
+	h.add_child(sb)
+	var gem: = _box(parent, Vector3(0.18, 0.18, 0.18), local + Vector3(0, 2.25, 0), Color(1.0, 0.85, 0.2), false, 2.0)
+	gem.rotation = Vector3(0.6, 0.0, 0.6)
+	props.append({"id": id, "place": place, "pos": parent.position + local + Vector3(0, 0, 1.0), "label": key, "gem": gem})
+
+
+func inside() -> bool:
+	return current != ""
+
+
+func target_near(p: Vector3) -> Dictionary:
+	if busy:
+		return {}
+	var here_in: bool = p.y > 100.0
+	var best: = {}
+	var best_d: = 99.0
+	for d in doors:
+		if bool(d["inside"]) != here_in:
+			continue
+		var dd: = Vector2(p.x - d["pos"].x, p.z - d["pos"].z).length()
+		if dd < 2.6 and dd < best_d:
+			best_d = dd
+			best = {"kind": "door", "door": d}
+	if not here_in:
+		for o in outdoor:
+			var ddo: = Vector2(p.x - (o["pos"] as Vector3).x, p.z - (o["pos"] as Vector3).z).length()
+			if ddo < 2.6 and ddo < best_d:
+				best_d = ddo
+				best = o.duplicate()
+	if here_in:
+		for pr in props:
+			var dd2: = Vector2(p.x - pr["pos"].x, p.z - pr["pos"].z).length()
+			if dd2 < 2.0 and dd2 < best_d and absf(p.y - (pr["pos"].y)) < 4.0 and String(pr["place"]) == current:
+				best_d = dd2
+				best = {"kind": "prop", "prop": pr}
+	if best.is_empty():
+		return {}
+	if best["kind"] == "property":
+		best["label_key"] = ""
+		best["label_dyn"] = props_owner.prompt_for(String(best["id"])) if props_owner != null else ""
+		return best
+	if best["kind"] == "door":
+		var d2: Dictionary = best["door"]
+		var locked: bool = not bool(d2["inside"]) and not Story.is_unlocked(String(d2["place"]))
+		best["locked"] = locked
+		best["label_key"] = "prompt_locked" if locked else ("prompt_leave" if bool(d2["inside"]) else "prompt_door")
+	else:
+		best["label_key"] = "prompt_talk"
+	return best
+
+func use_door(d: Dictionary) -> void :
+	if busy:
+		return
+	busy = true
+	if player != null and "frozen" in player:
+		player.frozen = true
+	var tw: = create_tween()
+	tw.tween_property(fade, "color:a", 1.0, 0.25)
+	await tw.finished
+	_teleport(d)
+	await get_tree().create_timer(0.12).timeout
+	var tw2: = create_tween()
+	tw2.tween_property(fade, "color:a", 0.0, 0.3)
+	await tw2.finished
+	if player != null and "frozen" in player:
+		player.frozen = false
+	busy = false
+
+func _teleport(d: Dictionary) -> void :
+	player.global_position = d["dest"]
+	player.rotation.y = float(d["yaw"])
+	player.velocity = Vector3.ZERO
+	player.reset_physics_interpolation()
+	current = String(d["place"]) if not bool(d["inside"]) else ""
+	if cam != null:
+		if current != "":
+			cam.set_interior(true, (places[current] as Dictionary)["origin"])
+		else:
+			cam.set_interior(false)
+
+func enter_instant(place_id: String) -> void :
+	for d in doors:
+		if String(d["place"]) == place_id and not bool(d["inside"]):
+			_teleport(d)
+			return
+
+func _process(delta: float) -> void :
+	_t += delta
+	for pr in props:
+		var g: Node3D = pr["gem"]
+		g.rotation.y += delta * 1.6
+		g.position.y += sin(_t * 3.0) * delta * 0.12
+	_update_marker()
+
+func marker_world() -> Vector3:
+	var tid: = Story.target_id()
+	if tid == "":
+		if current == "":
+			var tp = Story.target_pos()
+			if tp != null:
+				return tp as Vector3
+		return Vector3(0, -999, 0)
+	var place_id: = ""
+	var ppos: = Vector3.ZERO
+	for pr in props:
+		if String(pr["id"]) == tid:
+			place_id = String(pr["place"])
+			ppos = pr["pos"]
+	if place_id == "":
+		return Vector3(0, -999, 0)
+	if current == place_id:
+		return ppos
+	if current == "":
+		return places[place_id]["ext_door"]
+	return Vector3(0, -999, 0)
+
+func _update_marker() -> void :
+	var w: = marker_world()
+	marker.visible = w.y > -900.0
+	if marker.visible:
+		marker.global_position = w + Vector3(0, 20.0 if current == "" else 20.0, 0)
+		var inside_room: bool = current != ""
+		(marker.mesh as BoxMesh).size = Vector3(0.5, 40.0 if not inside_room else 2.6, 0.5)
+		marker.global_position = w + Vector3(0, 20.0 if not inside_room else 2.0, 0)

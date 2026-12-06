@@ -1,0 +1,188 @@
+extends CanvasLayer
+
+
+
+var mode: = "foot"
+var in_car: = false
+var steer: = 0.0
+var throttle: = 0.0
+var handbrake: = false
+var move_vec: = Vector2.ZERO
+var run_held: = false
+var jump_tapped: = false
+var ui_enabled: = true
+
+var _interact_tapped: = false
+var _touches: = {}
+var _ctrl: Control
+var _font: Font
+var _gas: = Vector2.ZERO
+var _brake: = Vector2.ZERO
+var _hand: = Vector2.ZERO
+var _steer_rect: = Rect2()
+var _exit: = Vector2.ZERO
+var _stick_center: = Vector2.ZERO
+var _stick_radius: = 78.0
+
+func _ready() -> void :
+	layer = 4
+	_define_actions()
+	_font = load("res://assets/fonts/NotoSansArabic-Regular.ttf")
+	_ctrl = Control.new()
+	_ctrl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_ctrl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ctrl.draw.connect(_draw_ui)
+	add_child(_ctrl)
+	get_viewport().size_changed.connect(_layout)
+	_layout()
+
+func _define_actions() -> void :
+	var defs: = {
+		"accelerate": [KEY_W, KEY_UP], 
+		"brake": [KEY_S, KEY_DOWN], 
+		"steer_left": [KEY_A, KEY_LEFT], 
+		"steer_right": [KEY_D, KEY_RIGHT], 
+		"handbrake": [KEY_SPACE], 
+		"sprint": [KEY_SHIFT], 
+		"interact": [KEY_E], 
+		"jump": [KEY_SPACE], 
+	}
+	for action in defs.keys():
+		if not InputMap.has_action(action):
+			InputMap.add_action(action)
+		for key in defs[action]:
+			var ev: = InputEventKey.new()
+			ev.physical_keycode = key
+			InputMap.action_add_event(action, ev)
+
+func _layout() -> void :
+	var s: = get_viewport().get_visible_rect().size
+	_gas = Vector2(s.x - 120.0, s.y - 130.0)
+	_brake = Vector2(s.x - 275.0, s.y - 105.0)
+	_hand = Vector2(s.x - 120.0, s.y - 300.0)
+	_steer_rect = Rect2(50.0, s.y - 230.0, 360.0, 200.0)
+	_stick_center = Vector2(200.0, s.y - 170.0)
+	_exit = _hand - Vector2(0, 96)
+	_ctrl.queue_redraw()
+
+func _input(event: InputEvent) -> void :
+	if not ui_enabled:
+		return
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			var zone: = _zone_at(event.position)
+			_touches[event.index] = {"zone": zone, "pos": event.position, "start": event.position}
+			if zone == "hand" and mode == "foot":
+				_interact_tapped = true
+			if zone == "exit" and mode == "drive":
+				_interact_tapped = true
+			if zone == "brake" and mode == "foot":
+				jump_tapped = true
+		else:
+			_touches.erase(event.index)
+		_update()
+	elif event is InputEventScreenDrag:
+		if _touches.has(event.index):
+			var t = _touches[event.index]
+			t["pos"] = event.position
+			t["zone"] = _zone_at(event.position) if mode == "drive" else t["zone"]
+			_touches[event.index] = t
+			_update()
+
+func _zone_at(p: Vector2) -> String:
+	if p.distance_to(_gas) < 95.0:
+		return "gas"
+	if p.distance_to(_brake) < 75.0:
+		return "brake"
+	if p.distance_to(_hand) < 62.0:
+		return "hand"
+	if mode == "drive" and p.distance_to(_exit) < 54.0:
+		return "exit"
+	if p.x < get_viewport().get_visible_rect().size.x * 0.5:
+		return "steer"
+	return "none"
+
+func consume_interact() -> bool:
+	var v: = _interact_tapped
+	_interact_tapped = false
+	return v
+
+func _update() -> void :
+	steer = 0.0
+	throttle = 0.0
+	handbrake = false
+	run_held = false
+	move_vec = Vector2.ZERO
+	for idx in _touches.keys():
+		var t = _touches[idx]
+		match String(t["zone"]):
+			"gas":
+				if mode == "drive":
+					throttle = 1.0
+				else:
+					run_held = true
+			"brake":
+				if mode == "drive":
+					throttle = -1.0
+			"hand":
+				if mode == "drive":
+					handbrake = true
+			"steer":
+				if mode == "drive":
+					var cx: = _steer_rect.position.x + _steer_rect.size.x * 0.5
+					steer = clamp((float(t["pos"].x) - cx) / (_steer_rect.size.x * 0.5), -1.0, 1.0)
+				else:
+					var d: Vector2 = (t["pos"] - t["start"]) / _stick_radius
+					if d.length() > 1.0:
+						d = d.normalized()
+					move_vec = Vector2(d.x, - d.y)
+	_ctrl.queue_redraw()
+
+func _label(text: String, at: Vector2, size: int, col: Color) -> void :
+	if _font == null:
+		return
+	var w: = _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	_ctrl.draw_string(_font, at - Vector2(w * 0.5, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
+
+func _draw_ui() -> void :
+	if not ui_enabled:
+		return
+	var white: = Color(1, 1, 1, 0.55)
+	if mode == "drive":
+		var r: = _steer_rect
+		_ctrl.draw_rect(Rect2(r.position, r.size), Color(1, 1, 1, 0.07), true)
+		var knob_x: = r.position.x + r.size.x * 0.5 + steer * r.size.x * 0.5
+		_ctrl.draw_circle(Vector2(knob_x, r.position.y + r.size.y * 0.5), 46.0, Color(1, 1, 1, 0.18))
+		_ctrl.draw_arc(Vector2(knob_x, r.position.y + r.size.y * 0.5), 46.0, 0, TAU, 24, Color(1, 1, 1, 0.35), 2.0)
+		_ctrl.draw_circle(_gas, 84.0, Color(0.25, 0.85, 0.45, 0.22))
+		_ctrl.draw_arc(_gas, 84.0, 0, TAU, 32, Color(0.4, 1.0, 0.6, 0.5), 3.0)
+		_label(Locale.t("btn_gas"), _gas, 26, white)
+		_ctrl.draw_circle(_brake, 64.0, Color(0.9, 0.3, 0.3, 0.2))
+		_ctrl.draw_arc(_brake, 64.0, 0, TAU, 32, Color(1.0, 0.5, 0.5, 0.45), 3.0)
+		_label(Locale.t("btn_brake"), _brake, 22, white)
+		_ctrl.draw_circle(_hand, 52.0, Color(1.0, 0.85, 0.3, 0.18))
+		_ctrl.draw_arc(_hand, 52.0, 0, TAU, 32, Color(1.0, 0.9, 0.4, 0.4), 2.0)
+		_label(Locale.t("btn_hand"), _hand, 18, white)
+		_ctrl.draw_circle(_exit, 54.0, Color(1.0, 0.85, 0.3, 0.18))
+		_ctrl.draw_arc(_exit, 54.0, 0, TAU, 32, Color(1.0, 0.9, 0.4, 0.45), 2.0)
+		_label(Locale.t("btn_exit"), _exit, 22, white)
+	else:
+
+		_ctrl.draw_circle(_stick_center, _stick_radius, Color(1, 1, 1, 0.06))
+		_ctrl.draw_arc(_stick_center, _stick_radius, 0, TAU, 40, Color(1, 1, 1, 0.22), 2.0)
+		var knob: = _stick_center + Vector2(move_vec.x, - move_vec.y) * _stick_radius * 0.7
+		_ctrl.draw_circle(knob, 42.0, Color(1, 1, 1, 0.2))
+		_ctrl.draw_arc(knob, 42.0, 0, TAU, 28, Color(1, 1, 1, 0.4), 2.0)
+
+		_ctrl.draw_circle(_gas, 84.0, Color(0.25, 0.85, 0.45, 0.2 if not run_held else 0.34))
+		_ctrl.draw_arc(_gas, 84.0, 0, TAU, 32, Color(0.4, 1.0, 0.6, 0.5), 3.0)
+		_label(Locale.t("btn_run"), _gas, 26, white)
+
+		_ctrl.draw_circle(_brake, 64.0, Color(0.35, 0.6, 1.0, 0.2))
+		_ctrl.draw_arc(_brake, 64.0, 0, TAU, 32, Color(0.55, 0.75, 1.0, 0.45), 3.0)
+		_label(Locale.t("btn_jump"), _brake, 22, white)
+
+		var enter_col: = Color(1.0, 0.85, 0.3, 0.3) if _interact_tapped else Color(1.0, 0.85, 0.3, 0.18)
+		_ctrl.draw_circle(_hand, 62.0, enter_col)
+		_ctrl.draw_arc(_hand, 62.0, 0, TAU, 32, Color(1.0, 0.9, 0.4, 0.5), 2.0)
+		_label(Locale.t("btn_exit" if in_car else "btn_enter"), _hand, 20, white)

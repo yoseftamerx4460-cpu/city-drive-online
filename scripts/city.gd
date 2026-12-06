@@ -1,0 +1,1033 @@
+extends Node3D
+
+const PITCH: = 120.0
+const ROAD_W: = 16.0
+const BLOCK: = 104.0
+const GRID: = 9
+const SIDEWALK_W: = 3.0
+const FLOOR_H: = 3.4
+const BAY_W: = 3.6
+const RIVER_W: = 150.0
+const MEDIAN_W: = 2.0
+
+
+const D_RES: = "res"
+const D_DOWN: = "down"
+const D_OLD: = "old"
+const D_COM: = "com"
+const D_PARK: = "park"
+const D_PLAZA: = "plaza"
+
+var total: = 0.0
+var half: = 0.0
+var rng: = RandomNumberGenerator.new()
+var st: = {}
+
+
+
+const REGION_N: = 3
+const VIS_SMALL: = 170.0
+const VIS_TREE: = 260.0
+const VIS_PARKED: = 300.0
+
+func _region_of(p: Vector3) -> int:
+	var rs: float = total / float(REGION_N)
+	var rx: int = clampi(int(floor((p.x + half) / rs)), 0, REGION_N - 1)
+	var rz: int = clampi(int(floor((p.z + half) / rs)), 0, REGION_N - 1)
+	return rz * REGION_N + rx
+
+func _chunked(key: String, p: Vector3) -> String:
+	return "%s@%d" % [key, _region_of(p)]
+var mats: = {}
+var texcache: = {}
+var coll: StaticBody3D
+var foliage_mm: MultiMeshInstance3D
+var extra_tree_spots: Array = []
+var palm_spots: Array = []
+
+var building_sigs: Array = []
+var district_counts: = {}
+var dup_sigs: Array = []
+var _used_sigs: = {}
+
+func build(seed_value: int) -> void :
+	total = GRID * PITCH + ROAD_W
+	half = total * 0.5
+	rng.seed = seed_value
+	_make_materials()
+	coll = StaticBody3D.new()
+	coll.name = "CityCollision"
+	add_child(coll)
+	_ground()
+	_river()
+	_roads()
+	_markings()
+	_medians()
+	_blocks()
+	_park()
+	_mosque()
+	_streetlights()
+	_trees()
+	_parked_cars()
+	_commit()
+
+func setup_life(p_player: Node3D, p_car: Node3D) -> void :
+	var meshes: = {}
+	for m in ["family-sedan", "city-taxi", "family-minivan", "estate-car", "delivery-van", "police-car_v1", "city-bus", "ambulance"]:
+		var mesh: Mesh = load("res://assets/models/tevy/flat_%s_lod2.res" % m)
+		if mesh != null:
+			meshes[m] = mesh
+	var LifeScript: = preload("res://scripts/life.gd")
+	var life: Node3D = LifeScript.new()
+	add_child(life)
+	life.setup(half, p_player, p_car, meshes)
+
+func spawn_point() -> Vector3:
+	return Vector3(road_x(5) + 3.3, 1.2, - half + 200.0)
+
+func road_x(k: int) -> float:
+	return - half + ROAD_W * 0.5 + float(k) * PITCH
+
+func district_of(i: int, j: int) -> String:
+	if i == 5 and j == 1:
+		return D_PLAZA
+	if (i == 3 or i == 4) and (j == 3 or j == 4):
+		return D_PARK
+	if i >= 6 and j >= 6:
+		return D_OLD
+	if j == 1:
+		return D_COM
+	var cx: = road_x(i) + ROAD_W * 0.5 + BLOCK * 0.5
+	var cz: = road_x(j) + ROAD_W * 0.5 + BLOCK * 0.5
+	if Vector2(cx, cz).length() < 300.0:
+		return D_DOWN
+	return D_RES
+
+func map_span() -> float:
+	return float(total) + RIVER_W + 50.0
+
+func map_origin() -> Vector2:
+	return Vector2(half + RIVER_W + 30.0, half + 20.0 + (RIVER_W + 10.0) * 0.5)
+
+func map_center_x() -> float:
+
+	return - (RIVER_W + 10.0) * 0.5
+
+func district_label_points() -> Array:
+	return [
+		{"p": Vector2(-60.0, -60.0), "key": "dist_park"}, 
+		{"p": Vector2(-240.0, -120.0), "key": "dist_down"}, 
+		{"p": Vector2(360.0, 420.0), "key": "dist_old"}, 
+		{"p": Vector2(-240.0, -360.0), "key": "dist_com"}, 
+		{"p": Vector2(-420.0, 180.0), "key": "dist_res"}, 
+		{"p": Vector2( - (half + RIVER_W * 0.5), 60.0), "key": "dist_river"}, 
+	]
+
+
+func _tex(name: String) -> Texture2D:
+	if not texcache.has(name):
+		texcache[name] = load("res://assets/tex/%s.png" % name)
+	return texcache[name]
+
+func _mk(key: String, texname: String, rough: float, metal: float, tint: Color) -> void :
+	var m: = StandardMaterial3D.new()
+	m.albedo_texture = _tex(texname)
+	m.roughness = rough
+	m.metallic = metal
+	m.albedo_color = tint
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.vertex_color_use_as_albedo = true
+	mats[key] = m
+
+func _make_materials() -> void :
+	_mk("asphalt", "asphalt", 0.92, 0.0, Color(1, 1, 1))
+	_mk("sidewalk", "sidewalk", 0.9, 0.0, Color(1, 1, 1))
+	_mk("roof", "roof", 0.95, 0.0, Color(1, 1, 1))
+	_mk("metal", "metal", 0.45, 0.7, Color(0.75, 0.77, 0.8))
+	_mk("paint", "paint", 0.6, 0.0, Color(1, 1, 1))
+	_mk("facade_glass", "facade_glass", 0.5, 0.0, Color(1, 1, 1))
+	_mk("facade_concrete", "facade_concrete", 0.75, 0.0, Color(1, 1, 1))
+	_mk("facade_brick", "facade_brick", 0.85, 0.0, Color(1, 1, 1))
+	_mk("shopfront", "shopfront", 0.7, 0.0, Color(1, 1, 1))
+
+	_mk("facade_glass2", "facade_glass2", 0.5, 0.0, Color(1, 1, 1))
+	_mk("facade_glass3", "facade_glass3", 0.5, 0.0, Color(1, 1, 1))
+	_mk("facade_tower", "facade_tower", 0.7, 0.05, Color(1, 1, 1))
+	_mk("facade_res1", "facade_res1", 0.8, 0.0, Color(1, 1, 1))
+	_mk("facade_res2", "facade_res2", 0.8, 0.0, Color(1, 1, 1))
+	_mk("facade_res3", "facade_res3", 0.85, 0.0, Color(1, 1, 1))
+	_mk("facade_old1", "facade_old1", 0.9, 0.0, Color(1, 1, 1))
+	_mk("facade_old2", "facade_old2", 0.9, 0.0, Color(1, 1, 1))
+	_mk("facade_com1", "facade_com1", 0.55, 0.1, Color(1, 1, 1))
+	_mk("grass", "grass", 0.95, 0.0, Color(1, 1, 1))
+	_mk("paving", "paving", 0.9, 0.0, Color(1, 1, 1))
+	var water: = StandardMaterial3D.new()
+	water.albedo_texture = _tex("water")
+	water.roughness = 0.12
+	water.metallic = 0.55
+	mats["water"] = water
+	var detail: = StandardMaterial3D.new()
+	detail.albedo_color = Color(1, 1, 1)
+	detail.roughness = 0.8
+	detail.vertex_color_use_as_albedo = true
+	mats["detail"] = detail
+	var leaf: = StandardMaterial3D.new()
+	leaf.albedo_color = Color(0.18, 0.32, 0.14)
+	leaf.roughness = 0.9
+	mats["leaf"] = leaf
+	var trunk: = StandardMaterial3D.new()
+	trunk.albedo_color = Color(0.24, 0.19, 0.15)
+	trunk.roughness = 0.95
+	mats["trunk"] = trunk
+
+
+func _st(key: String) -> SurfaceTool:
+	if not st.has(key):
+		var t: = SurfaceTool.new()
+		t.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st[key] = t
+	return st[key]
+
+func _quad(key: String, p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, n: Vector3, uw: float, uh: float, col: = Color(1, 1, 1)) -> void :
+	var t: = _st(_chunked(key, (p0 + p2) * 0.5))
+	var uvs: = [Vector2(0, 0), Vector2(uw, 0), Vector2(uw, uh), Vector2(0, uh)]
+	var pts: = [p0, p1, p2, p3]
+	var order: = [0, 1, 2, 0, 2, 3]
+	for i in order:
+		t.set_normal(n)
+		t.set_uv(uvs[i])
+		t.set_color(col)
+		t.add_vertex(pts[i])
+
+func add_box(key: String, c: Vector3, s: Vector3, tile: float, skip_bottom: = false, col: = Color(1, 1, 1)) -> void :
+	var h: = s * 0.5
+	var x0: = c.x - h.x
+	var x1: = c.x + h.x
+	var y0: = c.y - h.y
+	var y1: = c.y + h.y
+	var z0: = c.z - h.z
+	var z1: = c.z + h.z
+	_quad(key, Vector3(x0, y1, z0), Vector3(x1, y1, z0), Vector3(x1, y1, z1), Vector3(x0, y1, z1), Vector3.UP, s.x / tile, s.z / tile, col)
+	if not skip_bottom:
+		_quad(key, Vector3(x0, y0, z0), Vector3(x0, y0, z1), Vector3(x1, y0, z1), Vector3(x1, y0, z0), Vector3.DOWN, s.x / tile, s.z / tile, col)
+	_quad(key, Vector3(x0, y0, z0), Vector3(x1, y0, z0), Vector3(x1, y1, z0), Vector3(x0, y1, z0), Vector3(0, 0, -1), s.x / tile, s.y / tile, col)
+	_quad(key, Vector3(x1, y0, z1), Vector3(x0, y0, z1), Vector3(x0, y1, z1), Vector3(x1, y1, z1), Vector3(0, 0, 1), s.x / tile, s.y / tile, col)
+	_quad(key, Vector3(x1, y0, z0), Vector3(x1, y0, z1), Vector3(x1, y1, z1), Vector3(x1, y1, z0), Vector3(1, 0, 0), s.z / tile, s.y / tile, col)
+	_quad(key, Vector3(x0, y0, z1), Vector3(x0, y0, z0), Vector3(x0, y1, z0), Vector3(x0, y1, z1), Vector3(-1, 0, 0), s.z / tile, s.y / tile, col)
+
+func _sides(key: String, c: Vector3, s: Vector3, uw: float, uh: float, col: = Color(1, 1, 1)) -> void :
+	var h: = s * 0.5
+	var x0: = c.x - h.x
+	var x1: = c.x + h.x
+	var y0: = c.y - h.y
+	var y1: = c.y + h.y
+	var z0: = c.z - h.z
+	var z1: = c.z + h.z
+	_quad(key, Vector3(x0, y0, z0), Vector3(x1, y0, z0), Vector3(x1, y1, z0), Vector3(x0, y1, z0), Vector3(0, 0, -1), uw, uh, col)
+	_quad(key, Vector3(x0, y0, z1), Vector3(x1, y0, z1), Vector3(x1, y1, z1), Vector3(x0, y1, z1), Vector3(0, 0, 1), uw, uh, col)
+	_quad(key, Vector3(x1, y0, z0), Vector3(x1, y0, z1), Vector3(x1, y1, z1), Vector3(x1, y1, z0), Vector3(1, 0, 0), uw, uh, col)
+	_quad(key, Vector3(x0, y0, z1), Vector3(x0, y0, z0), Vector3(x0, y1, z0), Vector3(x0, y1, z1), Vector3(-1, 0, 0), uw, uh, col)
+
+func _add_collision(c: Vector3, s: Vector3) -> void :
+	var cs: = CollisionShape3D.new()
+	var shape: = BoxShape3D.new()
+	shape.size = s
+	cs.shape = shape
+	cs.position = c
+	coll.add_child(cs)
+
+
+func _ground() -> void :
+	add_box("asphalt", Vector3(0, -0.06, 0), Vector3(total + 900.0, 0.1, total + 900.0), 6.0)
+	_add_collision(Vector3(0, -0.06, 0), Vector3(total + 900.0, 0.1, total + 900.0))
+
+func _river() -> void :
+
+	var wx: = - half - RIVER_W * 0.5 - 2.0
+	add_box("water", Vector3(wx, 0.02, 0), Vector3(RIVER_W, 0.12, total + 500.0), 18.0)
+
+	var cw: = 8.0
+	var cx: = - half - cw * 0.5 + 0.5
+	add_box("sidewalk", Vector3(cx, 0.1, 0), Vector3(cw, 0.24, total + 40.0), 4.0)
+	_add_collision(Vector3(cx, 0.1, 0), Vector3(cw, 0.24, total + 40.0))
+
+	var rx: = - half - cw + 0.9
+	add_box("detail", Vector3(rx, 1.0, 0), Vector3(0.12, 0.12, total + 40.0), 1.0, true, Color(0.85, 0.85, 0.88))
+	var z: = - half - 20.0
+	while z < half + 20.0:
+		add_box("detail", Vector3(rx, 0.55, z), Vector3(0.12, 1.1, 0.12), 1.0, true, Color(0.8, 0.8, 0.84))
+		z += 6.0
+
+	z = - half + 14.0
+	while z < half - 10.0:
+		palm_spots.append(Vector3(cx, 0.2, z))
+		z += 14.0
+
+func _roads() -> void :
+	for k in range(GRID + 1):
+		var x: = road_x(k)
+		add_box("asphalt", Vector3(x, 0.02, 0), Vector3(ROAD_W, 0.08, total), 6.0)
+		add_box("asphalt", Vector3(0, 0.02, x), Vector3(total, 0.08, ROAD_W), 6.0)
+
+func _markings() -> void :
+	var z: = - half + 20.0
+	while z < half - 20.0:
+		for k in range(GRID + 1):
+			var x: = road_x(k)
+			add_box("paint", Vector3(x, 0.07, z), Vector3(0.16, 0.02, 4.0), 1.0, true)
+			add_box("paint", Vector3(z, 0.07, x), Vector3(4.0, 0.02, 0.16), 1.0, true)
+		z += 12.0
+
+	for i in range(GRID + 1):
+		for j in range(GRID + 1):
+			var x: = road_x(i)
+			var zz: = road_x(j)
+			for s in range(-3, 4):
+				add_box("paint", Vector3(x + float(s) * 1.9, 0.07, zz + ROAD_W * 0.5 + 2.0), Vector3(1.0, 0.02, 4.0), 1.0, true)
+				add_box("paint", Vector3(x + float(s) * 1.9, 0.07, zz - ROAD_W * 0.5 - 2.0), Vector3(1.0, 0.02, 4.0), 1.0, true)
+
+func _medians() -> void :
+
+
+	_median_along(true, road_x(1))
+	_median_along(false, road_x(5))
+
+func _median_along(horizontal: bool, at: float) -> void :
+	var t: = - half + 26.0
+	while t < half - 26.0:
+
+		var near_cross: = false
+		for k in range(GRID + 1):
+			if absf(t - road_x(k)) < 14.0:
+				near_cross = true
+				break
+		if not near_cross:
+			var c: = Vector3(t, 0.12, at) if horizontal else Vector3(at, 0.12, t)
+			var s: = Vector3(10.0, 0.26, MEDIAN_W) if horizontal else Vector3(MEDIAN_W, 0.26, 10.0)
+			add_box("sidewalk", c, s, 3.0)
+			_add_collision(c, s)
+			if horizontal:
+				extra_tree_spots.append(Vector3(t, 0.25, at))
+			else:
+				extra_tree_spots.append(Vector3(at, 0.25, t))
+		t += 16.0
+
+func _blocks() -> void :
+	for i in range(GRID):
+		for j in range(GRID):
+			_build_block(i, j)
+
+func _build_block(i: int, j: int) -> void :
+	var dist_name: = district_of(i, j)
+	district_counts[dist_name] = int(district_counts.get(dist_name, 0)) + 1
+	var cx: = road_x(i) + ROAD_W * 0.5 + BLOCK * 0.5
+	var cz: = road_x(j) + ROAD_W * 0.5 + BLOCK * 0.5
+	var sw: = BLOCK + SIDEWALK_W * 2.0
+	add_box("sidewalk", Vector3(cx, 0.06, cz), Vector3(sw, 0.24, sw), 4.0)
+	_add_collision(Vector3(cx, 0.06, cz), Vector3(sw, 0.24, sw))
+	if dist_name == D_PLAZA or dist_name == D_PARK:
+		return
+	match dist_name:
+		D_DOWN:
+			_block_downtown(i, j, cx, cz)
+		D_RES:
+			_block_residential(i, j, cx, cz)
+		D_OLD:
+			_block_oldtown(i, j, cx, cz)
+		D_COM:
+			_block_commercial(i, j, cx, cz)
+
+func _block_rng(i: int, j: int, salt: int) -> RandomNumberGenerator:
+	var r: = RandomNumberGenerator.new()
+	r.seed = int(20261201) ^ int(i * 73856093) ^ int(j * 19349663) ^ int(salt * 83492791)
+	return r
+
+
+func _block_downtown(i: int, j: int, cx: float, cz: float) -> void :
+	var r: = _block_rng(i, j, 1)
+	var lot: = BLOCK - 6.0
+	var k: = 1 if r.randf() < 0.7 else 2
+	var cell: = lot / float(k)
+	for a in range(k):
+		for b in range(k):
+			var bx: = cx - lot * 0.5 + cell * (float(a) + 0.5)
+			var bz: = cz - lot * 0.5 + cell * (float(b) + 0.5)
+			var w: = cell * r.randf_range(0.62, 0.9)
+			var d: = cell * r.randf_range(0.62, 0.9)
+			var floors: = r.randi_range(12, 24)
+			var landmark: = (i == 5 and j == 5)
+			if landmark:
+				floors = 30
+			_building(Vector3(bx, 0.12, bz), w, d, floors, D_DOWN, _block_rng(i, j, 100 + a * 10 + b), landmark, Vector2(cx, cz))
+
+
+func _block_residential(i: int, j: int, cx: float, cz: float) -> void :
+	var r: = _block_rng(i, j, 2)
+	var lot: = BLOCK - 6.0
+	var k: = 2
+	var cell: = lot / float(k)
+	for a in range(k):
+		for b in range(k):
+			if r.randf() < 0.06:
+				continue
+			var bx: = cx - lot * 0.5 + cell * (float(a) + 0.5)
+			var bz: = cz - lot * 0.5 + cell * (float(b) + 0.5)
+			var w: = cell * r.randf_range(0.6, 0.88)
+			var d: = cell * r.randf_range(0.6, 0.88)
+			var floors: = r.randi_range(4, 9)
+			_building(Vector3(bx, 0.12, bz), w, d, floors, D_RES, _block_rng(i, j, 200 + a * 10 + b), false, Vector2(cx, cz))
+
+
+func _block_oldtown(i: int, j: int, cx: float, cz: float) -> void :
+	if i == 7 and j == 7:
+		return
+	var r: = _block_rng(i, j, 3)
+
+	add_box("asphalt", Vector3(cx, 0.09, cz), Vector3(BLOCK, 0.06, 8.0), 6.0)
+	add_box("asphalt", Vector3(cx, 0.09, cz), Vector3(8.0, 0.06, BLOCK), 6.0)
+	var quad: = (BLOCK - 10.0) * 0.5
+	for qa in range(2):
+		for qb in range(2):
+			var qx: = cx + (float(qa) - 0.5) * (quad + 10.0)
+			var qz: = cz + (float(qb) - 0.5) * (quad + 10.0)
+			var n: = r.randi_range(2, 3)
+			for b in range(n):
+				var w: = r.randf_range(11.0, 18.0)
+				var d: = r.randf_range(11.0, 18.0)
+				var bx: = qx + r.randf_range( - (quad - w) * 0.4, (quad - w) * 0.4)
+				var bz: = qz + r.randf_range( - (quad - d) * 0.4, (quad - d) * 0.4)
+				var floors: = r.randi_range(2, 4)
+				_building(Vector3(bx, 0.12, bz), w, d, floors, D_OLD, _block_rng(i, j, 300 + qa * 40 + qb * 10 + b), false, Vector2(cx, cz))
+
+
+func _block_commercial(i: int, j: int, cx: float, cz: float) -> void :
+	var r: = _block_rng(i, j, 4)
+	var w: = r.randf_range(52.0, 72.0)
+	var d: = r.randf_range(40.0, 56.0)
+	var floors: = r.randi_range(2, 3)
+
+	var bz: = cz + (BLOCK * 0.5 - d * 0.5 - 8.0)
+	_building(Vector3(cx, 0.12, bz), w, d, floors, D_COM, _block_rng(i, j, 400), false, Vector2(cx, cz))
+	var front: = cz - BLOCK * 0.5 + 10.0
+	var x: = cx - w * 0.4
+	while x < cx + w * 0.4:
+		add_box("paint", Vector3(x, 0.1, front), Vector3(0.18, 0.02, 5.0), 1.0, true)
+		add_box("paint", Vector3(x, 0.1, front + 7.0), Vector3(0.18, 0.02, 5.0), 1.0, true)
+		x += 3.4
+
+
+func _palette(district: String) -> Array:
+	match district:
+		D_DOWN:
+			return [Color(1, 1, 1), Color(0.92, 0.96, 1.0), Color(1.0, 0.97, 0.9), Color(0.88, 0.92, 0.96), Color(1.02, 1.0, 0.96), Color(0.95, 0.95, 1.0)]
+		D_RES:
+			return [Color(1, 1, 1), Color(1.02, 0.96, 0.88), Color(0.95, 1.0, 0.94), Color(1.0, 0.93, 0.93), Color(0.93, 0.96, 1.0), Color(1.02, 1.0, 0.9), Color(0.97, 0.94, 1.0), Color(1.0, 0.98, 0.86)]
+		D_OLD:
+			return [Color(1, 1, 1), Color(1.04, 0.94, 0.82), Color(0.94, 0.86, 0.72), Color(1.0, 0.9, 0.78), Color(0.9, 0.84, 0.74), Color(1.05, 1.0, 0.9)]
+		_:
+			return [Color(1, 1, 1), Color(1.0, 0.97, 0.92), Color(0.95, 0.98, 1.0), Color(1.02, 1.0, 0.95)]
+
+func _facade_for(district: String, r: RandomNumberGenerator, _floors: int) -> String:
+	match district:
+		D_DOWN:
+			var opts: Array = ["facade_glass", "facade_glass2", "facade_glass3", "facade_tower"]
+			return String(opts[r.randi_range(0, opts.size() - 1)])
+		D_RES:
+			var opts: Array = ["facade_res1", "facade_res2", "facade_res3", "facade_concrete"]
+			return String(opts[r.randi_range(0, opts.size() - 1)])
+		D_OLD:
+			return "facade_old1" if r.randf() < 0.5 else "facade_old2"
+		_:
+			return "facade_com1"
+
+
+func _cap(fcx: float, fcz: float, fw: float, fd: float, y0: float, th: float, col: Color) -> void :
+
+	add_box("detail", Vector3(fcx, y0 + th - 0.4, fcz), Vector3(fw + 0.3, 0.85, fd + 0.3), 1.0, true, col.darkened(0.1))
+
+	add_box("detail", Vector3(fcx, y0 + th - 0.08, fcz), Vector3(fw + 0.1, 0.16, fd + 0.1), 1.0, false, Color(0.42, 0.41, 0.4))
+
+	var pc: = col.lightened(0.05)
+	var py: = y0 + th
+	add_box("detail", Vector3(fcx, py + 0.5, fcz - fd * 0.5), Vector3(fw, 1.0, 0.16), 1.0, true, pc)
+	add_box("detail", Vector3(fcx, py + 0.5, fcz + fd * 0.5), Vector3(fw, 1.0, 0.16), 1.0, true, pc)
+	add_box("detail", Vector3(fcx - fw * 0.5, py + 0.5, fcz), Vector3(0.16, 1.0, fd), 1.0, true, pc)
+	add_box("detail", Vector3(fcx + fw * 0.5, py + 0.5, fcz), Vector3(0.16, 1.0, fd), 1.0, true, pc)
+
+func _building(base: Vector3, w: float, d: float, floors: int, district: String, r: RandomNumberGenerator, landmark: = false, block_c: = Vector2.ZERO) -> void :
+	var h: = float(floors) * FLOOR_H
+
+	var footprint: = "rect"
+	if district == D_DOWN:
+		var fp: = r.randi_range(0, 2)
+		footprint = "rect" if fp == 0 else ("L" if fp == 1 else "T")
+	elif district == D_RES:
+		footprint = "L" if r.randf() < 0.35 else "rect"
+	var tiers: = 1
+	if district == D_DOWN:
+		tiers = r.randi_range(2, 3)
+	elif district == D_RES:
+		tiers = 2 if r.randf() < 0.35 else 1
+	var tex: = _facade_for(district, r, floors)
+	if landmark:
+		tex = "facade_glass2"
+		tiers = 3
+		footprint = "T"
+	var pal: Array = _palette(district)
+	var pal_i: = r.randi_range(0, pal.size() - 1)
+	var awnings: = (district == D_OLD or district == D_COM) and r.randf() < 0.8
+	var balconies: = (district == D_RES and r.randf() < 0.85) or (district == D_OLD and r.randf() < 0.4)
+	var awning_i: = r.randi_range(0, 5)
+
+	var sig: = _sig(district, footprint, tiers, floors, tex, pal_i, awnings, balconies, awning_i)
+	while _used_sigs.has(sig):
+		pal_i = (pal_i + 1) % pal.size()
+		if pal_i == r.randi_range(0, pal.size() - 1):
+			awning_i = (awning_i + 1) % 6
+		sig = _sig(district, footprint, tiers, floors, tex, pal_i, awnings, balconies, awning_i)
+	_used_sigs[sig] = true
+	building_sigs.append(sig)
+	var col: Color = pal[pal_i]
+
+	var floor_left: = floors
+	var y0: = base.y
+	var fw: = w
+	var fd: = d
+	var fcx: = base.x
+	var fcz: = base.z
+	for t in range(tiers):
+		var tf: = int(ceil(float(floor_left) / float(tiers - t)))
+		var th: = float(tf) * FLOOR_H
+		_mass(tex, Vector3(fcx, y0, fcz), fw, fd, th, col)
+		_cap(fcx, fcz, fw, fd, y0, th, col)
+
+		if t == 0 and footprint != "rect":
+			var wing_w: = fw * (0.45 if footprint == "L" else 0.4)
+			var wing_d: = fd * (0.45 if footprint == "L" else 0.4)
+			var wx: = fcx + fw * 0.5 + wing_w * 0.5 - fw * 0.12
+			var wz2: = fcz - fd * 0.5 - wing_d * 0.5 + fd * 0.12
+
+
+
+			var wx0: = maxf(wx - wing_w * 0.5, block_c.x - BLOCK * 0.5 + 1.0)
+			var wx1: = minf(wx + wing_w * 0.5, block_c.x + BLOCK * 0.5 - 1.0)
+			var wz0: = maxf(wz2 - wing_d * 0.5, block_c.y - BLOCK * 0.5 + 1.0)
+			var wz1: = minf(wz2 + wing_d * 0.5, block_c.y + BLOCK * 0.5 - 1.0)
+			if wx1 - wx0 > 3.0 and wz1 - wz0 > 3.0:
+				wx = (wx0 + wx1) * 0.5
+				wz2 = (wz0 + wz1) * 0.5
+				wing_w = wx1 - wx0
+				wing_d = wz1 - wz0
+				var wh: = th * (0.75 if footprint == "L" else 0.6)
+				_mass(tex, Vector3(wx, y0, wz2), wing_w, wing_d, wh, col.darkened(0.06))
+				_cap(wx, wz2, wing_w, wing_d, y0, wh, col.darkened(0.06))
+				_add_collision(Vector3(wx, y0 + wh * 0.5, wz2), Vector3(wing_w, wh, wing_d))
+
+		var nac: = r.randi_range(2, 4)
+		for aci in range(nac):
+			var aw2: = r.randf_range(1.5, 3.5)
+			var ad2: = r.randf_range(1.5, 3.5)
+			var ax2: = fcx + r.randf_range( - fw * 0.32, fw * 0.32)
+			var az2: = fcz + r.randf_range( - fd * 0.32, fd * 0.32)
+			add_box("metal", Vector3(ax2, y0 + th + 0.5, az2), Vector3(aw2, 1.0, ad2), 3.0, true, Color(0.82, 0.84, 0.86))
+		y0 += th
+		floor_left -= tf
+
+
+		var sx: = r.randf_range(-1.0, 1.0)
+		var sz: = r.randf_range(-1.0, 1.0)
+		var nfw: = fw * r.randf_range(0.78, 0.9)
+		var nfd: = fd * r.randf_range(0.78, 0.9)
+		fcx += sx * (fw - nfw) * 0.5
+		fcz += sz * (fd - nfd) * 0.5
+		fw = nfw
+		fd = nfd
+
+	var band_key: = "facade_glass" if district == D_DOWN else "shopfront"
+	var shop_h: = 4.2
+	add_box(band_key, Vector3(base.x, base.y + shop_h * 0.5, base.z), Vector3(w + 0.5, shop_h, d + 0.5), 6.0, true, col.darkened(0.04))
+	_add_collision(Vector3(base.x, base.y + h * 0.5, base.z), Vector3(w, h, d))
+
+	if balconies:
+		var fy: = base.y + FLOOR_H * 2.0
+		var bcol: = col.darkened(0.12)
+		while fy < base.y + h - 1.0:
+			add_box("detail", Vector3(base.x, fy, base.z + d * 0.5 + 0.55), Vector3(w * 0.8, 0.14, 1.1), 1.0, true, bcol)
+			add_box("detail", Vector3(base.x, fy + 0.45, base.z + d * 0.5 + 1.05), Vector3(w * 0.8, 0.9, 0.08), 1.0, true, bcol)
+			fy += FLOOR_H * 2.0
+
+	if awnings:
+		var acols: = [Color(0.75, 0.2, 0.16), Color(0.16, 0.4, 0.6), Color(0.9, 0.75, 0.3), Color(0.2, 0.5, 0.3), Color(0.55, 0.3, 0.55), Color(0.85, 0.85, 0.85)]
+		var acol: Color = acols[awning_i % acols.size()]
+		var ax: = base.x - w * 0.5 + 2.0
+		while ax < base.x + w * 0.5 - 2.0:
+			add_box("detail", Vector3(ax, base.y + 3.3, base.z + d * 0.5 + 1.0), Vector3(2.8, 0.1, 1.6), 1.0, true, acol)
+			add_box("detail", Vector3(ax, base.y + 3.05, base.z + d * 0.5 + 1.75), Vector3(2.8, 0.42, 0.08), 1.0, true, acol.darkened(0.15))
+			ax += 3.4
+
+	var n: = r.randi_range(1, 3)
+	for i in range(n):
+		var aw: = r.randf_range(1.5, 3.2)
+		var ad: = r.randf_range(1.5, 3.2)
+		var axx: = fcx + r.randf_range( - fw * 0.3, fw * 0.3)
+		var azz: = fcz + r.randf_range( - fd * 0.3, fd * 0.3)
+		add_box("metal", Vector3(axx, y0 + 0.8, azz), Vector3(aw, 1.6, ad), 3.0, true, Color(0.8, 0.82, 0.85))
+	if (district == D_OLD or district == D_RES) and r.randf() < 0.7:
+		add_box("detail", Vector3(fcx - fw * 0.25, y0 + 1.1, fcz + fd * 0.2), Vector3(2.2, 2.2, 2.2), 1.0, true, Color(0.7, 0.72, 0.75))
+		add_box("detail", Vector3(fcx - fw * 0.25, y0 + 2.4, fcz + fd * 0.2), Vector3(1.6, 0.5, 1.6), 1.0, true, Color(0.62, 0.64, 0.68))
+	if landmark:
+
+		add_box("metal", Vector3(fcx, y0 + 6.0, fcz), Vector3(0.7, 12.0, 0.7), 2.0)
+		var beacon: = MeshInstance3D.new()
+		var bm: = BoxMesh.new()
+		bm.size = Vector3(1.2, 1.2, 1.2)
+		beacon.mesh = bm
+		var em: = StandardMaterial3D.new()
+		em.albedo_color = Color(1, 0.15, 0.1)
+		em.emission_enabled = true
+		em.emission = Color(1, 0.1, 0.08)
+		em.emission_energy_multiplier = 2.5
+		beacon.material_override = em
+		beacon.position = Vector3(fcx, y0 + 12.6, fcz)
+		add_child(beacon)
+
+func _mass_details(tex: String, c: Vector3, w: float, d: float, h: float, col: Color) -> void :
+
+
+
+	var dark: = col.darkened(0.14)
+	var light: = col.lightened(0.08).lerp(Color(0.82, 0.8, 0.76), 0.5)
+	var top: = c.y + h
+
+	add_box("paint", Vector3(c.x, top + 0.45, c.z - d * 0.5 + 0.17), Vector3(w, 0.9, 0.34), 2.0, true, light)
+	add_box("paint", Vector3(c.x, top + 0.45, c.z + d * 0.5 - 0.17), Vector3(w, 0.9, 0.34), 2.0, true, light)
+	add_box("paint", Vector3(c.x - w * 0.5 + 0.17, top + 0.45, c.z), Vector3(0.34, 0.9, d - 0.68), 2.0, true, light)
+	add_box("paint", Vector3(c.x + w * 0.5 - 0.17, top + 0.45, c.z), Vector3(0.34, 0.9, d - 0.68), 2.0, true, light)
+	var glassy: = tex.begins_with("facade_glass") or tex == "facade_tower"
+	if glassy:
+
+		for sx in [-1.0, 1.0]:
+			for sz in [-1.0, 1.0]:
+				add_box("metal", Vector3(c.x + sx * (w * 0.5), c.y + h * 0.5, c.z + sz * (d * 0.5)), Vector3(0.5, h, 0.5), 2.0, true, Color(0.62, 0.64, 0.68))
+		return
+
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			add_box("paint", Vector3(c.x + sx * (w * 0.5), c.y + h * 0.5, c.z + sz * (d * 0.5)), Vector3(0.7, h, 0.7), 2.0, true, light)
+
+	add_box("paint", Vector3(c.x, top - 0.2, c.z), Vector3(w + 0.7, 0.4, d + 0.7), 2.0, true, light)
+
+	var fy: = c.y + 4.2 + FLOOR_H
+	var ledges: = 0
+	while fy < top - 1.0 and ledges < 8:
+		add_box("paint", Vector3(c.x, fy, c.z + d * 0.5 + 0.08), Vector3(w, 0.18, 0.2), 2.0, true, dark)
+		add_box("paint", Vector3(c.x, fy, c.z - d * 0.5 - 0.08), Vector3(w, 0.18, 0.2), 2.0, true, dark)
+		fy += FLOOR_H * 2.0
+		ledges += 1
+
+func _sig(district: String, footprint: String, tiers: int, floors: int, tex: String, pal_i: int, awnings: bool, balconies: bool, awning_i: int) -> String:
+	return "%s|%s|%d|%d|%s|%d|%d|%d|%d" % [district, footprint, tiers, floors, tex, pal_i, int(awnings), int(balconies), awning_i]
+
+func _mass(tex: String, c: Vector3, w: float, d: float, h: float, col: Color) -> void :
+	var cc: = Vector3(c.x, c.y + h * 0.5, c.z)
+	_sides(tex, cc, Vector3(w, h, d), w / (BAY_W * 2.0), h / (FLOOR_H * 2.0), col)
+	_mass_details(tex, c, w, d, h, col)
+	_quad("roof", Vector3(cc.x - w * 0.5, cc.y + h * 0.5, cc.z - d * 0.5), Vector3(cc.x + w * 0.5, cc.y + h * 0.5, cc.z - d * 0.5), Vector3(cc.x + w * 0.5, cc.y + h * 0.5, cc.z + d * 0.5), Vector3(cc.x - w * 0.5, cc.y + h * 0.5, cc.z + d * 0.5), Vector3.UP, w / 4.0, d / 4.0, col.lightened(0.12).lerp(Color(0.52, 0.5, 0.47), 0.75))
+
+	var sy: = cc.y + h * 0.5 - 0.03
+	_quad("roof", Vector3(sy * 0.0 + cc.x - w * 0.5, sy, cc.z - d * 0.5), Vector3(cc.x - w * 0.5, sy, cc.z + d * 0.5), Vector3(cc.x + w * 0.5, sy, cc.z + d * 0.5), Vector3(cc.x + w * 0.5, sy, cc.z - d * 0.5), Vector3.DOWN, w / 4.0, d / 4.0, Color(0.55, 0.53, 0.5))
+
+
+func _park() -> void :
+
+	var x0: = road_x(3) + ROAD_W * 0.5
+	var x1: = road_x(4) + ROAD_W * 0.5 + BLOCK
+	var z0: = x0
+	var z1: = x1
+	var cx: = (x0 + x1) * 0.5
+	var cz: = (z0 + z1) * 0.5
+	var size: = x1 - x0
+	add_box("grass", Vector3(cx, 0.1, cz), Vector3(size, 0.22, size), 5.0)
+
+	var mid: = cx
+	add_box("paving", Vector3(cx, 0.16, mid), Vector3(size, 0.1, 5.0), 3.0)
+	add_box("paving", Vector3(mid, 0.16, cz), Vector3(5.0, 0.1, size), 3.0)
+
+	add_box("water", Vector3(cx + 52.0, 0.18, cz + 40.0), Vector3(46.0, 0.1, 30.0), 14.0)
+	add_box("paving", Vector3(cx + 52.0, 0.16, cz + 40.0), Vector3(50.0, 0.08, 34.0), 3.0)
+
+	var r: = _block_rng(3, 3, 77)
+	for i in range(10):
+		var on_x: = r.randf() < 0.5
+		var t: = r.randf_range( - size * 0.42, size * 0.42)
+		var side: = 4.6 if r.randf() < 0.5 else -4.6
+		var bp: = Vector3(mid + t, 0.45, cz + side) if on_x else Vector3(cx + side, 0.45, mid + t)
+		var bs: = Vector3(2.2, 0.12, 0.6) if on_x else Vector3(0.6, 0.12, 2.2)
+		add_box("detail", bp, bs, 1.0, true, Color(0.4, 0.28, 0.18))
+		add_box("detail", bp + Vector3(0, -0.2, 0), Vector3(bs.x * 0.8, 0.3, bs.z * 0.8), 1.0, true, Color(0.3, 0.22, 0.15))
+
+	for i in range(90):
+		var px: = cx + r.randf_range( - size * 0.44, size * 0.44)
+		var pz: = cz + r.randf_range( - size * 0.44, size * 0.44)
+		if absf(px - mid) < 5.5 or absf(pz - mid) < 5.5:
+			continue
+		if Vector2(px - (cx + 52.0), pz - (cz + 40.0)).length() < 30.0:
+			continue
+		extra_tree_spots.append(Vector3(px, 0.2, pz))
+
+
+func _mosque() -> void :
+	var cx: = road_x(7) + ROAD_W * 0.5 + BLOCK * 0.5
+	var cz: = road_x(7) + ROAD_W * 0.5 + BLOCK * 0.5
+	var stone: = Color(0.92, 0.88, 0.78)
+
+	add_box("paving", Vector3(cx, 0.12, cz), Vector3(64.0, 0.14, 64.0), 3.0)
+
+	add_box("detail", Vector3(cx, 4.0, cz - 14.0), Vector3(36.0, 8.0, 20.0), 4.0, false, stone)
+	_add_collision(Vector3(cx, 4.0, cz - 14.0), Vector3(36.0, 8.0, 20.0))
+	add_box("detail", Vector3(cx, 8.4, cz - 14.0), Vector3(37.0, 0.8, 21.0), 4.0, true, stone.darkened(0.1))
+
+	for i in range(9):
+		var ax3: = cx - 16.0 + float(i) * 4.0
+		add_box("detail", Vector3(ax3, 2.6, cz - 3.5), Vector3(0.8, 5.2, 0.8), 2.0, false, stone.darkened(0.08))
+	add_box("detail", Vector3(cx, 5.7, cz - 3.6), Vector3(34.5, 1.1, 1.1), 2.0, true, stone.darkened(0.18))
+
+	for i in range(6):
+		var wx3: = cx - 14.0 + float(i) * 5.6
+		add_box("detail", Vector3(wx3, 5.2, cz - 24.05), Vector3(2.4, 2.6, 0.3), 1.0, true, Color(0.18, 0.2, 0.24))
+
+	for i in range(13):
+		var cx3: = cx - 18.0 + float(i) * 3.0
+		add_box("detail", Vector3(cx3, 9.2, cz - 24.0), Vector3(1.2, 0.8, 0.5), 1.0, true, stone.darkened(0.15))
+		add_box("detail", Vector3(cx3, 9.2, cz - 4.1), Vector3(1.2, 0.8, 0.5), 1.0, true, stone.darkened(0.15))
+
+	var dome_y: = 8.8
+	for t in range(3):
+		var s: = 13.0 - float(t) * 3.4
+		add_box("detail", Vector3(cx, dome_y + 1.0, cz - 14.0), Vector3(s, 2.0, s), 3.0, true, Color(0.35, 0.62, 0.5).darkened(0.05 * t))
+		dome_y += 2.0
+	var cap: = MeshInstance3D.new()
+	var sm: = SphereMesh.new()
+	sm.radius = 3.4
+	sm.height = 6.8
+	sm.radial_segments = 12
+	sm.rings = 6
+	cap.mesh = sm
+	var dm: = StandardMaterial3D.new()
+	dm.albedo_color = Color(0.3, 0.58, 0.46)
+	dm.roughness = 0.5
+	cap.material_override = dm
+	cap.position = Vector3(cx, dome_y + 1.6, cz - 14.0)
+	add_child(cap)
+
+	for side in [-1, 1]:
+		var mx: = cx + float(side) * 24.0
+		var mz: = cz - 14.0
+
+		add_box("detail", Vector3(mx, 1.5, mz), Vector3(4.0, 3.0, 4.0), 2.0, false, stone.darkened(0.06))
+		add_box("detail", Vector3(mx, 8.0, mz), Vector3(2.8, 10.0, 2.8), 2.0, false, stone)
+		add_box("detail", Vector3(mx, 16.0, mz), Vector3(2.2, 6.0, 2.2), 2.0, false, stone.lightened(0.03))
+
+		add_box("detail", Vector3(mx, 13.2, mz), Vector3(3.6, 0.5, 3.6), 2.0, true, stone.darkened(0.15))
+		add_box("detail", Vector3(mx, 13.8, mz), Vector3(3.6, 0.6, 0.18), 1.0, true, stone.darkened(0.25))
+		add_box("detail", Vector3(mx, 19.2, mz), Vector3(3.0, 0.5, 3.0), 2.0, true, stone.darkened(0.15))
+		add_box("detail", Vector3(mx, 19.8, mz), Vector3(3.0, 0.6, 0.18), 1.0, true, stone.darkened(0.25))
+
+		for wi in range(3):
+			var wy: = 5.0 + float(wi) * 4.0
+			add_box("detail", Vector3(mx, wy, mz - 1.45), Vector3(0.5, 1.4, 0.12), 1.0, true, Color(0.16, 0.18, 0.2))
+
+		add_box("detail", Vector3(mx, 22.0, mz), Vector3(1.6, 5.0, 1.6), 2.0, true, stone)
+		add_box("detail", Vector3(mx, 24.8, mz), Vector3(1.3, 0.6, 1.3), 1.0, true, stone.darkened(0.15))
+		add_box("detail", Vector3(mx, 25.7, mz), Vector3(1.0, 1.2, 1.0), 1.0, true, Color(0.3, 0.58, 0.46))
+		add_box("detail", Vector3(mx, 26.7, mz), Vector3(0.55, 0.9, 0.55), 1.0, true, Color(0.3, 0.58, 0.46))
+		add_box("detail", Vector3(mx, 27.4, mz), Vector3(0.16, 0.7, 0.16), 1.0, true, Color(0.85, 0.8, 0.5))
+		_add_collision(Vector3(mx, 13.0, mz), Vector3(2.8, 26.0, 2.8))
+
+	var r: = _block_rng(7, 7, 55)
+	for i in range(10):
+		palm_spots.append(Vector3(cx + r.randf_range(-28.0, 28.0), 0.2, cz + r.randf_range(-2.0, 26.0)))
+
+func _streetlights() -> void :
+	var step: = 44.0
+	var z: = - half + 30.0
+	while z < half - 30.0:
+		for k in range(GRID + 1):
+			var x: = road_x(k)
+			_pole(Vector3(x + ROAD_W * 0.5 + 1.2, 0.0, z), -1)
+			_pole(Vector3(x - ROAD_W * 0.5 - 1.2, 0.0, z + step * 0.5), 1)
+		z += step
+	for k in range(GRID + 1):
+		var x: = road_x(k)
+		_pole(Vector3(x, 0.0, 0), 0)
+
+func _pole(p: Vector3, dir: int) -> void :
+	add_box("metal", Vector3(p.x, 3.4, p.z), Vector3(0.18, 6.8, 0.18), 2.0, true)
+	if dir != 0:
+		add_box("metal", Vector3(p.x + float(dir) * 0.9, 6.7, p.z), Vector3(1.8, 0.12, 0.12), 2.0, true)
+		add_box("metal", Vector3(p.x + float(dir) * 1.7, 6.55, p.z), Vector3(0.7, 0.18, 0.3), 2.0, true)
+
+func _glb_first_mesh(path: String) -> Mesh:
+	var scene: PackedScene = load(path)
+	if scene == null:
+		return null
+	var inst: Node = scene.instantiate()
+	var stack: Array[Node] = [inst]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is MeshInstance3D:
+			var m: Mesh = (n as MeshInstance3D).mesh
+			inst.free()
+			return m
+		stack.append_array(n.get_children())
+	inst.free()
+	return null
+
+func _tree_multimesh(mesh: Mesh, spots: Array, base_scale: float) -> void :
+	if mesh == null or spots.is_empty():
+		return
+
+	var by_region: = {}
+	for p in spots:
+		var r: int = _region_of(p)
+		if not by_region.has(r):
+			by_region[r] = []
+		by_region[r].append(p)
+	for r in by_region.keys():
+		var chunk: Array = by_region[r]
+		var mm: = MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mm.instance_count = chunk.size()
+		for i in range(chunk.size()):
+			var p: Vector3 = chunk[i]
+			var sc: float = base_scale * rng.randf_range(0.85, 1.25)
+			var b: = Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc, sc))
+			mm.set_instance_transform(i, Transform3D(b, p))
+		var mmi: = MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.visibility_range_end = VIS_TREE
+		mmi.visibility_range_end_margin = 20.0
+		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		add_child(mmi)
+		if foliage_mm == null:
+			foliage_mm = mmi
+
+func _recolor_tree(mesh: Mesh, leaf: Color) -> Mesh:
+
+	if mesh == null:
+		return null
+	var m: Mesh = mesh.duplicate() as Mesh
+	for si in range(m.get_surface_count()):
+		var mat: = m.surface_get_material(si)
+		var nm: String = mat.resource_name if mat != null else ""
+		var nmat: = StandardMaterial3D.new()
+		nmat.roughness = 0.92
+		nmat.albedo_color = Color(0.29, 0.2, 0.13) if nm.begins_with("wood") else leaf
+		m.surface_set_material(si, nmat)
+	return m
+
+func _trees() -> void :
+	var leaf_mesh: Mesh = _recolor_tree(_glb_first_mesh("res://assets/models/tree_default.glb"), Color(0.17, 0.36, 0.13))
+	var fat_mesh: Mesh = _recolor_tree(_glb_first_mesh("res://assets/models/tree_fat.glb"), Color(0.22, 0.42, 0.15))
+	var palm_mesh: Mesh = _recolor_tree(_glb_first_mesh("res://assets/models/tree_palmTall.glb"), Color(0.24, 0.45, 0.14))
+	var spots: Array = []
+	for i in range(GRID):
+		for j in range(GRID):
+			var dn: = district_of(i, j)
+			if dn == D_PARK or dn == D_OLD:
+				continue
+			if rng.randf() < 0.45:
+				continue
+			var cx: = road_x(i) + ROAD_W * 0.5 + BLOCK * 0.5
+			var cz: = road_x(j) + ROAD_W * 0.5 + BLOCK * 0.5
+			var edge: = BLOCK * 0.5 + 1.4
+			for t in range(2):
+				spots.append(Vector3(cx + rng.randf_range( - edge, edge), 0.12, cz + (edge if t == 0 else - edge)))
+				spots.append(Vector3(cx + (edge if t == 0 else - edge), 0.12, cz + rng.randf_range( - edge, edge)))
+	spots.append_array(extra_tree_spots)
+
+	var sp: = spawn_point()
+	var clear: Array = []
+	for sv in spots:
+		var d2: = Vector2((sv as Vector3).x - sp.x, (sv as Vector3).z - sp.z).length()
+		if d2 > 16.0:
+			clear.append(sv)
+	spots = clear
+
+	var spots_a: Array = []
+	var spots_b: Array = []
+	for i in range(spots.size()):
+		if i % 3 == 2:
+			spots_b.append(spots[i])
+		else:
+			spots_a.append(spots[i])
+	_tree_multimesh(leaf_mesh, spots_a, 3.1)
+	_tree_multimesh(fat_mesh, spots_b, 4.2)
+	_tree_multimesh(palm_mesh, palm_spots, 4.0)
+
+
+func _parked_cars() -> void :
+
+
+
+	var pools: = {
+		D_OLD: ["estate-car", "delivery-van"], 
+		D_RES: ["family-sedan", "family-minivan", "estate-car"], 
+		D_DOWN: ["supercar_v2", "police-car_v1", "family-sedan", "city-taxi"], 
+		D_COM: ["delivery-van", "ambulance", "city-bus"], 
+	}
+	var by_model: = {}
+	var bodies: Array = []
+	for i in range(GRID):
+		for j in range(GRID):
+			var dn: = district_of(i, j)
+			if not pools.has(dn):
+				continue
+			var pool: Array = pools[dn]
+			var cx: = road_x(i) + ROAD_W * 0.5 + BLOCK * 0.5
+			var cz: = road_x(j) + ROAD_W * 0.5 + BLOCK * 0.5
+			var count: = 2 + rng.randi_range(0, 2)
+			for k in range(count):
+				var model_name: String = pool[rng.randi() % pool.size()]
+				var side: = rng.randi() % 4
+				var off: = BLOCK * 0.5 + 3.4
+				var t: = rng.randf_range( - BLOCK * 0.5 + 10.0, BLOCK * 0.5 - 10.0)
+				var pos: = Vector3.ZERO
+				var yaw: = 0.0
+				match side:
+					0:
+						pos = Vector3(cx + t, 0.0, cz + off)
+						yaw = PI / 2.0
+					1:
+						pos = Vector3(cx + t, 0.0, cz - off)
+						yaw = - PI / 2.0
+					2:
+						pos = Vector3(cx + off, 0.0, cz + t)
+						yaw = 0.0
+					_:
+						pos = Vector3(cx - off, 0.0, cz + t)
+						yaw = PI
+				var rkey: = "%s@%d" % [model_name, _region_of(pos)]
+				if not by_model.has(rkey):
+					by_model[rkey] = []
+				by_model[rkey].append(Transform3D(Basis(Vector3.UP, yaw), pos))
+				bodies.append([pos, yaw, _region_of(pos)])
+	for rkey in by_model.keys():
+		var model: String = String(rkey).split("@")[0]
+		var mesh: Mesh = load("res://assets/models/tevy/flat_%s_lod2.res" % model)
+		if mesh == null:
+			continue
+
+		var ground_y: = - mesh.get_aabb().position.y
+		var mm: = MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		var arr: Array = by_model[rkey]
+		mm.instance_count = arr.size()
+		for k in range(arr.size()):
+			var tr: Transform3D = arr[k]
+			mm.set_instance_transform(k, Transform3D(tr.basis, tr.origin + Vector3(0, ground_y, 0)))
+		var mmi: = MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.visibility_range_end = VIS_PARKED
+		mmi.visibility_range_end_margin = 25.0
+		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		add_child(mmi)
+
+	var region_bodies: = {}
+	for b in bodies:
+		var pos: Vector3 = b[0]
+		var yaw: float = b[1]
+		var r: int = b[2]
+		if not region_bodies.has(r):
+			var sb: = StaticBody3D.new()
+			sb.name = "ParkedColliders_%d" % r
+			add_child(sb)
+			region_bodies[r] = sb
+		var cs: = CollisionShape3D.new()
+		var bs: = BoxShape3D.new()
+		bs.size = Vector3(2.4, 1.6, 4.4)
+		cs.shape = bs
+		cs.position = pos
+		cs.rotation.y = yaw
+		(region_bodies[r] as StaticBody3D).add_child(cs)
+
+func _commit() -> void :
+
+	var no_shadow: = ["asphalt", "sidewalk", "paint", "water", "detail", "grass", "paving", "metal"]
+
+	var small: = ["detail", "paint", "metal"]
+	for ckey in st.keys():
+		var tool: SurfaceTool = st[ckey]
+		var mesh: ArrayMesh = tool.commit()
+		if mesh == null:
+			continue
+		var key: String = String(ckey).split("@")[0]
+		var mi: = MeshInstance3D.new()
+		mi.name = "M_" + ckey
+		mi.mesh = mesh
+		mi.material_override = mats[key]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if key in no_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		if key in small:
+			mi.visibility_range_end = VIS_SMALL
+			mi.visibility_range_end_margin = 25.0
+			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		add_child(mi)
+
+
+func paint_map(img: Image, tex_size: int) -> void :
+	var ppm: = float(tex_size) / map_span()
+	var org: = map_origin()
+	img.fill(Color(0.1, 0.12, 0.15, 1.0))
+
+	var rx0: = int(( - half - RIVER_W - 2.0 + org.x) * ppm)
+	var rx1: = int(( - half - 2.0 + org.x) * ppm)
+	img.fill_rect(Rect2i(rx0, 0, maxi(2, rx1 - rx0), tex_size), Color(0.16, 0.32, 0.48, 1.0))
+
+	var cols: = {
+		D_RES: Color(0.17, 0.2, 0.19, 1.0), 
+		D_DOWN: Color(0.16, 0.19, 0.26, 1.0), 
+		D_OLD: Color(0.23, 0.18, 0.13, 1.0), 
+		D_COM: Color(0.24, 0.19, 0.14, 1.0), 
+		D_PARK: Color(0.14, 0.3, 0.14, 1.0), 
+		D_PLAZA: Color(0.2, 0.2, 0.22, 1.0), 
+	}
+	for i in range(GRID):
+		for j in range(GRID):
+			var dn: String = district_of(i, j)
+			var bx0: = int((road_x(i) + ROAD_W * 0.5 + org.x) * ppm)
+			var bz0: = int((road_x(j) + ROAD_W * 0.5 + org.y) * ppm)
+			var bw: = int(BLOCK * ppm)
+			img.fill_rect(Rect2i(bx0, bz0, bw, bw), cols[dn])
+
+			if dn == D_OLD:
+				var am: = int((road_x(i) + ROAD_W * 0.5 + BLOCK * 0.5 + org.x) * ppm)
+				var az: = int((road_x(j) + ROAD_W * 0.5 + BLOCK * 0.5 + org.y) * ppm)
+				var aw2: = maxi(1, int(8.0 * ppm))
+				img.fill_rect(Rect2i(am - aw2 / 2, bz0, aw2, bw), Color(0.4, 0.4, 0.44, 1.0))
+				img.fill_rect(Rect2i(bx0, az - aw2 / 2, bw, aw2), Color(0.4, 0.4, 0.44, 1.0))
+
+	var px0: = int((road_x(3) + ROAD_W * 0.5 + org.x) * ppm)
+	var psize: = int((BLOCK * 2.0 + PITCH * 0.0 + 16.0) * ppm)
+	var pcc: = int((road_x(3) + ROAD_W * 0.5 + BLOCK + 8.0 + org.x) * ppm)
+	var pw: = maxi(2, int(5.0 * ppm))
+	img.fill_rect(Rect2i(px0, pcc - pw / 2, psize, pw), Color(0.5, 0.46, 0.4, 1.0))
+	img.fill_rect(Rect2i(pcc - pw / 2, px0, pw, psize), Color(0.5, 0.46, 0.4, 1.0))
+
+	var rw: = maxi(2, int(ROAD_W * ppm))
+	var road_col: = Color(0.55, 0.58, 0.62, 1.0)
+	for k in range(GRID + 1):
+		var c0: int
+		c0 = int((road_x(k) + org.x) * ppm - rw * 0.5)
+		img.fill_rect(Rect2i(c0, 0, rw, tex_size), road_col)
+		c0 = int((road_x(k) + org.y) * ppm - rw * 0.5)
+		img.fill_rect(Rect2i(0, c0, tex_size, rw), road_col)
+
+	var mw: = maxi(1, int(MEDIAN_W * ppm))
+	var m1: = int((road_x(1) + org.y) * ppm - mw * 0.5)
+	var m5: = int((road_x(5) + org.x) * ppm - mw * 0.5)
+	img.fill_rect(Rect2i(0, m1, tex_size, mw), Color(0.2, 0.4, 0.2, 1.0))
+	img.fill_rect(Rect2i(m5, 0, mw, tex_size), Color(0.2, 0.4, 0.2, 1.0))

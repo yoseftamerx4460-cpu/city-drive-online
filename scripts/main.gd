@@ -1,0 +1,1352 @@
+extends Node3D
+
+const CityScript = preload("res://scripts/city.gd")
+const LookScript = preload("res://scripts/look.gd")
+const CarScript = preload("res://scripts/car.gd")
+const PlayerScript = preload("res://scripts/player.gd")
+const CamScript = preload("res://scripts/chase_cam.gd")
+const HudScript = preload("res://scripts/hud.gd")
+const Spec = preload("res://scripts/spec.gd")
+const PlacesScript = preload("res://scripts/places.gd")
+const DialogScript = preload("res://scripts/dialog.gd")
+const IntroScript = preload("res://scripts/intro.gd")
+const MapScript = preload("res://scripts/map.gd")
+const PropsScript = preload("res://scripts/properties.gd")
+const LifeScript = preload("res://scripts/life.gd")
+
+var city: Node3D
+var car: Node3D
+var player: Node3D
+var cam: Camera3D
+var hud: CanvasLayer
+var places: Node3D
+var props: Node3D
+var dialog: CanvasLayer
+var intro: CanvasLayer
+var map: CanvasLayer
+var capturing: = false
+var measuring: = false
+var game_active: = false
+var _save_t: = 0.0
+
+func _ready() -> void :
+	var t_start: = Time.get_ticks_msec()
+	var args: = OS.get_cmdline_args() + OS.get_cmdline_user_args()
+	capturing = "--capture" in args
+	measuring = "--measure" in args
+	if capturing or measuring or "--fresh" in args:
+		Story.reset()
+	_setup_environment()
+	var t_env: = Time.get_ticks_msec()
+	city = CityScript.new()
+	add_child(city)
+	city.build(Spec.WORLD_SEED)
+	var font: Font = load("res://assets/fonts/NotoSansArabic-Regular.ttf")
+	places = PlacesScript.new()
+	add_child(places)
+	places.build(font)
+	props = PropsScript.new()
+	add_child(props)
+	props.build(font, places)
+	places.props_owner = props
+	props.restore(Story.saved.get("properties", {}))
+	print("boot: environment %d ms, city+places %d ms" % [t_env - t_start, Time.get_ticks_msec() - t_env])
+
+	car = CarScript.new()
+	add_child(car)
+	var spawn: Vector3 = city.spawn_point()
+	car.global_position = spawn
+	car.rotation_degrees = Vector3(0, 0, 0)
+
+	player = PlayerScript.new()
+	add_child(player)
+	player.global_position = spawn + Vector3(-2.6, -0.9, 1.2)
+	player.set_car(car)
+	car.player = player
+	player.properties = props
+	city.setup_life(player, car)
+
+	cam = CamScript.new()
+	add_child(cam)
+	cam.set_target(player)
+	cam.current = true
+	player.cam = cam
+
+	dialog = DialogScript.new()
+	add_child(dialog)
+	player.dialog = dialog
+	player.places = places
+	places.player = player
+	places.cam = cam
+	var fl: = CanvasLayer.new()
+	fl.layer = 11
+	add_child(fl)
+	var fr: = ColorRect.new()
+	fr.color = Color(0, 0, 0, 0)
+	fr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	fr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fl.add_child(fr)
+	places.fade = fr
+
+	hud = HudScript.new()
+	add_child(hud)
+	hud.car = car
+	hud.player = player
+	props.hud = hud
+	map = MapScript.new()
+	add_child(map)
+	map.city = city
+	map.player = player
+	map.places = places
+	intro = IntroScript.new()
+	add_child(intro)
+
+	player.entered_car.connect(_on_entered)
+	player.exited_car.connect(_on_exited)
+	hud.save_requested.connect( func() -> void : save_game(true))
+	hud.quality_requested.connect(_toggle_quality)
+	_quality = str(Story.saved.get("quality", "high"))
+	_apply_quality()
+	_look_ui = LookScript.new()
+	add_child(_look_ui)
+	_look_ui.player = player
+	hud.look_requested.connect( func() -> void : _look_ui.open())
+	_look_ui.changed.connect( func() -> void : save_game(false))
+	var saved_look: Dictionary = Story.saved.get("look", {})
+	if not saved_look.is_empty():
+		player.rig.set_look(saved_look)
+	Story.stage_changed.connect( func() -> void : save_game(false))
+	props.changed.connect( func() -> void : save_game(false))
+	print("boot: total %d ms, nodes %d" % [Time.get_ticks_msec() - t_start, get_tree().get_node_count()])
+	if "--triinfo" in args:
+		_run_triinfo()
+	elif "--selfcheck" in args:
+		var sc: Node = load("res://scripts/selfcheck.gd").new()
+		add_child(sc)
+		sc.run(self)
+	elif "--driveshot" in args:
+		await _run_driveshot()
+	elif "--storytest" in args:
+		_run_storytest()
+	elif capturing:
+		_run_capture()
+	elif measuring:
+		_run_measure()
+	elif "--savetest" in args:
+		_run_savetest()
+	elif "--proptest" in args:
+		_run_proptest()
+	elif "--steertest" in args:
+		await _run_steertest()
+	elif "--steershot" in args:
+		await _run_steershot()
+	elif "--feeltest" in args:
+		await _run_feeltest()
+	elif "--perfcheck" in args:
+		await _run_perfcheck()
+	elif "--looktest" in args:
+		await _run_looktest()
+	elif "--shopshot" in args:
+		await _run_shopshot()
+	elif "--citytest" in args:
+		_run_citytest()
+	elif "--cityshot" in args:
+		await _run_cityshot()
+	elif "--sweep" in args:
+		await _run_sweep()
+	elif "--pedshot" in args:
+		await _run_pedshot()
+	elif "--trafftest" in args:
+		await _run_trafftest()
+	elif "--carshot" in args:
+		await _run_carshot()
+	elif "--playershot" in args:
+		await _run_playershot()
+	elif "--inputtest" in args:
+		await _run_inputtest()
+	elif "--proberoads" in args:
+		await _run_proberoads()
+	elif "--avshot" in args:
+		await _run_avshot()
+	elif "--restorecheck" in args:
+		_restore()
+		await _frames(10)
+		print("RESTORECHECK pos=", player.global_position, " yaw=", player.rotation.y, " in_car=", player.in_car, " place=", places.current, " stage=", Story.stage, " money=", Story.money)
+		get_tree().quit()
+	elif Story.stage == 0 and Story.saved_player_pos() == null:
+		game_active = true
+		places.enter_instant("apartment")
+		player.frozen = true
+		await intro.play()
+		player.frozen = false
+	else:
+		game_active = true
+		_restore()
+
+func save_game(manual: = false) -> void :
+	if player == null or car == null:
+		return
+	Story.save_state({
+		"player_pos": [player.global_position.x, player.global_position.y, player.global_position.z], 
+		"player_yaw": player.rotation.y, 
+		"car_pos": [car.global_position.x, car.global_position.y, car.global_position.z], 
+		"car_yaw": car.rotation.y, 
+		"in_car": player.in_car, 
+		"place": places.current, 
+		"properties": props.serialize() if props != null else {}, 
+	})
+	if manual and hud != null:
+		hud.show_toast()
+
+func _restore() -> void :
+	var pp = Story.saved_player_pos()
+	if pp == null:
+		return
+	var place: = String(Story.saved.get("place", ""))
+	if place != "":
+		places.enter_instant(place)
+	var cp = Story.saved_car_pos()
+	if cp != null:
+		car.global_position = cp
+		car.rotation.y = float(Story.saved.get("car_yaw", 0.0))
+		car.reset_physics_interpolation()
+	player.global_position = pp
+	player.rotation.y = float(Story.saved.get("player_yaw", 0.0))
+	player.velocity = Vector3.ZERO
+	player.reset_physics_interpolation()
+	if bool(Story.saved.get("in_car", false)):
+		player.enter_car()
+	print("RESTORE pos=", pp, " place=", place, " in_car=", player.in_car)
+
+func _run_savetest() -> void :
+	player.global_position = Vector3(77.0, 0.25, -372.0)
+	player.rotation.y = 1.0
+	car.global_position = Vector3(60.0, 0.7, -330.0)
+	car.rotation.y = 0.5
+	save_game(false)
+	print("SAVETEST file=", FileAccess.get_file_as_string(Story.SAVE_PATH))
+	get_tree().quit()
+
+func _notification(what: int) -> void :
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and game_active:
+		save_game(false)
+
+func _process(_d: float) -> void :
+	if not Story.finished() and not places.inside():
+		var tp = Story.target_pos()
+		if tp != null:
+			var flat: = Vector2(player.global_position.x - (tp as Vector3).x, player.global_position.z - (tp as Vector3).z).length()
+			var need_car: = Story.need_car()
+			if flat < (10.0 if need_car else 6.0) and ( not need_car or player.in_car):
+				Story.advance()
+	if game_active:
+		_save_t += _d
+		if _save_t >= 5.0:
+			_save_t = 0.0
+			save_game(false)
+	if player != null and player.in_car and car.speed_kmh < 8.0:
+		var pad: = get_node_or_null("/root/Pad")
+		if Input.is_action_just_pressed("interact") or (pad != null and pad.consume_interact()):
+			player.exit_car()
+
+func _on_entered() -> void :
+	cam.set_target(car)
+	var pad: = get_node_or_null("/root/Pad")
+	if pad != null:
+		pad.mode = "drive"
+		pad.in_car = true
+		pad.move_vec = Vector2.ZERO
+
+func _on_exited() -> void :
+	cam.set_target(player)
+	var pad: = get_node_or_null("/root/Pad")
+	if pad != null:
+		pad.mode = "foot"
+		pad.in_car = false
+
+func _setup_environment() -> void :
+	var sky_mat: = ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(0.16, 0.3, 0.58)
+	sky_mat.sky_horizon_color = Color(0.58, 0.65, 0.75)
+	sky_mat.ground_horizon_color = Color(0.66, 0.68, 0.7)
+	sky_mat.ground_bottom_color = Color(0.22, 0.22, 0.24)
+	sky_mat.sun_angle_max = 12.0
+	var sky: = Sky.new()
+	sky.sky_material = sky_mat
+	var env: = Environment.new()
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.52, 0.56, 0.66)
+	env.ambient_light_energy = 0.9
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 0.72
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.62, 0.68, 0.76)
+	env.fog_density = 0.0009
+	env.fog_sky_affect = 0.35
+	var we: = WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+	var sun: = DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-42, -52, 0)
+	sun.light_energy = 1.0
+	sun.light_color = Color(1.0, 0.96, 0.9)
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 120.0
+	sun.shadow_bias = 0.04
+	sun.shadow_normal_bias = 1.4
+	add_child(sun)
+
+
+func _frames(n: int) -> void :
+	for i in range(n):
+		await get_tree().physics_frame
+
+func _run_capture() -> void :
+	var out_dir: = "/tmp/shots3"
+	DirAccess.make_dir_recursive_absolute(out_dir)
+	var fcam: = Camera3D.new()
+	fcam.far = 2400.0
+	fcam.fov = 60.0
+	add_child(fcam)
+	hud.visible = true
+	await _frames(30)
+
+
+	player.frozen = true
+	places.enter_instant("apartment")
+	intro.play()
+	await get_tree().create_timer(3.6).timeout
+	await _shot(out_dir, "00_intro")
+	intro._skipped = true
+	await get_tree().create_timer(2.5).timeout
+	player.frozen = false
+
+
+	await _frames(30)
+	await _shot(out_dir, "01_apartment")
+
+	dialog.show_lines(Story.speaker("note"), Story.lines_for("note"))
+	await get_tree().create_timer(0.4).timeout
+	await _shot(out_dir, "02_dialog")
+	dialog._advance()
+	dialog._guard = 0.0
+	dialog._advance()
+	await _frames(10)
+	Story.talk_done("note")
+	await _frames(5)
+	print("STORY after note: stage=", Story.stage, " obj=", Story.objective_text(), " money=", Story.money)
+
+	var inside_door: Dictionary = {}
+	for d in places.doors:
+		if String(d["place"]) == "apartment" and bool(d["inside"]):
+			inside_door = d
+	player.global_position = inside_door["pos"] + Vector3(0, 0.2, -0.6)
+	await _frames(5)
+	var tgt: Dictionary = places.target_near(player.global_position)
+	print("STORY door target near exit: ", tgt.get("label_key", "none"))
+	await places.use_door(inside_door)
+	await _frames(20)
+	print("STORY outside after exit: pos=", player.global_position, " inside=", places.inside())
+	await _shot(out_dir, "03_outside_prompt")
+
+	cam.current = false
+	fcam.current = true
+	fcam.global_position = Vector3(52, 9, -392)
+	fcam.look_at(Vector3(90, 3, -360), Vector3.UP)
+	await _shot(out_dir, "04_plaza")
+
+	player.global_position = Vector3(77.0, 0.25, -372.0)
+	cam.current = true
+	await _frames(10)
+	var lt: Dictionary = places.target_near(player.global_position)
+	print("STORY garage target (stage1 before unlock)=", lt.get("label_key", "none"), " locked=", lt.get("locked", false))
+
+	Story.stage = 4
+	Story._apply_unlocks()
+	places.enter_instant("shop")
+	player.global_position += Vector3(0, 0.1, -3.2)
+	player.rotation.y = 0.0
+	await _frames(30)
+	var ht: Dictionary = places.target_near(player.global_position)
+	print("STORY shop near Hassan: ", ht.get("label_key", "none"))
+	await _shot(out_dir, "05_shop")
+	dialog.show_lines(Story.speaker("hassan"), Story.lines_for("hassan"))
+	await get_tree().create_timer(0.4).timeout
+	await _shot(out_dir, "06_shop_dialog")
+	dialog.active = false
+	dialog._panel.visible = false
+	for d in places.doors:
+		if String(d["place"]) == "shop" and bool(d["inside"]):
+			player.global_position = d["pos"] + Vector3(0, 0.2, -0.6)
+			await places.use_door(d)
+	await _frames(20)
+
+	places.enter_instant("cafe")
+	await _frames(30)
+	await _shot(out_dir, "07_cafe")
+	for d in places.doors:
+		if String(d["place"]) == "cafe" and bool(d["inside"]):
+			player.global_position = d["pos"] + Vector3(0, 0.2, -0.6)
+			await places.use_door(d)
+	await _frames(20)
+
+	places.enter_instant("garage")
+	await _frames(30)
+	await _shot(out_dir, "08_garage")
+
+	for d in places.doors:
+		if String(d["place"]) == "garage" and bool(d["inside"]):
+			player.global_position = d["pos"] + Vector3(0, 0.2, -0.6)
+			await places.use_door(d)
+	await _frames(20)
+	map.full = true
+	map._place()
+	await _frames(5)
+	await _shot(out_dir, "09_fullmap")
+	map.full = false
+	map._place()
+
+	Locale.toggle()
+	await _frames(5)
+	await _shot(out_dir, "10_english")
+	Locale.toggle()
+	await _frames(3)
+
+	save_game(true)
+	await _frames(5)
+	await _shot(out_dir, "11_saved")
+
+	player.global_position = Vector3(75.5, 0.25, -310.0)
+	player.rotation.y = - PI * 0.5
+	await _frames(30)
+	await _shot(out_dir, "12_property")
+	props.use("kiosk")
+	await _frames(5)
+	await _shot(out_dir, "13_property_broke")
+	Story.money = 500
+	props.use("kiosk")
+	await _frames(10)
+	await _shot(out_dir, "14_property_bought")
+	print("PROPS after buy: money=", Story.money, " owned=", props.owned.keys())
+	print("STORY capture end: stage=", Story.stage, " money=", Story.money, " savefile=", FileAccess.get_file_as_string(Story.SAVE_PATH))
+	get_tree().quit()
+
+func _run_proptest() -> void :
+	Story.reset()
+	await get_tree().process_frame
+	print("PROPTEST start money=", Story.money, " prompt(kiosk)=", props.prompt_for("kiosk"))
+	props.use("kiosk")
+	print("PROPTEST broke buy: money=", Story.money, " owned=", props.owned.keys())
+	Story.money = 1000
+	print("PROPTEST prompt(kiosk) rich=", props.prompt_for("kiosk"))
+	props.use("kiosk")
+	print("PROPTEST bought: money=", Story.money, " owned=", props.owned.keys())
+	await _frames(180)
+	print("PROPTEST pending after 3s=", props.pending.get("kiosk", 0.0))
+	props.use("kiosk")
+	print("PROPTEST collected: money=", Story.money, " pending=", props.pending.get("kiosk", 0.0))
+
+	props.restore({"owned": ["parking"], "pending": {"parking": 0.0}, "ts": int(Time.get_unix_time_from_system()) - 3600})
+	print("PROPTEST offline 1h parking pending=", props.pending.get("parking", 0.0))
+	props.use("parking")
+	print("PROPTEST collected parking: money=", Story.money, " pending=", props.pending.get("parking", 0.0))
+	save_game(false)
+	print("PROPTEST savefile=", FileAccess.get_file_as_string(Story.SAVE_PATH))
+	get_tree().quit()
+
+func _shot(out_dir: String, name: String) -> void :
+	for i in range(2):
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	print("shot ", name, " player=", player.global_position, " car=", car.global_position)
+	var img: = get_viewport().get_texture().get_image()
+	img.save_png("%s/%s.png" % [out_dir, name])
+
+func _run_steertest() -> void :
+
+
+	print("== steertest ==")
+	player.enter_car()
+	var pad: = get_node("/root/Pad")
+	await _frames(30)
+	for dir in [1.0, -1.0]:
+		car.linear_velocity = Vector3.ZERO
+		car.angular_velocity = Vector3.ZERO
+		car.global_transform = Transform3D(Basis(), Vector3(60, 1.0, 60))
+		car.steering = 0.0
+		pad.steer = 0.0
+		pad.throttle = 1.0
+		await _frames(60)
+		var v0: Vector3 = car.linear_velocity.normalized()
+		pad.steer = dir
+		await _frames(80)
+		var v1: Vector3 = car.linear_velocity.normalized()
+		var cross_y: = v0.cross(v1).y
+		var turn: = "RIGHT" if cross_y < 0.0 else "LEFT"
+		print("STEERTEST input=", dir, " v0=", v0, " v1=", v1, " cross_y=", snappedf(cross_y, 0.001), " turn=", turn, " speed=", snappedf(car.linear_velocity.length(), 0.1))
+	pad.throttle = 0.0
+	pad.steer = 0.0
+	get_tree().quit()
+
+func _run_steershot() -> void :
+
+	player.enter_car()
+	var pad: = get_node("/root/Pad")
+	await _frames(30)
+	car.global_transform = Transform3D(Basis(), Vector3(60, 1.0, 60))
+	pad.throttle = 1.0
+	await _frames(70)
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/shots4/steer_a_straight.png")
+	pad.steer = 1.0
+	await _frames(55)
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/shots4/steer_b_right.png")
+	await _frames(50)
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/shots4/steer_c_right.png")
+	pad.throttle = 0.0
+	pad.steer = 0.0
+	get_tree().quit()
+
+func _run_feeltest() -> void :
+
+
+	print("== feeltest ==")
+	player.enter_car()
+	var pad: = get_node("/root/Pad")
+	await _frames(30)
+	car.global_transform = Transform3D(Basis(), Vector3(60, 1.0, 60))
+	car.linear_velocity = Vector3.ZERO
+	car.angular_velocity = Vector3.ZERO
+	pad.throttle = 1.0
+	var t0: = Time.get_ticks_msec()
+	var t100: = -1
+	while Time.get_ticks_msec() - t0 < 12000:
+		await _frames(6)
+		var kmh: float = car.linear_velocity.length() * 3.6
+		if kmh >= 100.0 and t100 < 0:
+			t100 = Time.get_ticks_msec() - t0
+			break
+	print("FEEL 0-100kmh_ms=", t100)
+
+	car.global_transform = Transform3D(Basis(), Vector3(60, 1.0, 60))
+	car.linear_velocity = Vector3.ZERO
+	car.angular_velocity = Vector3.ZERO
+	car.steering = 0.0
+	await _frames(50)
+	pad.throttle = 0.35
+	await _frames(150)
+	pad.steer = 1.0
+	var yaw0: = car.rotation.y
+	var frames: = 0
+	var t_lock: = -1
+	while frames < 180:
+		await _frames(6)
+		frames += 6
+		if t_lock < 0 and absf(car.steering) > 0.9 * deg_to_rad(Spec.CAR_STEER_LOCK_DEG) * (1.0 - clamp(car.linear_velocity.length() / Spec.CAR_TOP_SPEED, 0.0, 1.0)):
+			t_lock = frames
+	var w: float = absf(car.rotation.y - yaw0) / (float(frames) / 60.0)
+	var v: float = car.linear_velocity.length()
+	var radius: float = v / maxf(w, 0.001)
+	print("FEEL steer_lock_deg=", snappedf(rad_to_deg(absf(car.steering)), 0.1), " at_speed_ms=", snappedf(v, 0.1), " yaw_rate_rads=", snappedf(w, 0.01), " turn_radius_m=", snappedf(radius, 0.1), " frames_to_90pct_lock~=", t_lock)
+
+	pad.steer = 0.0
+	pad.throttle = 0.0
+	var s0: float = absf(car.steering)
+	await _frames(30)
+	print("FEEL self_center: steer ", snappedf(rad_to_deg(s0), 0.1), "deg -> ", snappedf(rad_to_deg(absf(car.steering)), 0.1), "deg in 0.5s (wheel returns at CAR_STEER_RATE, no input spring)")
+	get_tree().quit()
+
+func _run_shopshot() -> void :
+
+	game_active = true
+	player.frozen = true
+	player.global_position = Vector3(64, 0.2, -336)
+	player.rotation.y = - PI * 0.5 - 0.3
+	await _frames(20)
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/shots4/shops.png")
+	player.global_position = Vector3(66, 0.2, -348)
+	player.rotation.y = - PI * 0.5
+	await _frames(12)
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/shots4/shops_close.png")
+	get_tree().quit()
+
+var _quality: = "high"
+var _look_ui: CanvasLayer
+
+func _apply_quality() -> void :
+	var high: = _quality == "high"
+	get_viewport().msaa_3d = Viewport.MSAA_2X if high else Viewport.MSAA_DISABLED
+	get_viewport().scaling_3d_scale = 1.0 if high else 0.85
+	for n in find_children("*", "DirectionalLight3D", true, false):
+		(n as DirectionalLight3D).shadow_enabled = high
+
+func _toggle_quality() -> void :
+	_quality = "low" if _quality == "high" else "high"
+	Story.saved["quality"] = _quality
+	_apply_quality()
+	save_game(false)
+	hud.show_text_toast(Locale.t("quality_high" if _quality == "high" else "quality_low"))
+
+func _run_citytest() -> void :
+
+	var counts: Dictionary = city.district_counts
+	print("CITYTEST district_counts=", counts)
+	var total_blocks: = 0
+	for k in counts.keys():
+		total_blocks += int(counts[k])
+	print("CITYTEST blocks=", total_blocks, " (expect 81)")
+	print("CITYTEST plaza_reserved=", city.district_of(5, 1) == "plaza", " park_blocks=", int(counts.get("park", 0)))
+	var sigs: Array = city.building_sigs
+	var uniq: = {}
+	var dups: = []
+	for s in sigs:
+		var key: = String(s)
+		if uniq.has(key):
+			dups.append(key)
+		uniq[key] = true
+	var per_dist: = {}
+	for s in sigs:
+		var dn: = String(s).split("|")[0]
+		per_dist[dn] = int(per_dist.get(dn, 0)) + 1
+	print("CITYTEST buildings=", sigs.size(), " unique=", uniq.size(), " dups=", dups)
+	print("CITYTEST per_district=", per_dist)
+	print("CITYTEST ok=", total_blocks == 81 and dups.is_empty() and int(counts.get("park", 0)) == 4 and city.district_of(5, 1) == "plaza")
+	for ch in city.get_children():
+		if ch is MeshInstance3D and (ch as MeshInstance3D).mesh != null:
+			var mi: = ch as MeshInstance3D
+			print("MESH ", mi.name, " tris=", mi.mesh.get_faces().size() / 3)
+		elif ch is MultiMeshInstance3D:
+			var mmi: = ch as MultiMeshInstance3D
+			print("MMESH ", mmi.name, " instances=", mmi.multimesh.instance_count, " tris_each=", mmi.multimesh.mesh.get_faces().size() / 3)
+	get_tree().quit()
+
+func _cityshot_cam(pos: Vector3, target: Vector3, name: String) -> void :
+	var fcam: = Camera3D.new()
+	fcam.far = 3000.0
+	fcam.fov = 62.0
+	add_child(fcam)
+	fcam.global_position = pos
+	fcam.look_at(target)
+	fcam.current = true
+	await _frames(24)
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/shots5/%s.png" % name)
+	fcam.queue_free()
+	await _frames(2)
+
+func _run_cityshot() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/shots5")
+	game_active = true
+	player.frozen = true
+	hud.visible = false
+	map.set_process(false)
+	map.visible = false
+	var pad_ui: = get_node_or_null("/root/Pad")
+	if pad_ui != null:
+		pad_ui.visible = false
+	await _frames(20)
+
+	await _cityshot_cam(Vector3(600, 780, 950), Vector3(-120, 0, -60), "aerial")
+
+	await _cityshot_cam(Vector3(68, 6, 220), Vector3(128, 45, 128), "downtown")
+
+	await _cityshot_cam(Vector3(300, 4, 250), Vector3(360, 12, 346), "oldtown")
+
+	await _cityshot_cam(Vector3(-60, 5, -195), Vector3(-60, 2, -40), "park")
+
+	await _cityshot_cam(Vector3(-420, 5, -420), Vector3(-240, 7, -360), "commercial")
+
+	await _cityshot_cam(Vector3(-540, 4, 40), Vector3(-680, 2, -60), "river")
+
+	await _cityshot_cam(Vector3(-420, 3, 60), Vector3(-460, 10, 160), "residential")
+
+	hud.visible = true
+	map.set_process(true)
+	map.visible = true
+	player.global_position = Vector3(60, 0.2, -348)
+	map.full = true
+	map._place()
+	await _frames(20)
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/shots5/fullmap.png")
+	print("CITYSHOT done")
+	get_tree().quit()
+
+
+func _run_sweep() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/sweep")
+	game_active = true
+	player.frozen = true
+	hud.visible = false
+	map.set_process(false)
+	map.visible = false
+	var pad_ui: = get_node_or_null("/root/Pad")
+	if pad_ui != null:
+		pad_ui.visible = false
+	await _frames(20)
+
+	var views: = [
+		["down_close", Vector3(68, 4, 170), Vector3(128, 30, 128)], 
+		["down_mid", Vector3(188, 12, 260), Vector3(128, 50, 128)], 
+		["down_far", Vector3(-30, 25, 330), Vector3(120, 55, 100)], 
+		["old_close", Vector3(330, 3, 320), Vector3(370, 8, 360)], 
+		["old_mid", Vector3(290, 6, 270), Vector3(360, 12, 350)], 
+		["old_far", Vector3(230, 18, 200), Vector3(370, 14, 360)], 
+		["res_close", Vector3(-440, 3, 120), Vector3(-470, 9, 180)], 
+		["res_mid", Vector3(-400, 6, 60), Vector3(-470, 12, 180)], 
+		["com_close", Vector3(-330, 3, -390), Vector3(-280, 8, -360)], 
+		["com_mid", Vector3(-420, 6, -420), Vector3(-240, 9, -360)], 
+		["park_close", Vector3(-60, 3, -120), Vector3(-40, 3, -60)], 
+		["river_mid", Vector3(-540, 5, 0), Vector3(-650, 3, -80)], 
+		["park_close", Vector3(-364, 1.8, 60), Vector3(-364, 1.0, 160)], 
+		["park_close2", Vector3(196, 1.8, -180), Vector3(196, 1.0, -80)], 
+	]
+	for v in views:
+		await _cityshot_cam(v[1], v[2], "../sweep/%s" % v[0])
+	print("SWEEP done")
+	get_tree().quit()
+
+
+func _run_pedshot() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/shots5")
+	game_active = true
+	player.frozen = true
+	hud.visible = false
+	map.set_process(false)
+	map.visible = false
+	var pad_ui2: = get_node_or_null("/root/Pad")
+	if pad_ui2 != null:
+		pad_ui2.visible = false
+	await _frames(30)
+
+	var life: Node3D = null
+	for ch in city.get_children():
+		if ch.get_script() == LifeScript:
+			life = ch
+			break
+	if life == null:
+		print("PEDSHOT no life node")
+		get_tree().quit()
+		return
+	var fcam: = Camera3D.new()
+	fcam.far = 3000.0
+	fcam.fov = 55.0
+	add_child(fcam)
+
+	for shot in ["ped1", "ped2"]:
+		var idx: = 0 if shot == "ped1" else 1
+		var p: Dictionary = life.peds[idx]
+		var px: float
+		var pz: float
+		if p["axis"] == 0:
+			px = p["pos"]
+			pz = p["line"]
+		else:
+			px = p["line"]
+			pz = p["pos"]
+		fcam.global_position = Vector3(px + 3.0, 1.6, pz + 3.0)
+		fcam.look_at(Vector3(px, 1.0, pz))
+		fcam.current = true
+		await _frames(20)
+		RenderingServer.force_draw(false)
+		get_viewport().get_texture().get_image().save_png("/tmp/shots5/%s.png" % shot)
+	print("PEDSHOT done")
+	get_tree().quit()
+
+
+func _run_trafftest() -> void :
+	game_active = true
+	Engine.time_scale = 6.0
+	player.frozen = true
+	var life: Node3D = null
+	for ch in city.get_children():
+		if ch.get_script() == LifeScript:
+			life = ch
+			break
+	if life == null:
+		print("TRAFFTEST no life node")
+		get_tree().quit()
+		return
+	var start_axes: = []
+	for c in life.cars:
+		start_axes.append(int(c["axis"]))
+	await _frames(60 * 10)
+	var turned: = 0
+	var min_gap: = 9999.0
+	for i in range(life.cars.size()):
+		if int(life.cars[i]["axis"]) != start_axes[i]:
+			turned += 1
+
+	for i in range(life.cars.size()):
+		var a: Dictionary = life.cars[i]
+		for j in range(i + 1, life.cars.size()):
+			var b: Dictionary = life.cars[j]
+			if a["axis"] == b["axis"] and is_equal_approx(float(a["line"]), float(b["line"])) and sign(float(a["lane"])) == sign(float(b["lane"])):
+				var gap: float = absf(float(a["pos"]) - float(b["pos"]))
+				if gap < min_gap:
+					min_gap = gap
+	print("TRAFFTEST turned=%d/%d min_same_lane_gap=%.1f" % [turned, life.cars.size(), min_gap])
+	get_tree().quit()
+
+
+func _run_carshot() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/shots5")
+	game_active = true
+	player.frozen = true
+	hud.visible = false
+	map.set_process(false)
+	map.visible = false
+	var pad_ui3: = get_node_or_null("/root/Pad")
+	if pad_ui3 != null:
+		pad_ui3.visible = false
+	await _frames(30)
+	var fcam: = Camera3D.new()
+	fcam.far = 3000.0
+	fcam.fov = 55.0
+	add_child(fcam)
+	var shot: = 0
+	for ch in city.get_children():
+		if shot >= 2:
+			break
+		if ch is MultiMeshInstance3D:
+			var mmi: = ch as MultiMeshInstance3D
+			if mmi.multimesh == null or mmi.multimesh.mesh == null:
+				continue
+			if not String(mmi.multimesh.mesh.resource_path).contains("tevy"):
+				continue
+			for inst_i in [0, 1]:
+				if shot >= 2 or inst_i >= mmi.multimesh.instance_count:
+					continue
+				var tr: = mmi.multimesh.get_instance_transform(inst_i)
+				var cp: = tr.origin
+				fcam.global_position = cp + Vector3(4.5, 1.6, 4.5)
+				fcam.look_at(cp + Vector3(0, 0.7, 0))
+				fcam.current = true
+				await _frames(20)
+				RenderingServer.force_draw(false)
+				get_viewport().get_texture().get_image().save_png("/tmp/shots5/car%d.png" % shot)
+				shot += 1
+	print("CARSHOT done shots=", shot)
+	get_tree().quit()
+
+
+func _run_playershot() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/shots5")
+	game_active = true
+	player.frozen = true
+	hud.visible = false
+	map.set_process(false)
+	map.visible = false
+	var pad_ui4: = get_node_or_null("/root/Pad")
+	if pad_ui4 != null:
+		pad_ui4.visible = false
+	await _frames(30)
+	var fcam: = Camera3D.new()
+	fcam.far = 3000.0
+	fcam.fov = 50.0
+	add_child(fcam)
+	var pp: = car.global_position
+	print("CARDBG pos=", pp, " children=", car.get_child_count())
+	for ch in car.get_children():
+		var extra: = ""
+		if ch is MeshInstance3D:
+			extra = " mesh=" + str((ch as MeshInstance3D).mesh != null) + " vis=" + str((ch as MeshInstance3D).visible) + " pos=" + str((ch as MeshInstance3D).position) + " aabb=" + str((ch as MeshInstance3D).get_aabb())
+		print("CARDBG ch ", ch.name, " (", ch.get_class(), ")", extra)
+	var offs: = [Vector3(3.6, 1.7, -3.8), Vector3(-4.2, 1.3, 0.4)]
+	for i in range(offs.size()):
+		fcam.global_position = pp + offs[i]
+		fcam.look_at(pp + Vector3(0, 0.4, 0))
+		fcam.current = true
+		await _frames(20)
+		RenderingServer.force_draw(false)
+		get_viewport().get_texture().get_image().save_png("/tmp/shots5/player%d.png" % i)
+	var ap: = player.global_position
+	fcam.global_position = ap + Vector3(2.6, 1.6, 2.6)
+	fcam.look_at(ap + Vector3(0, 0.95, 0))
+	fcam.current = true
+	await _frames(20)
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/shots5/avatar.png")
+	player.set_physics_process(false)
+	player.set_process(false)
+	for clip in ["Walk", "Jog_Fwd"]:
+		if player.ual_ap != null:
+			player.ual_ap.play(clip)
+			player.ual_ap.speed_scale = 1.0
+		await _frames(25)
+		fcam.global_position = player.global_position + Vector3(2.4, 1.3, 2.4)
+		fcam.look_at(player.global_position + Vector3(0, 0.9, 0))
+		fcam.current = true
+		await _frames(3)
+		RenderingServer.force_draw(false)
+		get_viewport().get_texture().get_image().save_png("/tmp/shots5/anim_%s.png" % clip)
+	fcam.global_position = pp + Vector3(0.1, 40.0, 0.1)
+	fcam.look_at(pp)
+	fcam.current = true
+	await _frames(20)
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/shots5/spawn_top.png")
+	print("PLAYERSHOT done")
+	get_tree().quit()
+
+func _run_avshot() -> void :
+
+
+	DirAccess.make_dir_recursive_absolute("/tmp/shots5")
+	game_active = true
+	player.frozen = true
+	hud.visible = false
+	map.set_process(false)
+	map.visible = false
+	var pad_ui3: = get_node_or_null("/root/Pad")
+	if pad_ui3 != null:
+		pad_ui3.visible = false
+	await _frames(30)
+	var life: Node3D = null
+	for ch in city.get_children():
+		if ch.get_script() == LifeScript:
+			life = ch
+			break
+	if life != null and not (life.peds as Array).is_empty():
+
+		var p0: Dictionary = life.peds[0]
+		var px0: float = float(p0["pos"]) if int(p0["axis"]) == 0 else float(p0["line"])
+		var pz0: float = float(p0["line"]) if int(p0["axis"]) == 0 else float(p0["pos"])
+		player.global_position = Vector3(px0 + 3.0, 0.3, pz0 + 3.0)
+		print("AVSHOT player moved near ped0 at ", Vector2(px0, pz0), " av_nodes=", life.av_nodes.size())
+	await _frames(120)
+	var fcam: = Camera3D.new()
+	fcam.far = 3000.0
+	fcam.fov = 55.0
+	add_child(fcam)
+	fcam.current = true
+	if life == null:
+		print("AVSHOT no life node")
+	else:
+		var shot_n: = 0
+		for k in range(life.av_nodes.size()):
+			if shot_n >= 4:
+				break
+			var av: Node3D = life.av_nodes[k]
+			var pi: int = int(life.av_assign[k])
+			if pi < 0 or not av.visible:
+				continue
+			var p: Dictionary = life.peds[pi]
+			var mdir: = Vector3(float(p["dir"]), 0, 0) if int(p["axis"]) == 0 else Vector3(0, 0, float(p["dir"]))
+			var apos: = av.global_position
+			print("AVSHOT k=", k, " ped=", pi, " axis=", p["axis"], " dir=", p["dir"], " yaw=", snappedf(av.rotation.y, 0.01), " pos=", apos)
+
+
+			fcam.global_position = apos + mdir * 3.2 + Vector3(0.7, 1.5, 0.7)
+			fcam.look_at(apos + Vector3(0, 1.0, 0))
+			await _frames(12)
+			RenderingServer.force_draw(false)
+			get_viewport().get_texture().get_image().save_png("/tmp/shots5/av_front%d.png" % shot_n)
+			shot_n += 1
+		print("AVSHOT npc shots=", shot_n, " assigns=", life.av_assign)
+
+	car.set_driver(true)
+	await _frames(10)
+	var cb: = car.global_transform
+	fcam.global_position = (cb * Vector3(-2.4, 0.7, 0.5))
+	fcam.look_at((cb * Vector3(-0.36, -0.35, 0.12)))
+	await _frames(12)
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/shots5/driver.png")
+	fcam.global_position = (cb * Vector3(-0.9, 0.9, -3.4))
+	fcam.look_at((cb * Vector3(-0.36, -0.3, 0.3)))
+	await _frames(12)
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/shots5/driver_front.png")
+	car.set_driver(false)
+	print("AVSHOT done")
+	get_tree().quit()
+
+func _run_proberoads() -> void :
+
+
+	await _frames(10)
+	var space: = get_world_3d().direct_space_state
+	var bad: = 0
+	var total_p: = 0
+	for k in range(10):
+		var rx: float = city.road_x(k)
+		var t: = -540.0
+		while t <= 540.0:
+			for p in [Vector3(rx, 60.0, t), Vector3(t, 60.0, rx)]:
+				total_p += 1
+				var q: = PhysicsRayQueryParameters3D.create(p, p + Vector3(0, -120, 0))
+				var h: = space.intersect_ray(q)
+				if not h.is_empty() and (h["position"] as Vector3).y > 0.4:
+					bad += 1
+					if bad <= 40:
+						print("PROBEROADS hit at ", p, " y=", snappedf((h["position"] as Vector3).y, 0.01))
+			t += 4.0
+	print("PROBEROADS done bad=", bad, " of ", total_p)
+	get_tree().quit()
+
+func _run_inputtest() -> void :
+
+
+
+	DirAccess.make_dir_recursive_absolute("/tmp/shots5")
+	game_active = true
+	hud.visible = false
+	map.set_process(false)
+	map.visible = false
+	var pad_ui: = get_node_or_null("/root/Pad")
+	if pad_ui != null:
+		pad_ui.visible = false
+	await _frames(10)
+	var space: = get_world_3d().direct_space_state
+	var args3: = OS.get_cmdline_user_args()
+	if "probeonly" in args3:
+		for dz in range(-10, 11, 2):
+			var row: = "z=%d: " % (-60 + dz)
+			for dx in range(-14, 15, 2):
+				var p: = Vector3(-180 + dx, 60, -60 + dz)
+				var qq: = PhysicsRayQueryParameters3D.create(p, p + Vector3(0, -120, 0))
+				var hh: = space.intersect_ray(qq)
+				row += "%.0f " % ((hh["position"] as Vector3).y if not hh.is_empty() else -99.0)
+			print("PROBE ", row)
+		var p2: = Vector3(-185, 50, -58)
+		var q2: = PhysicsRayQueryParameters3D.create(p2, p2 + Vector3(0, -120, 0))
+		var h2: = space.intersect_ray(q2)
+		if not h2.is_empty():
+			var body: Object = h2["collider"]
+			var oid: int = body.shape_find_owner(h2["shape"])
+			var cs3: Object = body.shape_owner_get_owner(oid)
+			print("PROBE shape pos=", (cs3 as Node3D).global_position, " size=", ((cs3 as CollisionShape3D).shape as BoxShape3D).size)
+		get_tree().quit()
+		return
+	for probe in [Vector3(-180, 50, -60), Vector3(60, 50, -60), Vector3(-300, 50, -250)]:
+		var q: = PhysicsRayQueryParameters3D.create(probe, probe + Vector3(0, -100, 0))
+		var hit: = space.intersect_ray(q)
+		if hit.is_empty():
+			print("INPUTTEST probe ", probe, " -> NO GROUND")
+		else:
+			print("INPUTTEST probe ", probe, " -> y=", snappedf((hit["position"] as Vector3).y, 0.001), " collider=", (hit["collider"] as Object).get_class())
+	player.global_position = Vector3(-300.0, 0.3, -250.0)
+	player.rotation.y = 0.0
+	await _frames(40)
+	var fcam: = Camera3D.new()
+	fcam.far = 3000.0
+	fcam.fov = 50.0
+	add_child(fcam)
+	fcam.current = true
+	var phases: Array = [
+		{"name": "idle", "vec": Vector2.ZERO, "frames": 60}, 
+		{"name": "walk", "vec": Vector2(0.0, 0.35), "frames": 150}, 
+		{"name": "jog", "vec": Vector2(0.0, 1.0), "frames": 150}, 
+	]
+	for ph in phases:
+		if pad_ui != null:
+			pad_ui.move_vec = ph["vec"]
+		await _frames(int(ph["frames"]))
+		var anim: = ""
+		var rate: = -1.0
+		if player.ual_ap != null:
+			anim = player.ual_ap.current_animation
+			rate = player.ual_ap.speed_scale
+		print("INPUTTEST phase=", ph["name"], " speed=", snappedf(player.speed_now, 0.01), " anim=", anim, " rate=", snappedf(rate, 0.01), " pos=", player.global_position, " frozen=", player.frozen, " dlg=", player.dialog != null and player.dialog.active, " dbg=", player.dbg)
+		var basis_y: = player.global_transform.basis
+		fcam.global_position = player.global_position + basis_y * Vector3(2.4, 1.5, 2.8)
+		fcam.look_at(player.global_position + Vector3(0, 1.0, 0))
+		await _frames(3)
+		RenderingServer.force_draw(false)
+		get_viewport().get_texture().get_image().save_png("/tmp/shots5/input_%s.png" % ph["name"])
+	if pad_ui != null:
+		pad_ui.move_vec = Vector2.ZERO
+	print("INPUTTEST done")
+	get_tree().quit()
+
+func _run_looktest() -> void :
+	game_active = true
+	player.frozen = true
+	await _frames(30)
+	_look_ui.open()
+	_look_ui._cycle("jacket", 1)
+	_look_ui._cycle("jacket", 1)
+	_look_ui._cycle("hair", 1)
+	await _frames(20)
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/shots4/look.png")
+	print("LOOKTEST saved=", Story.saved.get("look", {}))
+	get_tree().quit()
+
+func _run_perfcheck() -> void :
+	var args2: = OS.get_cmdline_user_args()
+	if "noaa" in args2:
+		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+	if "noshadow" in args2:
+		for n in find_children("*", "DirectionalLight3D", true, false):
+			(n as DirectionalLight3D).shadow_enabled = false
+	if "softshadow" in args2:
+		for n in find_children("*", "DirectionalLight3D", true, false):
+			var l: = n as DirectionalLight3D
+			l.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+			l.directional_shadow_max_distance = 100.0
+	await _frames(30)
+	print("PERF draw_calls=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	print("PERF objects=", Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME))
+	print("PERF primitives=", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+	print("PERF vram_used=", Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED))
+	print("PERF texture_mem=", Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED))
+	var vp: = get_viewport()
+	print("PERF msaa_3d=", vp.msaa_3d, " scaling_3d_scale=", vp.scaling_3d_scale, " screen=", vp.get_visible_rect().size)
+	print("PERF nodes=", get_tree().get_node_count())
+	get_tree().quit()
+
+func _run_triinfo() -> void :
+
+	await _frames(5)
+	var rows: Array = []
+	var total: = 0
+	for n in find_children("*", "GeometryInstance3D", true, false):
+		var gi: = n as GeometryInstance3D
+		var tris: = 0
+		var inst: = 1
+		if gi is MultiMeshInstance3D:
+			var mm: MultiMesh = (gi as MultiMeshInstance3D).multimesh
+			if mm == null or mm.mesh == null:
+				continue
+			inst = mm.instance_count
+			for s in range(mm.mesh.get_surface_count()):
+				var sarr: Array = mm.mesh.surface_get_arrays(s)
+				var sidx = sarr[Mesh.ARRAY_INDEX]
+				if sidx != null:
+					tris += (sidx as PackedInt32Array).size() / 3
+				else:
+					tris += (sarr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+		elif gi is MeshInstance3D:
+			var m: Mesh = (gi as MeshInstance3D).mesh
+			if m == null:
+				continue
+			for s in range(m.get_surface_count()):
+				var arr: Array = m.surface_get_arrays(s)
+				var idx = arr[Mesh.ARRAY_INDEX]
+				tris += (idx.size() / 3) if idx != null else (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+		else:
+			continue
+		var drawn: = tris * inst
+		total += drawn
+		rows.append([drawn, tris, inst, gi.name, gi.get_parent().name])
+	rows.sort_custom( func(a, b): return a[0] > b[0])
+	print("TRIINFO total_drawn_tris=", total)
+	for r in rows.slice(0, 25):
+		print("TRIINFO drawn=", r[0], " tris=", r[1], " inst=", r[2], " node=", r[3], " parent=", r[4])
+	get_tree().quit()
+
+func _run_storytest() -> void :
+
+	Story.reset()
+	await get_tree().process_frame
+	while not Story.finished():
+		var s: = Story.current()
+		print("STORYTEST stage=", Story.stage, " id=", s.get("id"), " title=", Story.mission_title(), " money=", Story.money, " unlocked=", Story.unlocked.keys())
+		var t: = String(s.get("talk", ""))
+		if t != "":
+			if String(s.get("id", "")) == "repair":
+				Story.money = 50
+				print("STORYTEST broke lines=", Story.lines_for(t)[0])
+				print("STORYTEST cost gate denied=", not Story.talk_done(t), " money=", Story.money, " stage=", Story.stage)
+				Story.money = 400
+			var lines: = Story.lines_for(t)
+			print("STORYTEST lines=", lines.size(), " first=", lines[0] if lines.size() > 0 else "")
+			print("STORYTEST talk advanced=", Story.talk_done(t), " money=", Story.money)
+		else:
+			print("STORYTEST world pos=", Story.target_pos(), " need_car=", Story.need_car(), " advanced=", Story.advance())
+	print("STORYTEST end stage=", Story.stage, " money=", Story.money, " finished=", Story.finished())
+	save_game(false)
+	print("STORYTEST savefile=", FileAccess.get_file_as_string(Story.SAVE_PATH))
+	get_tree().quit()
+
+
+func _run_measure() -> void :
+	hud.visible = false
+	var pad: = get_node_or_null("/root/Pad")
+	if pad != null:
+		pad.ui_enabled = false
+	await _frames(60)
+	print("MEASURE car_mass ", car.mass)
+	print("MEASURE wheelbase ", absf(car.wheels[0].position.z - car.wheels[2].position.z), " track ", absf(car.wheels[0].position.x - car.wheels[1].position.x))
+
+
+	car.set_driver(true)
+	car.global_transform = Transform3D(Basis(Vector3.UP, PI), city.spawn_point() + Vector3(0, 0, -150))
+	car.linear_velocity = Vector3.ZERO
+	car.angular_velocity = Vector3.ZERO
+	await _frames(30)
+	print("MEASURE car_forward ", - car.global_transform.basis.z)
+	Input.action_press("accelerate")
+	var t0: = 0.0
+	var hit100: = -1.0
+	var vmax: = 0.0
+	for i in range(60 * 22):
+		await get_tree().physics_frame
+		t0 += 1.0 / 60.0
+		vmax = max(vmax, car.speed_kmh)
+		if hit100 < 0.0 and car.speed_kmh >= 100.0:
+			hit100 = t0
+		if i % 240 == 0:
+			print("MEASURE trace t=%.1f kmh=%.1f z=%.0f fwdspeed=%.1f steer=%.2f" % [t0, car.speed_kmh, car.global_position.z, car.linear_velocity.dot( - car.global_transform.basis.z), car.steering])
+	print("MEASURE accel_0_100_s ", hit100)
+	print("MEASURE top_speed_kmh ", vmax)
+
+
+	var dist: = 0.0
+	var btime: = 0.0
+	var v0: float = car.speed_kmh
+	var decel_max: = 0.0
+	Input.action_release("accelerate")
+	Input.action_press("brake")
+	var prev: float = car.speed_kmh
+	for i in range(60 * 12):
+		await get_tree().physics_frame
+		var d: float = 1.0 / 60.0
+		dist += car.linear_velocity.length() * d
+		btime += d
+		var dv: float = (prev - car.speed_kmh) / d
+		decel_max = max(decel_max, dv)
+		prev = car.speed_kmh
+		if i % 30 == 0:
+			print("MEASURE btrace v=%.1f brake=%.0f eng=%.0f axis=%.2f" % [car.speed_kmh, car.brake, car.engine_force, car._brake_axis])
+		if car.linear_velocity.dot( - car.global_transform.basis.z) < 0.3:
+			break
+	Input.action_release("brake")
+	print("MEASURE brake_from_kmh ", v0)
+	print("MEASURE brake_distance_m ", dist)
+	print("MEASURE brake_time_s ", btime)
+	print("MEASURE brake_peak_decel_g ", decel_max / 9.81 / 3.6)
+
+
+	car.global_transform = Transform3D(Basis(Vector3.UP, PI), city.spawn_point() + Vector3(0, 0, -150))
+	car.linear_velocity = Vector3.ZERO
+	car.angular_velocity = Vector3.ZERO
+	await _frames(30)
+	Input.action_press("accelerate")
+	await _frames(120)
+	Input.action_press("steer_right")
+	await _frames(30)
+	print("MEASURE steer_lock_deg_low_speed ", rad_to_deg(car.steering))
+	Input.action_release("steer_right")
+	await _frames(30)
+	Input.action_press("accelerate")
+	await _frames(60 * 6)
+	Input.action_press("steer_right")
+	await _frames(30)
+	print("MEASURE yaw_rate_dps ", rad_to_deg(car.angular_velocity.y), " heading_fwd ", - car.global_transform.basis.z)
+	print("MEASURE steer_lock_deg_at_speed ", rad_to_deg(car.steering), " speed_kmh ", car.speed_kmh)
+	Input.action_release("steer_right")
+	Input.action_release("accelerate")
+	car.engine_force = 0.0
+	car.set_driver(false)
+	car.linear_velocity = Vector3.ZERO
+	car.angular_velocity = Vector3.ZERO
+
+
+	player.cam = null
+	player.global_position = city.spawn_point() + Vector3(3.0, 0.4, 150.0)
+	player.rotation.y = 0.0
+	await _frames(30)
+	print("MEASURE ped_height ", Spec.PED_HEIGHT, " radius ", Spec.PED_RADIUS)
+
+	Input.action_press("accelerate")
+	await _frames(120)
+	print("MEASURE jog_speed_ms ", player.speed_now)
+	Input.action_release("accelerate")
+	await _frames(30)
+
+	if pad != null:
+		pad.move_vec = Vector2(0, 0.4)
+	await _frames(120)
+	print("MEASURE walk_speed_ms ", player.speed_now)
+	if pad != null:
+		pad.move_vec = Vector2.ZERO
+	await _frames(30)
+
+	Input.action_press("accelerate")
+	Input.action_press("sprint")
+	for k in range(5):
+		await _frames(30)
+		print("MEASURE sprint_trace ", player.speed_now, " stam ", player.stamina, " sprinting ", player.sprinting, " pos ", player.global_position, " floor ", player.is_on_floor(), " ", player.dbg, " carbasisz ", car.global_transform.basis.z)
+	print("MEASURE sprint_speed_ms ", player.speed_now)
+	print("MEASURE sprint_distance_m ", player.distance_sprinted)
+	var stamina_used: float = 100.0 - player.stamina
+	Input.action_release("sprint")
+	Input.action_release("accelerate")
+	await _frames(20)
+
+
+	player.stamina = 100.0
+	player._exhausted = false
+	await _frames(5)
+	Input.action_press("accelerate")
+	Input.action_press("sprint")
+	var sprint_t: = 0.0
+	for i in range(60 * 20):
+		await get_tree().physics_frame
+		sprint_t += 1.0 / 60.0
+		if player.stamina <= 0.0:
+			break
+	Input.action_release("sprint")
+	Input.action_release("accelerate")
+	print("MEASURE sprint_capacity_s ", sprint_t)
+	print("MEASURE stamina_at_measure ", stamina_used)
+
+
+	await _frames(30)
+	player.stamina = 100.0
+	var y0: float = player.global_position.y
+	Input.action_press("jump")
+	await _frames(2)
+	Input.action_release("jump")
+	var apex: = y0
+	for i in range(90):
+		await get_tree().physics_frame
+		apex = max(apex, player.global_position.y)
+	print("MEASURE jump_apex_m ", apex - y0)
+
+	var stats: = get_node_or_null("/root/Stats")
+	if stats != null:
+		print("MEASURE stats ", stats.values)
+		print("MEASURE sprint_capacity_from_stat ", stats.sprint_capacity())
+		print("MEASURE grip_multiplier ", stats.grip_multiplier())
+	get_tree().quit()
+
+func _run_driveshot() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/shots5")
+	game_active = true
+	hud.visible = false
+	map.set_process(false)
+	map.visible = false
+	var pad_ui5: = get_node_or_null("/root/Pad")
+	if pad_ui5 != null:
+		pad_ui5.visible = false
+	await _frames(30)
+	player.enter_car()
+	await _frames(30)
+	var fcam: = Camera3D.new()
+	fcam.far = 3000.0
+	fcam.fov = 50.0
+	add_child(fcam)
+	var b: = car.global_transform.basis
+	var head: Vector3 = car.global_position + b * Vector3(-0.36, 0.45, 0.1)
+	var offs: Array[Vector3] = [Vector3(-3.2, 0.9, 0.2), Vector3(-2.2, 1.9, 2.4), Vector3(0.0, 2.4, -3.0)]
+	for i in range(offs.size()):
+		fcam.global_position = car.global_position + b * offs[i]
+		fcam.look_at(head)
+		fcam.current = true
+		await _frames(15)
+		RenderingServer.force_draw(false)
+		get_viewport().get_texture().get_image().save_png("/tmp/shots5/drive%d.png" % i)
+	print("DRIVESHOT done driver_visible=", car.driver_rig.visible)
+	get_tree().quit()

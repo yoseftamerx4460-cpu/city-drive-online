@@ -1,0 +1,218 @@
+extends CanvasLayer
+
+signal save_requested
+signal quality_requested
+signal look_requested
+
+var car: Node
+var player: Node
+var _font: Font
+var _speed: Label
+var _unit: Label
+var _hint: Label
+var _lang_btn: Button
+var _stage: Label
+var _mode: Label
+var _prompt: Label
+var _obj: Label
+var _money: Label
+var _save_btn: Button
+var _quality_btn: Button
+var _look_btn: Button
+var _toast: Label
+var _banner: Label
+var _toast_t: = 0.0
+var _banner_t: = 0.0
+var _stamina_bg: ColorRect
+var _stamina_fill: ColorRect
+var _bars: = {}
+var _hint_time: = 0.0
+
+func _ready() -> void :
+	layer = 6
+	var root: = Control.new()
+	add_child(root)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_font = load("res://assets/fonts/NotoSansArabic-Regular.ttf")
+	if _font is FontFile:
+		var fb: Font = load("res://assets/fonts/NotoSans-Regular.ttf")
+		(_font as FontFile).fallbacks = [fb]
+
+	_speed = _label(root, 64, Color(1, 1, 1, 0.95), Vector2(40, 22))
+	_unit = _label(root, 20, Color(1, 1, 1, 0.8), Vector2(44, 94))
+	_mode = _label(root, 17, Color(0.75, 0.9, 1.0, 0.85), Vector2(44, 120))
+	_stage = _label(root, 14, Color(1, 1, 1, 0.55), Vector2(44, 144))
+
+	_stamina_bg = ColorRect.new()
+	_stamina_bg.color = Color(0, 0, 0, 0.35)
+	_stamina_bg.size = Vector2(160, 7)
+	_stamina_bg.position = Vector2(44, 170)
+	root.add_child(_stamina_bg)
+	_stamina_fill = ColorRect.new()
+	_stamina_fill.color = Color(0.35, 0.85, 1.0, 0.85)
+	_stamina_fill.size = Vector2(160, 7)
+	_stamina_fill.position = Vector2(44, 170)
+	root.add_child(_stamina_fill)
+
+	var names: = ["stamina", "strength", "driving", "stealth"]
+	for i in range(names.size()):
+		var y: = 0.42 * 720.0 + i * 30.0
+		var lab: = _label(root, 15, Color(1, 1, 1, 0.75), Vector2(32, y))
+		lab.name = "lab_" + names[i]
+		var bg: = ColorRect.new()
+		bg.color = Color(0, 0, 0, 0.35)
+		bg.size = Vector2(96, 6)
+		bg.position = Vector2(32, y + 22)
+		root.add_child(bg)
+		var fill: = ColorRect.new()
+		fill.color = Color(0.95, 0.82, 0.35, 0.9)
+		fill.size = Vector2(96, 6)
+		fill.position = Vector2(32, y + 22)
+		root.add_child(fill)
+		_bars[names[i]] = {"label": lab, "fill": fill}
+
+	_obj = _label(root, 22, Color(1.0, 0.88, 0.4, 0.96), Vector2(240, 62))
+	_obj.custom_minimum_size = Vector2(800, 36)
+	_obj.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_money = _label(root, 19, Color(1.0, 0.88, 0.4, 0.95), Vector2(44, 194))
+	_hint = _label(root, 20, Color(1, 1, 1, 0.9), Vector2(240, 24))
+	_hint.custom_minimum_size = Vector2(800, 30)
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+	_prompt = _label(root, 22, Color(1, 0.95, 0.7, 0.95), Vector2(340, 392))
+	_prompt.custom_minimum_size = Vector2(600, 40)
+	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+	_lang_btn = Button.new()
+	_lang_btn.add_theme_font_override("font", _font)
+	_lang_btn.add_theme_font_size_override("font_size", 22)
+	_lang_btn.custom_minimum_size = Vector2(72, 52)
+	_lang_btn.position = Vector2(1190, 24)
+	_lang_btn.pressed.connect(_on_lang)
+	root.add_child(_lang_btn)
+
+	_save_btn = Button.new()
+	_save_btn.add_theme_font_override("font", _font)
+	_save_btn.add_theme_font_size_override("font_size", 22)
+	_save_btn.custom_minimum_size = Vector2(72, 52)
+	_save_btn.position = Vector2(1106, 24)
+	_save_btn.pressed.connect( func() -> void : save_requested.emit())
+	root.add_child(_save_btn)
+
+	_quality_btn = Button.new()
+	_quality_btn.add_theme_font_override("font", _font)
+	_quality_btn.add_theme_font_size_override("font_size", 22)
+	_quality_btn.custom_minimum_size = Vector2(72, 52)
+	_quality_btn.position = Vector2(1022, 24)
+	_quality_btn.pressed.connect( func() -> void : quality_requested.emit())
+	root.add_child(_quality_btn)
+
+	_look_btn = Button.new()
+	_look_btn.add_theme_font_override("font", _font)
+	_look_btn.add_theme_font_size_override("font_size", 22)
+	_look_btn.custom_minimum_size = Vector2(72, 52)
+	_look_btn.position = Vector2(938, 24)
+	_look_btn.pressed.connect( func() -> void : look_requested.emit())
+	root.add_child(_look_btn)
+
+	_banner = _label(root, 20, Color(1.0, 0.95, 0.7, 0.98), Vector2(240, 100))
+	_banner.custom_minimum_size = Vector2(800, 30)
+	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner.visible = false
+	_toast = _label(root, 20, Color(0.6, 1.0, 0.6, 0.98), Vector2(240, 136))
+	_toast.custom_minimum_size = Vector2(800, 30)
+	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast.visible = false
+
+	Story.stage_changed.connect(_on_stage_changed)
+	Locale.changed.connect(_refresh)
+	_refresh()
+
+func _label(root: Control, size: int, col: Color, pos: Vector2) -> Label:
+	var l: = Label.new()
+	l.add_theme_font_override("font", _font)
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", col)
+	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.65))
+	l.add_theme_constant_override("shadow_offset_x", 2)
+	l.add_theme_constant_override("shadow_offset_y", 2)
+	l.position = pos
+	root.add_child(l)
+	return l
+
+func _on_lang() -> void :
+	Locale.toggle()
+
+func _on_stage_changed() -> void :
+	_banner.text = Locale.t("new_mission") + ": " + Story.mission_title()
+	_banner.visible = true
+	_banner_t = 5.0
+
+func show_toast() -> void :
+	show_text_toast(Locale.t("saved"))
+
+func show_text_toast(t: String) -> void :
+	_toast.text = t
+	_toast.visible = true
+	_toast_t = 2.0
+
+func _refresh() -> void :
+	_unit.text = Locale.t("speed_unit")
+	_stage.text = Locale.t("stage")
+	_obj.text = Story.objective_text()
+	_lang_btn.text = Locale.t("lang")
+	for k in _bars.keys():
+		(_bars[k]["label"] as Label).text = Locale.t("stat_" + String(k))
+	_save_btn.text = Locale.t("save")
+	_quality_btn.text = Locale.t("quality")
+	_look_btn.text = Locale.t("look")
+	var dir: = Control.TEXT_DIRECTION_RTL if Locale.rtl() else Control.TEXT_DIRECTION_LTR
+	for l in [_unit, _stage, _mode, _prompt, _hint, _obj, _banner, _toast, _money]:
+		(l as Label).text_direction = dir
+	for k in _bars.keys():
+		(_bars[k]["label"] as Label).text_direction = dir
+
+func _process(delta: float) -> void :
+	var on_foot: bool = player != null and not player.in_car
+	if on_foot:
+		_speed.text = str(int(round(player.speed_now * 3.6)))
+		_mode.text = Locale.t("mode_foot")
+		_unit.text = Locale.t("speed_unit")
+	else:
+		if car != null:
+			_speed.text = str(int(round(car.speed_kmh)))
+		_mode.text = Locale.t("mode_drive")
+		_unit.text = Locale.t("speed_unit")
+	_stamina_fill.size.x = 160.0 * clamp(player.stamina / 100.0, 0.0, 1.0) if player != null else 0.0
+	_stamina_fill.color = Color(0.35, 0.85, 1.0, 0.85) if (player == null or player.stamina > 25.0) else Color(1.0, 0.45, 0.35, 0.9)
+	var stats: = get_node_or_null("/root/Stats")
+	if stats != null:
+		for k in _bars.keys():
+			var v: float = stats.percent(String(k))
+			(_bars[k]["fill"] as ColorRect).size.x = 96.0 * clamp(v / 100.0, 0.0, 1.0)
+			(_bars[k]["label"] as Label).text = "%s %d" % [Locale.t("stat_" + String(k)), int(round(v))]
+	if on_foot:
+		var near: bool = player._near_car or player.near_label != "" or player.near_dyn != ""
+		_prompt.visible = near
+		if near:
+			if player.near_dyn != "":
+				_prompt.text = player.near_dyn
+			else:
+				_prompt.text = Locale.t(player.near_label if player.near_label != "" else "prompt_enter")
+	else:
+		_prompt.visible = false
+	_obj.text = Story.mission_title() + ": " + Story.objective_text() if not Story.finished() else Story.objective_text()
+	_money.text = Locale.t("money") % Story.money
+	if _banner_t > 0.0:
+		_banner_t -= delta
+		if _banner_t <= 0.0:
+			_banner.visible = false
+	if _toast_t > 0.0:
+		_toast_t -= delta
+		if _toast_t <= 0.0:
+			_toast.visible = false
+	_hint_time += delta
+	_hint.text = Locale.t("hint_foot" if on_foot else "hint")
+	if _hint_time > 9.0:
+		_hint.modulate.a = max(0.0, _hint.modulate.a - delta * 0.6)
