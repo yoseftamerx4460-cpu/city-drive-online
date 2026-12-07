@@ -216,11 +216,12 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 	_box(r, Vector3(0.3, ROOM_H, ROOM_Z), Vector3(hx + 0.15, ROOM_H * 0.5, 0), wall)
 
 	_box(r, Vector3(1.8, 0.5, 0.1), Vector3(0, 2.78, hz - 0.06), Color(1.0, 0.82, 0.35), false, 0.9)
-	for lx in [-3.0, 3.0]:
+	for lx in [-3.6, 0.0, 3.6, 0.0]:
+		var near_door: bool = absf(lx) < 0.01
 		var ol: = OmniLight3D.new()
-		ol.position = Vector3(lx, ROOM_H - 0.4, 0)
-		ol.omni_range = 11.0
-		ol.light_energy = 1.1
+		ol.position = Vector3(lx, ROOM_H - 0.35, 3.2 if near_door else 0.0)
+		ol.omni_range = 13.0
+		ol.light_energy = 2.4 if near_door else 1.9
 		ol.light_color = Color(1.0, 0.95, 0.85)
 		r.add_child(ol)
 	match id:

@@ -2572,25 +2572,25 @@ func _run_walkin() -> void :
 	await _frames(10)
 	var fcam: = Camera3D.new()
 	fcam.far = 600.0
-	fcam.fov = 62.0
+	fcam.fov = 66.0
 	add_child(fcam)
 	fcam.current = true
-	for id in ["apartment", "shop"]:
+	for id in ["apartment", "garage", "shop", "cafe"]:
 		var o: Vector3 = (places.places[id] as Dictionary)["origin"]
 		var zc: float = o.z
 		player.global_position = Vector3(77.6, 0.3, zc)
 		player.rotation.y = - PI * 0.5
+		player.velocity = Vector3.ZERO
 		cam.set("_yaw", - PI * 0.5)
 		cam.snap = true
-		player.velocity = Vector3.ZERO
 		pad.move_vec = Vector2(0.0, 1.0)
-		await _frames(20)
+		await _frames(16)
 		var p0: Vector3 = player.global_position
-		fcam.global_position = Vector3(77.4, 2.1, zc + 3.6)
-		fcam.look_at(Vector3(80.6, 1.4, zc), Vector3.UP)
-		await _frames(4)
+		cam.current = true
+		await _frames(8)
 		RenderingServer.force_draw(false)
 		get_viewport().get_texture().get_image().save_png("/tmp/walk_%s_threshold.png" % id)
+		fcam.current = true
 		var inside_at: int = -1
 		var f: int = 0
 		while f < 120:
@@ -2600,11 +2600,11 @@ func _run_walkin() -> void :
 				inside_at = f
 				break
 		pad.move_vec = Vector2.ZERO
-		await _frames(20)
+		await _frames(25)
 		var p1: Vector3 = player.global_position
-		print("WALKIN id=", id, " start=", p0, " inside_frame=", inside_at, " end=", p1, " inside=", places.inside(), " current=", places.current, " leaves=", places.door_leaves.size())
-		fcam.global_position = Vector3(o.x - 3.8, 1.9, zc + 2.4)
-		fcam.look_at(Vector3(o.x + 2.4, 1.2, zc - 1.2), Vector3.UP)
+		print("WALKIN id=", id, " start=", p0, " inside_frame=", inside_at, " end=", p1, " inside=", places.inside(), " current=", places.current)
+		fcam.global_position = Vector3(82.2, 1.78, zc + 3.4)
+		fcam.look_at(Vector3(89.8, 1.0, zc + 0.6), Vector3.UP)
 		await _frames(4)
 		RenderingServer.force_draw(false)
 		get_viewport().get_texture().get_image().save_png("/tmp/walk_%s_inside.png" % id)
