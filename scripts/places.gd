@@ -252,6 +252,19 @@ func _tbox(parent: Node3D, size: Vector3, pos: Vector3, key: String, uv: float, 
 		mi.add_child(sb)
 	return mi
 
+func _embermat() -> StandardMaterial3D :
+	var m: = StandardMaterial3D.new()
+	var tex: Texture2D = load("res://assets/tex/paint.png")
+	m.albedo_texture = tex
+	m.uv1_scale = Vector3(2.6, 2.6, 2.6)
+	m.albedo_color = Color(0.42, 0.1, 0.03)
+	m.emission_enabled = true
+	m.emission_texture = tex
+	m.emission = Color(1.0, 0.36, 0.08)
+	m.emission_energy_multiplier = 0.75
+	m.roughness = 1.0
+	return m
+
 func _disc(parent: Node3D, radius: float, height: float, pos: Vector3, col: Color, top_r: = - 1.0) -> MeshInstance3D:
 	var mi: = MeshInstance3D.new()
 	var cm: = CylinderMesh.new()
@@ -429,9 +442,9 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			floor_tex = "mg:Concrete"
 			floor_uv = 0.34
 			floor_tint = Color(0.62, 0.58, 0.56)
-			wall_tint = Color(0.78, 0.74, 0.7)
+			wall_tint = Color(0.5, 0.45, 0.42)
 			wains = "mg:RedBrick"
-			wains_tint = Color(0.8, 0.74, 0.72)
+			wains_tint = Color(0.72, 0.66, 0.64)
 		"shop":
 			floor_tex = "paving"
 			floor_uv = 0.5
@@ -623,17 +636,17 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			bmi.position = Vector3(0, ROOM_H - 0.70, 1.2)
 			r.add_child(bmi)
 			# the counter is a barricade now: panelled front, metal top, cash on it
-			_tbox(r, Vector3(6.4, 0.98, 0.9), Vector3(0.0, 0.49, -2.6), "shopfront", 0.7, Color(0.34, 0.18, 0.44))
+			_tbox(r, Vector3(6.4, 0.98, 0.9), Vector3(0.0, 0.49, -2.6), "shopfront", 0.7, Color(0.56, 0.34, 0.68))
 			_tbox(r, Vector3(6.5, 0.07, 1.0), Vector3(0.0, 1.01, -2.6), "metal", 0.9, Color(0.72, 0.72, 0.74))
 			_box(r, Vector3(6.2, 0.08, 0.06), Vector3(0.0, 0.94, -2.14), Color(0.5, 0.42, 0.55), false)
 			_tbox(r, Vector3(6.3, 0.14, 0.06), Vector3(0.0, 0.10, -2.14), "metal", 1.0, Color(0.4, 0.4, 0.42), false)
 			for bx in [-2.2, -0.6, 1.0, 2.6]:
-				_tbox(r, Vector3(0.5, 0.34, 0.42), Vector3(bx, 1.22, -2.6), "shopfront", 2.0, Color(0.62, 0.5, 0.36), false)
+				_tbox(r, Vector3(0.5, 0.34, 0.42), Vector3(bx, 1.22, -2.9), "shopfront", 2.0, Color(0.52, 0.41, 0.28), false)
 			_tbox(r, Vector3(0.44, 0.16, 0.34), Vector3(-1.4, 1.13, -2.55), "paint", 1.4, Color(0.75, 0.72, 0.5), false)
 			# bare shelves on the back wall, on real brackets, one leaning out
 			for sy in [1.15, 1.75, 2.35]:
 				_tbox(r, Vector3(5.4, 0.06, 0.55), Vector3(-0.6, sy, -4.55), "shopfront", 1.1, Color(0.58, 0.46, 0.32))
-				_tbox(r, Vector3(5.4, 0.5, 0.05), Vector3(-0.6, sy + 0.28, -4.8), "shopfront", 1.4, Color(0.4, 0.34, 0.26), false)
+				_tbox(r, Vector3(5.4, 0.5, 0.05), Vector3(-0.6, sy + 0.28, -4.8), "shopfront", 1.4, Color(0.5, 0.43, 0.33), false)
 				for bxx in [-3.1, -0.6, 1.9]:
 					_box(r, Vector3(0.05, 0.30, 0.42), Vector3(bxx, sy - 0.16, -4.7), Color(0.28, 0.28, 0.3), false)
 			var lean: = _tbox(r, Vector3(0.9, 0.05, 0.45), Vector3(2.7, 1.55, -4.42), "shopfront", 1.4, Color(0.5, 0.4, 0.28), false)
@@ -642,30 +655,67 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			_tbox(r, Vector3(0.42, 0.14, 0.3), Vector3(-1.1, 1.25, -4.5), "paint", 1.2, Color(0.5, 0.46, 0.42), false)
 			_tbox(r, Vector3(0.5, 0.36, 0.34), Vector3(1.2, 1.9, -4.5), "shopfront", 2.0, Color(0.6, 0.48, 0.34), false)
 			# the safe, out where the room can see it, beside the counter
-			_tbox(r, Vector3(0.92, 1.05, 0.82), Vector3(4.35, 0.52, 0.55), "metal", 1.1, Color(0.55, 0.56, 0.6))
-			_box(r, Vector3(0.7, 0.7, 0.05), Vector3(4.35, 0.56, 0.97), Color(0.3, 0.31, 0.34), false)
-			_box(r, Vector3(0.09, 0.38, 0.07), Vector3(4.05, 0.56, 0.99), Color(0.78, 0.72, 0.42), false, 0.5)
-			_box(r, Vector3(0.2, 0.13, 0.05), Vector3(4.63, 0.8, 0.99), Color(0.62, 0.62, 0.64), false)
-			_box(r, Vector3(0.12, 0.12, 0.05), Vector3(4.63, 0.58, 0.99), Color(0.7, 0.2, 0.2), false, 0.6)
+			_tbox(r, Vector3(1.0, 0.10, 0.9), Vector3(4.35, 0.05, 0.55), "metal", 1.6, Color(0.2, 0.21, 0.23))
+			_tbox(r, Vector3(0.94, 0.94, 0.84), Vector3(4.35, 0.57, 0.55), "metal", 1.1, Color(0.46, 0.48, 0.52))
+			_tbox(r, Vector3(1.0, 0.06, 0.9), Vector3(4.35, 1.07, 0.55), "metal", 1.8, Color(0.38, 0.4, 0.44))
+			_tbox(r, Vector3(0.86, 0.80, 0.04), Vector3(4.35, 0.58, 0.968), "metal", 2.2, Color(0.58, 0.6, 0.64), false)
+			_box(r, Vector3(0.94, 0.90, 0.02), Vector3(4.35, 0.58, 0.947), Color(0.08, 0.08, 0.09), false)
+			_box(r, Vector3(0.05, 0.80, 0.05), Vector3(3.98, 0.56, 0.985), Color(0.2, 0.2, 0.22), false)
+			for hy in [0.20, 0.92]:
+				_box(r, Vector3(0.10, 0.07, 0.06), Vector3(3.98, hy, 0.99), Color(0.24, 0.24, 0.26), false)
+			var dial: = CylinderMesh.new()
+			dial.top_radius = 0.11
+			dial.bottom_radius = 0.11
+			dial.height = 0.06
+			var dm: = MeshInstance3D.new()
+			dm.mesh = dial
+			dm.material_override = _texmat("metal", 2.6, Color(0.72, 0.74, 0.78))
+			dm.position = Vector3(4.52, 0.62, 1.00)
+			dm.rotation.x = PI * 0.5
+			r.add_child(dm)
+			_box(r, Vector3(0.16, 0.09, 0.05), Vector3(4.52, 0.34, 0.99), Color(0.9, 0.86, 0.4), false, 0.5)
+			_box(r, Vector3(0.12, 0.12, 0.05), Vector3(4.16, 0.86, 0.99), Color(0.66, 0.16, 0.14), false, 0.7)
+			for ch in [[4.20, 0.98], [4.44, 0.30], [4.28, 0.20]]:
+				_box(r, Vector3(0.10, 0.07, 0.03), Vector3(float(ch[0]), float(ch[1]), 0.99), Color(0.34, 0.35, 0.37), false)
 			_tbox(r, Vector3(0.9, 0.9, 0.9), Vector3(3.3, 0.45, -4.0), "shopfront", 1.2, Color(0.6, 0.48, 0.34))
 			_tbox(r, Vector3(0.8, 0.8, 0.8), Vector3(3.4, 1.3, -4.1), "shopfront", 1.4, Color(0.54, 0.42, 0.3))
 			_tbox(r, Vector3(0.7, 0.7, 0.7), Vector3(3.25, 2.0, -4.05), "shopfront", 1.6, Color(0.58, 0.46, 0.32))
 			# the mattress corner, a heater, a chair on its side, cables
-			_tbox(r, Vector3(1.9, 0.18, 0.95), Vector3(-3.5, 0.09, -3.9), "paint", 0.9, Color(0.44, 0.42, 0.48))
-			_tbox(r, Vector3(0.7, 0.12, 0.4), Vector3(-4.1, 0.24, -4.0), "paint", 1.2, Color(0.7, 0.68, 0.62), false)
+			_tbox(r, Vector3(1.9, 0.16, 0.95), Vector3(4.3, 0.08, -2.5), "paint", 0.9, Color(0.5, 0.48, 0.52))
+			_tbox(r, Vector3(1.82, 0.07, 0.88), Vector3(4.3, 0.19, -2.5), "paint", 1.3, Color(0.72, 0.68, 0.58))
+			_tbox(r, Vector3(0.62, 0.16, 0.42), Vector3(3.62, 0.30, -2.5), "paint", 1.6, Color(0.78, 0.76, 0.7), false)
+			var blk: = _tbox(r, Vector3(0.9, 0.13, 0.8), Vector3(4.72, 0.27, -2.5), "paint", 1.5, Color(0.34, 0.3, 0.42), false)
+			blk.rotation.z = 0.05
 			_box(r, Vector3(0.42, 0.5, 0.3), Vector3(-5.4, 0.25, -1.6), Color(0.34, 0.34, 0.36))
 			_box(r, Vector3(0.34, 0.30, 0.03), Vector3(-5.4, 0.30, -1.44), Color(1.0, 0.45, 0.2), false, 1.6)
 			var chair: = Node3D.new()
-			chair.position = Vector3(-1.6, 0.24, 0.6)
+			chair.position = Vector3(-1.4, 0.24, 1.9)
 			chair.rotation = Vector3(0, 0.7, PI * 0.5)
 			r.add_child(chair)
 			_tbox(chair, Vector3(0.46, 0.06, 0.46), Vector3(0, 0, 0), "shopfront", 2.0, Color(0.5, 0.42, 0.3), false)
 			_tbox(chair, Vector3(0.06, 0.46, 0.46), Vector3(-0.2, 0.24, 0), "shopfront", 2.0, Color(0.46, 0.38, 0.28), false)
-			for cy in [0.03, 0.05]:
-				_box(r, Vector3(4.2, 0.03, 0.05), Vector3(1.2, cy, -3.4 + cy * 6.0), Color(0.1, 0.1, 0.11), false)
-			_box(r, Vector3(0.05, 0.03, 3.0), Vector3(-4.2, 0.04, -2.2), Color(0.1, 0.1, 0.11), false)
-			for jx in [-3.4, -2.7, -2.0]:
-				_tbox(r, Vector3(0.6, 0.85, 0.12), Vector3(jx, 1.9, -4.72), "paint", 1.6, Color(0.3, 0.16, 0.4), false)
+			# a coil of cable on the floor by the barrel, not a straight run
+			for cy in [0.02, 0.045]:
+				var coil: = TorusMesh.new()
+				coil.inner_radius = 0.28
+				coil.outer_radius = 0.36
+				var cmi: = MeshInstance3D.new()
+				cmi.mesh = coil
+				cmi.material_override = _texmat("metal", 3.0, Color(0.16, 0.15, 0.14))
+				cmi.position = Vector3(3.3, cy, 2.6)
+				r.add_child(cmi)
+			var coatcols: = [Color(0.22, 0.24, 0.16), Color(0.14, 0.16, 0.26), Color(0.28, 0.2, 0.14), Color(0.3, 0.16, 0.4)]
+			var ci: = 0
+			for jx in [-3.4, -2.7, -2.0, -1.3]:
+				var cc: Color = coatcols[ci]
+				ci += 1
+				_tbox(r, Vector3(0.40, 0.86, 0.15), Vector3(jx, 1.62, -4.62), "paint", 1.4, cc, false)
+				_tbox(r, Vector3(0.50, 0.12, 0.17), Vector3(jx, 2.02, -4.62), "paint", 1.6, cc.darkened(0.15), false)
+				_tbox(r, Vector3(0.22, 0.18, 0.16), Vector3(jx, 2.14, -4.60), "paint", 1.8, cc.darkened(0.3), false)
+				for sgn in [-1.0, 1.0]:
+					var sl: = _tbox(r, Vector3(0.11, 0.62, 0.13), Vector3(jx + sgn * 0.245, 1.72, -4.60), "paint", 1.8, cc.darkened(0.08), false)
+					sl.rotation.z = sgn * 0.10
+				_box(r, Vector3(0.05, 0.10, 0.05), Vector3(jx, 2.24, -4.76), Color(0.42, 0.42, 0.44), false)
 			_tbox(r, Vector3(0.8, 0.3, 0.45), Vector3(0.9, 0.15, -1.2), "paint", 1.4, Color(0.24, 0.2, 0.26))
 			# the fire barrel: charred rim, burning inside, a warm glow on the wall
 			var barrel: = CylinderMesh.new()
@@ -678,25 +728,40 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			bm.material_override = _texmat("metal", 2.2, Color(0.34, 0.31, 0.3))
 			bm.position = Vector3(4.1, 0.45, 1.9)
 			r.add_child(bm)
-			_box(r, Vector3(0.62, 0.04, 0.62), Vector3(4.1, 0.88, 1.9), Color(0.08, 0.07, 0.07), false)
-			for fl in [[0.30, 0.42, Vector3(4.1, 0.98, 1.9)], [0.18, 0.30, Vector3(3.98, 0.94, 1.82)],
-					[0.14, 0.26, Vector3(4.24, 0.92, 1.99)], [0.10, 0.20, Vector3(4.05, 0.9, 2.04)]]:
-				var cone: = CylinderMesh.new()
-				cone.top_radius = 0.01
-				cone.bottom_radius = float(fl[0])
-				cone.height = float(fl[1])
-				cone.radial_segments = 8
-				var cm: = MeshInstance3D.new()
-				cm.mesh = cone
-				cm.material_override = _m(Color(1.0, 0.52, 0.14), 2.4)
-				cm.position = fl[2]
-				r.add_child(cm)
+			var rim: = TorusMesh.new()
+			rim.inner_radius = 0.27
+			rim.outer_radius = 0.35
+			var rmi: = MeshInstance3D.new()
+			rmi.mesh = rim
+			rmi.material_override = _texmat("metal", 2.4, Color(0.14, 0.12, 0.11))
+			rmi.position = Vector3(4.1, 0.93, 1.9)
+			r.add_child(rmi)
+			var embers: = CylinderMesh.new()
+			embers.top_radius = 0.29
+			embers.bottom_radius = 0.29
+			embers.height = 0.05
+			embers.radial_segments = 20
+			var em: = MeshInstance3D.new()
+			em.mesh = embers
+			em.material_override = _m(Color(1.0, 0.42, 0.1), 0.55)
+			em.position = Vector3(4.1, 0.915, 1.9)
+			r.add_child(em)
+			for ch in [Vector3(3.95, 0.94, 1.78), Vector3(4.24, 0.94, 2.0), Vector3(4.02, 0.94, 2.04), Vector3(4.18, 0.94, 1.8), Vector3(3.98, 0.94, 1.98)]:
+				var chb: = _box(r, Vector3(0.11, 0.045, 0.10), ch, Color(0.1, 0.08, 0.07), false)
+				chb.rotation.y = float(ch.x) * 3.0
 			var fl_light: = OmniLight3D.new()
-			fl_light.position = Vector3(4.1, 1.15, 1.9)
-			fl_light.omni_range = 6.0
-			fl_light.light_energy = 1.1
+			fl_light.position = Vector3(4.1, 1.55, 1.9)
+			fl_light.omni_range = 6.5
+			fl_light.light_energy = 0.5
 			fl_light.light_color = Color(1.0, 0.55, 0.22)
 			r.add_child(fl_light)
+			# a dim fill over the counter so the back of the room is not black
+			var fill: = OmniLight3D.new()
+			fill.position = Vector3(-0.4, 2.7, -2.6)
+			fill.omni_range = 8.5
+			fill.light_energy = 0.55
+			fill.light_color = Color(0.95, 0.9, 0.82)
+			r.add_child(fill)
 			# framed boards on the wall: backing, frame, a plate inside with its own tone
 			for bd in [[Vector3(4.86, 1.85, -3.0), Color(0.42, 0.2, 0.54), Color(0.62, 0.42, 0.72)],
 					[Vector3(4.86, 1.85, -0.5), Color(0.3, 0.34, 0.5), Color(0.55, 0.6, 0.72)],
@@ -708,6 +773,37 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 				_tbox(r, Vector3(0.03, 0.5, 0.34), Vector3(bp.x - 0.04, bp.y + 0.05, bp.z), "paint", 2.0, bd[2], false)
 			_box(r, Vector3(0.03, 0.98, 0.72), Vector3(-4.88, 1.9, -2.2), Color(0.1, 0.09, 0.12), false)
 			_tbox(r, Vector3(0.05, 0.86, 0.60), Vector3(-4.90, 1.9, -2.2), "paint", 1.1, Color(0.4, 0.2, 0.52), false)
+			# the wall the door is set in, the first thing you see walking in
+			_box(r, Vector3(2.6, 0.07, 0.07), Vector3(3.0, 2.05, hz - 0.14), Color(0.32, 0.3, 0.28), false)
+			var coatcols2: = [Color(0.24, 0.26, 0.18), Color(0.13, 0.15, 0.25), Color(0.3, 0.21, 0.14), Color(0.3, 0.16, 0.4)]
+			var ci2: = 0
+			for cx in [2.0, 2.7, 3.4, 4.1]:
+				var cc2: Color = coatcols2[ci2]
+				ci2 += 1
+				# a coat on a hook: body, shoulders, two sleeves, a hood, and the hook
+				_tbox(r, Vector3(0.40, 0.84, 0.15), Vector3(cx, 1.60, hz - 0.30), "paint", 1.4, cc2, false)
+				_tbox(r, Vector3(0.50, 0.12, 0.17), Vector3(cx, 1.99, hz - 0.30), "paint", 1.6, cc2.darkened(0.18), false)
+				_tbox(r, Vector3(0.22, 0.17, 0.16), Vector3(cx, 2.11, hz - 0.28), "paint", 1.8, cc2.darkened(0.34), false)
+				for sgn2 in [-1.0, 1.0]:
+					var sl2: = _tbox(r, Vector3(0.11, 0.60, 0.13), Vector3(cx + sgn2 * 0.245, 1.70, hz - 0.28), "paint", 1.8, cc2.darkened(0.1), false)
+					sl2.rotation.z = sgn2 * 0.10
+				_box(r, Vector3(0.05, 0.10, 0.05), Vector3(cx, 2.22, hz - 0.16), Color(0.42, 0.42, 0.44), false)
+			_tbox(r, Vector3(0.9, 1.1, 0.05), Vector3(1.1, 1.9, hz - 0.16), "paint", 1.3, Color(0.66, 0.6, 0.44), false)
+			_box(r, Vector3(0.5, 0.7, 0.02), Vector3(1.25, 1.7, hz - 0.19), Color(0.5, 0.46, 0.36), false)
+			for ty in [0.18, 0.52, 0.86]:
+				var tyre: = CylinderMesh.new()
+				tyre.top_radius = 0.34
+				tyre.bottom_radius = 0.34
+				tyre.height = 0.22
+				var tm: = MeshInstance3D.new()
+				tm.mesh = tyre
+				tm.material_override = _texmat("metal", 3.0, Color(0.14, 0.14, 0.15))
+				tm.position = Vector3(5.0, ty, hz - 0.7)
+				r.add_child(tm)
+			_tbox(r, Vector3(1.3, 1.1, 0.06), Vector3(-3.0, 1.95, hz - 0.16), "shopfront", 1.2, Color(0.42, 0.38, 0.34), false)
+			for pl in [[1.85, 0.1], [2.05, -0.14], [2.2, 0.06]]:
+				var plank: = _box(r, Vector3(1.4, 0.14, 0.05), Vector3(-3.0, float(pl[0]), hz - 0.20), Color(0.36, 0.3, 0.24), false)
+				plank.rotation.z = float(pl[1])
 			# the wall the door faces: a map, a table and two chairs, a duffel
 			_tbox(r, Vector3(2.2, 1.2, 0.06), Vector3(1.6, 1.95, -4.86), "paint", 0.9, Color(0.66, 0.62, 0.5), false)
 			_box(r, Vector3(2.34, 1.34, 0.03), Vector3(1.6, 1.95, -4.9), Color(0.14, 0.12, 0.12), false)
