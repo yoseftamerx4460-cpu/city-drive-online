@@ -60,6 +60,9 @@ static func hold(player: Node3D, gun_id: String) -> bool:
 	var comp: float = 1.0 / maxf(sk.global_transform.basis.get_scale().x, 0.000001)
 	pivot.scale = Vector3.ONE * float(g["scale"]) * comp
 	pivot.rotation_degrees = Vector3(0.0, 0.0, 90.0)
+	# the bone's Y runs out towards the fingers, so this pushes the grip into the
+	# palm instead of leaving it sitting behind the hand
+	pivot.position = Vector3(0.0, 3.0, 0.0)
 	pivot.add_child(mi)
 	att.add_child(pivot)
 	return true

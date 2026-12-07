@@ -188,6 +188,8 @@ func _ready() -> void :
 		await _run_playershot()
 	elif "--gunwall" in args:
 		await _run_gunwall()
+	elif "--doorshot" in args:
+		await _run_doorshot()
 	elif "--gunshop" in args:
 		await _run_gunshop()
 	elif "--gunhand" in args:
@@ -2354,6 +2356,43 @@ func _run_gunwall() -> void :
 
 
 
+
+func _run_doorshot() -> void :
+	game_active = false
+	hud.visible = false
+	if map != null:
+		map.set_process(false)
+		map.visible = false
+	_hide_canvas(get_tree().root)
+	for k in range(10):
+		await get_tree().process_frame
+	var leaf: Node3D = null
+	var zc: float = -395.0
+	for d in places.doors:
+		if String(d["place"]) == "apartment" and not bool(d["inside"]):
+			leaf = d.get("leaf", null)
+			zc = (d["pos"] as Vector3).z
+	print("DOORSHOT leaf=", leaf, " zc=", zc)
+	var cam3: = Camera3D.new()
+	cam3.far = 400.0
+	cam3.fov = 55.0
+	add_child(cam3)
+	cam3.global_position = Vector3(76.9, 1.65, zc + 2.6)
+	cam3.look_at(Vector3(79.6, 1.15, zc), Vector3.UP)
+	cam3.current = true
+	for k in range(8):
+		await get_tree().process_frame
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/door_closed.png")
+	if leaf != null:
+		leaf.rotation.y = deg_to_rad(104.0)
+	for k in range(8):
+		await get_tree().process_frame
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/door_open.png")
+	print("DOORSHOT saved")
+	get_tree().quit()
+
 func _run_gunshop() -> void :
 	game_active = false
 	hud.visible = false
@@ -2396,6 +2435,19 @@ func _run_gunshop() -> void :
 		await get_tree().process_frame
 	RenderingServer.force_draw(false)
 	get_viewport().get_texture().get_image().save_png("/tmp/gunshop_hand.png")
+	# a close up of the hand so the gun in the fist is unambiguous
+	var sk2: Skeleton3D = WeaponHand.skeleton_of(player)
+	if sk2 != null:
+		var bi2: int = sk2.find_bone("RightHand")
+		var hand: Vector3 = sk2.global_transform * sk2.get_bone_global_pose(bi2).origin
+		var fb2: Basis = player.global_transform.basis
+		cam3.global_position = hand + fb2 * Vector3(0.55, 0.30, 0.75)
+		cam3.look_at(hand, Vector3.UP)
+		for k in range(8):
+			await get_tree().process_frame
+		RenderingServer.force_draw(false)
+		get_viewport().get_texture().get_image().save_png("/tmp/gunshop_fist.png")
+		print("GUNSHOP fist saved at ", hand)
 	print("GUNSHOP saved")
 	get_tree().quit()
 

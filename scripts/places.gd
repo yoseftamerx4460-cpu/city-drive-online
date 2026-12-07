@@ -15,6 +15,7 @@ var outdoor: = []
 var props_owner: Node3D
 var props: = []
 var gun_spots: = []
+var leaf_pivot: Node3D = null
 var texts: = []
 var marker: MeshInstance3D
 var busy: = false
@@ -118,9 +119,36 @@ func build(font_in: Font) -> void :
 			_box(ext, Vector3(0.2, 0.08, 4.0), Vector3(79.7, 1.9, wz), Color(0.16, 0.15, 0.17), false)
 			_box(ext, Vector3(0.2, 1.9, 0.08), Vector3(79.7, 1.9, wz), Color(0.16, 0.15, 0.17), false)
 
-		_box(ext, Vector3(0.35, 3.2, 2.9), Vector3(79.85, 1.6, zc), Color(0.16, 0.15, 0.17), false)
-		_box(ext, Vector3(0.2, 2.9, 2.3), Vector3(79.72, 1.5, zc), Color(1.0, 0.82, 0.35), false, 0.85)
-		_box(ext, Vector3(0.22, 2.9, 0.1), Vector3(79.7, 1.5, zc), Color(0.16, 0.15, 0.17), false)
+		# a real doorway: a hole in the facade with jambs and a lintel round it,
+		# a frame, a dark recess behind so it reads as depth, and a hinged leaf
+		var frame_col: = Color(0.16, 0.15, 0.17)
+		_box(ext, Vector3(0.35, 0.9, 2.9), Vector3(79.85, 2.75, zc), frame_col, true)
+		for side in [-1.0, 1.0]:
+			_box(ext, Vector3(0.35, 2.3, 0.85), Vector3(79.85, 1.15, zc + side * 1.02), frame_col, true)
+			_box(ext, Vector3(0.75, 2.35, 0.10), Vector3(79.75, 1.18, zc + side * 0.72), Color(0.32, 0.30, 0.28), true)
+		_box(ext, Vector3(0.06, 2.35, 1.5), Vector3(80.02, 1.18, zc), Color(0.07, 0.07, 0.08), false)
+		_box(ext, Vector3(0.75, 0.05, 1.5), Vector3(79.75, 0.02, zc), Color(0.42, 0.40, 0.38), false)
+		_box(ext, Vector3(0.75, 0.06, 1.5), Vector3(79.75, 2.33, zc), Color(0.42, 0.40, 0.38), false)
+		for side in [-1.0, 1.0]:
+			_box(ext, Vector3(0.10, 2.36, 0.09), Vector3(79.62, 1.18, zc + side * 0.70), Color(0.55, 0.52, 0.48), false)
+		_box(ext, Vector3(0.10, 0.09, 1.49), Vector3(79.62, 2.36, zc), Color(0.55, 0.52, 0.48), false)
+		leaf_pivot = Node3D.new()
+		leaf_pivot.position = Vector3(79.60, 0.0, zc + 0.66)
+		ext.add_child(leaf_pivot)
+		var leaf: = MeshInstance3D.new()
+		var lmesh: = BoxMesh.new()
+		lmesh.size = Vector3(0.07, 2.26, 1.28)
+		leaf.mesh = lmesh
+		leaf.material_override = _m(Color(0.19, 0.26, 0.24))
+		leaf.position = Vector3(0.0, 1.15, -0.66)
+		leaf_pivot.add_child(leaf)
+		var handle: = MeshInstance3D.new()
+		var hmesh: = BoxMesh.new()
+		hmesh.size = Vector3(0.10, 0.06, 0.20)
+		handle.mesh = hmesh
+		handle.material_override = _m(Color(0.85, 0.72, 0.35))
+		handle.position = Vector3(-0.06, 1.08, -1.16)
+		leaf_pivot.add_child(handle)
 		_box(ext, Vector3(1.4, 0.16, 3.2), Vector3(79.1, 0.08, zc), Color(0.7, 0.68, 0.64), false)
 
 		for side in [-1.0, 1.0]:
@@ -134,7 +162,7 @@ func build(font_in: Font) -> void :
 		var ox: = 2000.0 + float(idx) * 30.0
 		var origin: = Vector3(ox, IY, 0.0)
 		places[d["id"]] = {"origin": origin, "label": d["key"], "ext_door": Vector3(78.2, 0.2, zc)}
-		doors.append({"place": d["id"], "inside": false, "pos": Vector3(78.2, 0.2, zc), "dest": origin + Vector3(0, 0.15, ROOM_Z * 0.5 - 2.6), "yaw": 0.0})
+		doors.append({"place": d["id"], "inside": false, "pos": Vector3(78.2, 0.2, zc), "dest": origin + Vector3(0, 0.15, ROOM_Z * 0.5 - 2.6), "yaw": 0.0, "leaf": leaf_pivot})
 		doors.append({"place": d["id"], "inside": true, "pos": origin + Vector3(0, 0.0, ROOM_Z * 0.5 - 0.6), "dest": Vector3(76.2, 0.25, zc), "yaw": PI * 0.5})
 		_build_room(d["id"], origin, d["col"])
 		idx += 1
@@ -201,10 +229,6 @@ func _build_room(id: String, o: Vector3, tint: Color) -> void :
 			_prop(r, id, "box", Vector3(0.0, 1.05, -3.4), Color(1.0, 0.85, 0.2), 1.0, "prop_box")
 		"shop":
 			_box(r, Vector3(6.0, 1.0, 0.9), Vector3(0.0, 0.5, -2.8), Color(0.45, 0.3, 0.2))
-			for sx in [-4.5, 4.5]:
-				_box(r, Vector3(0.6, 2.2, 3.5), Vector3(sx, 1.1, -2.5), Color(0.35, 0.25, 0.18))
-				for k in range(4):
-					_box(r, Vector3(0.45, 0.35, 0.5), Vector3(sx - sign(sx) * 0.05, 0.4 + k * 0.5, -3.3 + float(k % 2) * 1.5), Color.from_hsv(float(k) * 0.2, 0.6, 0.85), false)
 			_box(r, Vector3(5.0, 2.0, 0.5), Vector3(0.0, 1.2, -4.7), Color(0.4, 0.28, 0.2))
 			_npc(r, id, "hassan", Vector3(0.0, 0.0, -3.9), Color(0.55, 0.28, 0.12), "prop_hassan")
 			_build_gun_racks(r, o)
@@ -314,6 +338,11 @@ func use_door(d: Dictionary) -> void :
 	busy = true
 	if player != null and "frozen" in player:
 		player.frozen = true
+	var leaf: Node3D = d.get("leaf", null)
+	if leaf != null and not bool(d["inside"]):
+		var twl: = create_tween()
+		twl.tween_property(leaf, "rotation:y", deg_to_rad(104.0), 0.35)
+		await twl.finished
 	var tw: = create_tween()
 	tw.tween_property(fade, "color:a", 1.0, 0.25)
 	await tw.finished
@@ -322,6 +351,8 @@ func use_door(d: Dictionary) -> void :
 	var tw2: = create_tween()
 	tw2.tween_property(fade, "color:a", 0.0, 0.3)
 	await tw2.finished
+	if leaf != null and not bool(d["inside"]):
+		leaf.rotation.y = 0.0
 	if player != null and "frozen" in player:
 		player.frozen = false
 	busy = false
@@ -399,14 +430,14 @@ func _gun_picks() -> Array:
 	out.append_array(WeaponRegScript.by_kind("rifle").slice(0, 4))
 	return out
 
-func _gun_mesh(parent: Node3D, g: Dictionary, local: Vector3, size_mult: float) -> MeshInstance3D:
+func _gun_mesh(parent: Node3D, g: Dictionary, local: Vector3, size_mult: float, yaw_deg: float) -> MeshInstance3D:
 	var mesh: Mesh = load(String(g["model"])) as Mesh
 	if mesh == null:
 		return null
 	var mi: = MeshInstance3D.new()
 	mi.mesh = mesh
-	mi.position = local - mesh.get_aabb().get_center() * float(g["scale"]) * size_mult
-	mi.scale = Vector3.ONE * float(g["scale"]) * size_mult
+	var basis: = Basis(Vector3.UP, deg_to_rad(yaw_deg))
+	mi.transform = Transform3D(basis.scaled(Vector3.ONE * float(g["scale"]) * size_mult), local - basis * (mesh.get_aabb().get_center() * float(g["scale"]) * size_mult))
 	var gun_mat: = StandardMaterial3D.new()
 	gun_mat.albedo_color = Color(0.34, 0.35, 0.38)
 	gun_mat.metallic = 0.55
@@ -416,38 +447,15 @@ func _gun_mesh(parent: Node3D, g: Dictionary, local: Vector3, size_mult: float) 
 	return mi
 
 func _build_gun_racks(r: Node3D, origin: Vector3) -> void :
-	var picks: Array = _gun_picks()
-	# a lighter panel behind the rack so the dark guns read against the wall
-	_box(r, Vector3(5.6, 2.0, 0.06), Vector3(0.0, 1.66, -4.40), Color(0.68, 0.64, 0.58), false)
-	for ry in [2.10, 1.52]:
-		_box(r, Vector3(5.3, 0.05, 0.05), Vector3(0.0, ry + 0.22, -4.36), Color(0.22, 0.22, 0.24), false)
-	var n: int = picks.size()
-	var per_row: int = int(ceil(float(n) / 2.0))
-	var span: float = 4.4
-	for i in range(n):
-		var g: Dictionary = picks[i]
-		var row: int = i / per_row
-		var col: int = i % per_row
-		var cols: int = mini(per_row, n - row * per_row)
-		var x: float = - span * 0.5 + span * (float(col) / maxf(float(maxi(cols - 1, 1)), 1.0))
-		var y: float = 2.10 if row == 0 else 1.52
-		_gun_mesh(r, g, Vector3(x, y, -4.34), 1.6)
-		var l: = Label3D.new()
-		l.font = font
-		l.font_size = 26
-		l.pixel_size = 0.004
-		l.outline_size = 7
-		l.modulate = Color(1.0, 0.97, 0.88)
-		l.position = Vector3(x, y - 0.28, -4.33)
-		l.text = "%d ج" % int(g["price"])
-		l.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-		l.double_sided = false
-		r.add_child(l)
-		gun_labels.append({"id": String(g["id"]), "node": l})
-		gun_spots.append({"id": "gun:" + String(g["id"]), "place": "shop", "pos": origin + Vector3(x, 1.0, -2.25)})
+	# every gun in the pack hangs on a wall of this room: eight on the back wall
+	# above the counter, sixteen on each side wall, each with its price under it
+	var all: Array = WeaponRegScript.GUNS.duplicate()
+	_rack_run(r, origin, all.slice(0, 8), "back")
+	_rack_run(r, origin, all.slice(8, 24), "left")
+	_rack_run(r, origin, all.slice(24, 40), "right")
 	# two glass cases with one gun each, on pedestals
 	var pistols: Array = WeaponRegScript.by_kind("pistol")
-	var cases: Array = [pistols[1] if pistols.size() > 1 else picks[0], pistols[4] if pistols.size() > 4 else picks[0]]
+	var cases: Array = [pistols[1] if pistols.size() > 1 else all[0], pistols[4] if pistols.size() > 4 else all[0]]
 	for ci in range(cases.size()):
 		var side: float = -1.0 if ci == 0 else 1.0
 		var cx: float = side * 3.2
@@ -455,7 +463,7 @@ func _build_gun_racks(r: Node3D, origin: Vector3) -> void :
 		_box(r, Vector3(1.0, 0.85, 1.0), Vector3(cx, 0.43, cz), Color(0.34, 0.24, 0.17))
 		_box(r, Vector3(1.06, 0.05, 1.06), Vector3(cx, 0.88, cz), Color(0.55, 0.4, 0.25), false)
 		var g2: Dictionary = cases[ci]
-		_gun_mesh(r, g2, Vector3(cx, 0.98, cz), 1.7)
+		_gun_mesh(r, g2, Vector3(cx, 0.98, cz), 1.7, 0.0)
 		var glass: = _box(r, Vector3(1.02, 0.62, 1.02), Vector3(cx, 1.22, cz), Color(0.72, 0.86, 1.0), false)
 		var gm: = StandardMaterial3D.new()
 		gm.albedo_color = Color(0.72, 0.86, 1.0, 0.18)
@@ -473,6 +481,63 @@ func _build_gun_racks(r: Node3D, origin: Vector3) -> void :
 		r.add_child(l2)
 		gun_labels.append({"id": String(g2["id"]), "node": l2})
 		gun_spots.append({"id": "gun:" + String(g2["id"]), "place": "shop", "pos": origin + Vector3(cx, 1.0, cz + 1.0)})
+
+# one run of wall: two rows of guns, a price tag under each, and a buyable spot
+# on the floor in front of it
+func _rack_run(r: Node3D, origin: Vector3, guns: Array, wall: String) -> void :
+	var n: int = guns.size()
+	var per_row: int = int(ceil(float(n) / 2.0))
+	var yaw: float = 0.0
+	var panel_pos: Vector3 = Vector3.ZERO
+	var panel_size: Vector3 = Vector3.ZERO
+	if wall == "back":
+		panel_pos = Vector3(0.0, 1.66, -4.40)
+		panel_size = Vector3(5.6, 2.0, 0.06)
+		_box(r, panel_size, panel_pos, Color(0.68, 0.64, 0.58), false)
+		_box(r, Vector3(5.3, 0.05, 0.05), Vector3(0.0, 2.32, -4.36), Color(0.22, 0.22, 0.24), false)
+		_box(r, Vector3(5.3, 0.05, 0.05), Vector3(0.0, 1.74, -4.36), Color(0.22, 0.22, 0.24), false)
+	else:
+		var sx: float = -5.94 if wall == "left" else 5.94
+		yaw = 90.0 if wall == "left" else -90.0
+		_box(r, Vector3(0.06, 2.0, 9.4), Vector3(sx, 1.66, 0.0), Color(0.68, 0.64, 0.58), false)
+		for ry in [2.32, 1.74]:
+			_box(r, Vector3(0.05, 0.05, 9.2), Vector3(sx + (0.04 if wall == "left" else -0.04), ry, 0.0), Color(0.22, 0.22, 0.24), false)
+	for i in range(n):
+		var g: Dictionary = guns[i]
+		var row: int = i / per_row
+		var col: int = i % per_row
+		var y: float = 2.10 if row == 0 else 1.52
+		var gun_pos: Vector3
+		var tag_pos: Vector3
+		var spot: Vector3
+		if wall == "back":
+			var span: float = 4.4
+			var x: float = - span * 0.5 + span * (float(col) / maxf(float(maxi(per_row - 1, 1)), 1.0))
+			gun_pos = Vector3(x, y, -4.34)
+			tag_pos = Vector3(x, y - 0.28, -4.33)
+			spot = Vector3(x, 1.0, -2.25)
+		else:
+			var span2: float = 8.4
+			var z: float = - span2 * 0.5 + span2 * (float(col) / maxf(float(maxi(per_row - 1, 1)), 1.0))
+			var sx2: float = -5.88 if wall == "left" else 5.88
+			gun_pos = Vector3(sx2, y, z)
+			tag_pos = Vector3(sx2 + (0.06 if wall == "left" else -0.06), y - 0.28, z)
+			spot = Vector3(-5.35 if wall == "left" else 5.35, 1.0, z)
+		_gun_mesh(r, g, gun_pos, 1.35, yaw)
+		var l: = Label3D.new()
+		l.font = font
+		l.font_size = 26
+		l.pixel_size = 0.004
+		l.outline_size = 7
+		l.modulate = Color(1.0, 0.97, 0.88)
+		l.position = tag_pos
+		l.rotation_degrees = Vector3(0.0, yaw, 0.0)
+		l.text = "%d ج" % int(g["price"])
+		l.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+		l.double_sided = false
+		r.add_child(l)
+		gun_labels.append({"id": String(g["id"]), "node": l})
+		gun_spots.append({"id": "gun:" + String(g["id"]), "place": "shop", "pos": origin + spot})
 
 func gun_label_for(gun_id: String) -> Label3D:
 	for gl in gun_labels:
