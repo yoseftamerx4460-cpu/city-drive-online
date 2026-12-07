@@ -868,8 +868,115 @@ func _tree_multimesh(mesh: Mesh, spots: Array, base_scale: float) -> void :
 		mmi.visibility_range_end_margin = 20.0
 		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		add_child(mmi)
+		var bmm: = MultiMesh.new()
+		bmm.transform_format = MultiMesh.TRANSFORM_3D
+		bmm.mesh = blob_quad(3.4)
+		bmm.instance_count = chunk.size()
+		for bi in range(chunk.size()):
+			var bp: Vector3 = chunk[bi]
+			bmm.set_instance_transform(bi, Transform3D(Basis(), bp + Vector3(0, 0.035, 0)))
+		var bmi: = MultiMeshInstance3D.new()
+		bmi.name = "BlobTrees"
+		bmi.multimesh = bmm
+		bmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bmi.visibility_range_end = VIS_TREE
+		add_child(bmi)
 		if foliage_mm == null:
 			foliage_mm = mmi
+
+static var _blob_tex: ImageTexture = null
+
+## A soft round shadow: the low preset has no directional shadows, so without
+## this everything looks pasted onto the pavement.
+func blob_texture() -> ImageTexture :
+	if _blob_tex != null:
+		return _blob_tex
+	var img: = Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	for y in 64:
+		for x in 64:
+			var dx: float = (float(x) - 31.5) / 31.5
+			var dy: float = (float(y) - 31.5) / 31.5
+			var a: float = clampf(1.0 - sqrt(dx * dx + dy * dy), 0.0, 1.0)
+			a = a * a
+			img.set_pixel(x, y, Color(1, 1, 1, a))
+	_blob_tex = ImageTexture.create_from_image(img)
+	return _blob_tex
+
+func blob_material() -> StandardMaterial3D :
+	var m: = StandardMaterial3D.new()
+	m.albedo_texture = blob_texture()
+	m.albedo_color = Color(0.0, 0.0, 0.0, 0.5)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
+
+func blob_quad(size: float) -> PlaneMesh :
+	var q: = PlaneMesh.new()
+	q.size = Vector2(size, size)
+	q.material = blob_material()
+	return q
+
+## The imported trees are a cone on a stick, which reads as a green triangle in
+## the first frame the player ever sees. Build a trunk and overlapping spheres
+## instead, combined into one mesh so the multi-instancing still works.
+func _combine_parts(parts: Array) -> ArrayMesh :
+	var vs: = PackedVector3Array()
+	var ns: = PackedVector3Array()
+	var cols: = PackedColorArray()
+	var idx: = PackedInt32Array()
+	for pt in parts:
+		var mesh: PrimitiveMesh = pt[0]
+		var xf: Transform3D = pt[1]
+		var col: Color = pt[2]
+		var a: Array = mesh.surface_get_arrays(0)
+		var pv: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var pn: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		var pi: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		var base: int = vs.size()
+		for k in pv.size():
+			vs.append(xf * pv[k])
+			ns.append((xf.basis * pn[k]).normalized())
+			cols.append(col)
+		if pi.size() == 0:
+			for k in pv.size():
+				idx.append(base + k)
+		else:
+			for k in pi.size():
+				idx.append(base + pi[k])
+	var arr: = []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = vs
+	arr[Mesh.ARRAY_NORMAL] = ns
+	arr[Mesh.ARRAY_COLOR] = cols
+	if idx.size() > 0:
+		arr[Mesh.ARRAY_INDEX] = idx
+	var m: = ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var mat: = StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.95
+	m.surface_set_material(0, mat)
+	return m
+
+func _gen_tree(h: float, spread: float, leaf: Color, leaf2: Color) -> ArrayMesh :
+	var parts: Array = []
+	var trunk: = CylinderMesh.new()
+	trunk.top_radius = 0.07 * h
+	trunk.bottom_radius = 0.11 * h
+	trunk.height = h * 0.55
+	trunk.radial_segments = 6
+	parts.append([trunk, Transform3D(Basis(), Vector3(0, h * 0.275, 0)), Color(0.29, 0.2, 0.13)])
+	var blobs: = [[Vector3(0.0, h * 0.64, 0.0), 0.55], [Vector3(0.32 * spread, h * 0.5, 0.12 * spread), 0.4], [Vector3(-0.28 * spread, h * 0.76, -0.16 * spread), 0.34], [Vector3(0.06 * spread, h * 0.9, 0.04 * spread), 0.27]]
+	var cols: = [leaf, leaf2, leaf, leaf2]
+	for j in blobs.size():
+		var sp: = SphereMesh.new()
+		sp.radius = float(blobs[j][1]) * spread
+		sp.height = float(blobs[j][1]) * spread * 2.0
+		sp.radial_segments = 9
+		sp.rings = 6
+		parts.append([sp, Transform3D(Basis(), blobs[j][0]), cols[j]])
+	return _combine_parts(parts)
 
 func _recolor_tree(mesh: Mesh, leaf: Color) -> Mesh:
 
@@ -910,8 +1017,8 @@ func in_showroom_site(p: Vector3) -> bool:
 	return false
 
 func _trees() -> void :
-	var leaf_mesh: Mesh = _recolor_tree(_glb_first_mesh("res://assets/models/tree_default.glb"), Color(0.17, 0.36, 0.13))
-	var fat_mesh: Mesh = _recolor_tree(_glb_first_mesh("res://assets/models/tree_fat.glb"), Color(0.22, 0.42, 0.15))
+	var leaf_mesh: Mesh = _gen_tree(6.2, 2.5, Color(0.15, 0.33, 0.11), Color(0.21, 0.41, 0.15))
+	var fat_mesh: Mesh = _gen_tree(7.4, 3.3, Color(0.19, 0.38, 0.13), Color(0.25, 0.46, 0.17))
 	var palm_mesh: Mesh = _recolor_tree(_glb_first_mesh("res://assets/models/tree_palmTall.glb"), Color(0.24, 0.45, 0.14))
 	var spots: Array = []
 	for i in range(GRID):
@@ -944,8 +1051,8 @@ func _trees() -> void :
 			spots_b.append(spots[i])
 		else:
 			spots_a.append(spots[i])
-	_tree_multimesh(leaf_mesh, spots_a, 3.1)
-	_tree_multimesh(fat_mesh, spots_b, 4.2)
+	_tree_multimesh(leaf_mesh, spots_a, 1.0)
+	_tree_multimesh(fat_mesh, spots_b, 1.0)
 	_tree_multimesh(palm_mesh, palm_spots, 4.0)
 
 
