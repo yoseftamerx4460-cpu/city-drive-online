@@ -827,28 +827,28 @@ func _streetlights() -> void :
 ## Street furniture along the pavement the player starts on.
 func _street_props() -> void :
 	var sp: = spawn_point()
-	var x: float = sp.x - 1.4
+	var x: float = sp.x - 4.6
 	var g: float = 0.25
 	var metal: = Color(0.32, 0.34, 0.36)
 	var dark: = Color(0.17, 0.18, 0.19)
 	var bz: float = sp.z + 9.0
-	add_box("metal", Vector3(x + 0.4, g + 0.48, bz), Vector3(0.56, 0.96, 0.56), 2.0, true, Color(0.16, 0.28, 0.19))
-	add_box("metal", Vector3(x + 0.4, g + 1.0, bz), Vector3(0.62, 0.08, 0.62), 2.0, true, dark)
+	add_box("detail", Vector3(x + 0.4, g + 0.48, bz), Vector3(0.56, 0.96, 0.56), 1.0, true, Color(0.16, 0.28, 0.19))
+	add_box("detail", Vector3(x + 0.4, g + 1.0, bz), Vector3(0.62, 0.08, 0.62), 1.0, true, dark)
 	Blob.register_static(Vector3(x + 0.4, g, bz), 0.6, 0.6)
 	for k in range(3):
 		var pz: float = sp.z + 16.0 + float(k) * 2.4
-		add_box("metal", Vector3(x - 0.9, g + 0.45, pz), Vector3(0.15, 0.9, 0.15), 2.0, true, metal)
-		add_box("metal", Vector3(x - 0.9, g + 0.76, pz), Vector3(0.17, 0.1, 0.17), 2.0, true, Color(0.85, 0.84, 0.8))
+		add_box("detail", Vector3(x - 0.9, g + 0.45, pz), Vector3(0.15, 0.9, 0.15), 1.0, true, metal)
+		add_box("detail", Vector3(x - 0.9, g + 0.76, pz), Vector3(0.17, 0.1, 0.17), 1.0, true, Color(0.85, 0.84, 0.8))
 		Blob.register_static(Vector3(x - 0.9, g, pz), 0.35, 0.35)
 	var nz: float = sp.z + 26.0
 	add_box("detail", Vector3(x + 0.6, g + 0.46, nz), Vector3(0.62, 0.1, 2.0), 1.0, true, Color(0.42, 0.29, 0.19))
 	add_box("detail", Vector3(x + 0.9, g + 0.74, nz), Vector3(0.1, 0.46, 2.0), 1.0, true, Color(0.42, 0.29, 0.19))
 	for lz in [-0.8, 0.8]:
-		add_box("metal", Vector3(x + 0.6, g + 0.2, nz + lz), Vector3(0.5, 0.4, 0.09), 2.0, true, dark)
+		add_box("detail", Vector3(x + 0.6, g + 0.2, nz + lz), Vector3(0.5, 0.4, 0.09), 1.0, true, dark)
 	Blob.register_static(Vector3(x + 0.7, g, nz), 0.9, 1.2)
 	var sz3: float = sp.z + 38.0
-	add_box("metal", Vector3(x - 0.6, g + 1.4, sz3), Vector3(0.09, 2.8, 0.09), 2.0, true, metal)
-	add_box("metal", Vector3(x - 0.6, g + 2.45, sz3), Vector3(0.06, 0.5, 0.72), 2.0, true, Color(0.14, 0.3, 0.5))
+	add_box("detail", Vector3(x - 0.6, g + 1.4, sz3), Vector3(0.09, 2.8, 0.09), 1.0, true, metal)
+	add_box("detail", Vector3(x - 0.6, g + 2.45, sz3), Vector3(0.06, 0.5, 0.72), 1.0, true, Color(0.14, 0.3, 0.5))
 	Blob.register_static(Vector3(x - 0.6, g, sz3), 0.4, 0.4)
 
 func _shadows() -> void :
