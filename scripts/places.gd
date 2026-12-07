@@ -1094,11 +1094,31 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 				_box(r, Vector3(0.08, 0.74, 0.08), Vector3(lx2, 0.38, -4.6), Color(0.26, 0.18, 0.11), false)
 			_tbox(r, Vector3(1.9, 1.25, 0.05), Vector3(-4.4, 1.95, -4.86), "paint", 0.8, Color(0.72, 0.68, 0.54), false)
 			_box(r, Vector3(2.02, 1.37, 0.03), Vector3(-4.4, 1.95, -4.9), Color(0.2, 0.15, 0.1), false)
-			for ml in [0.0, 0.3, -0.35]:
-				_box(r, Vector3(1.5, 0.02, 0.02), Vector3(-4.4, 1.95 + float(ml), -4.83), Color(0.42, 0.36, 0.26), false)
+			# the neighbourhood on the wall: streets crossing, blocks between, one red pin
+			for gy in [-0.36, -0.12, 0.12, 0.36]:
+				_box(r, Vector3(1.62, 0.022, 0.035), Vector3(-4.4, 1.95 + float(gy), -4.83), Color(0.42, 0.36, 0.26), false)
+			for gx in [-0.62, -0.2, 0.22, 0.62]:
+				_box(r, Vector3(0.035, 1.08, 0.022), Vector3(-4.4 + float(gx), 1.95, -4.83), Color(0.42, 0.36, 0.26), false)
+			for blk in [Vector2(-0.41, 0.0), Vector2(0.01, -0.24), Vector2(0.42, 0.24), Vector2(-0.41, 0.24), Vector2(0.01, 0.24)]:
+				var bp: Vector2 = blk
+				_box(r, Vector3(0.34, 0.34, 0.02), Vector3(-4.4 + bp.x, 1.95 + bp.y, -4.82), Color(0.56, 0.5, 0.4), false)
+			_box(r, Vector3(0.1, 0.1, 0.05), Vector3(-4.72, 1.83, -4.8), Color(0.62, 0.13, 0.12), false)
 			_tbox(r, Vector3(0.66, 0.78, 0.6), Vector3(-5.5, 0.39, -4.5), "metal", 1.2, Color(0.4, 0.42, 0.45))
 			_box(r, Vector3(0.56, 0.62, 0.03), Vector3(-5.5, 0.4, -4.19), Color(0.3, 0.3, 0.32), false)
-			_disc(r, 0.07, 0.05, Vector3(-5.5, 0.5, -4.16), Color(0.66, 0.68, 0.72))
+			_disc(r, 0.11, 0.05, Vector3(-5.5, 0.52, -4.16), Color(0.72, 0.74, 0.78))
+			_box(r, Vector3(0.05, 0.05, 0.34), Vector3(-5.36, 0.3, -4.18), Color(0.64, 0.66, 0.7), false)
+			# the desk: a lamp, papers, an ashtray, two chairs pulled out
+			_box(r, Vector3(0.24, 0.035, 0.24), Vector3(-5.25, 0.82, -4.25), Color(0.22, 0.19, 0.14), false)
+			_box(r, Vector3(0.05, 0.44, 0.05), Vector3(-5.25, 1.02, -4.25), Color(0.3, 0.26, 0.18), false)
+			_tbox(r, Vector3(0.32, 0.2, 0.32), Vector3(-5.25, 1.3, -4.25), "paint", 2.0, Color(0.85, 0.72, 0.45), false)
+			for pp in [Vector2(-4.3, -4.3), Vector2(-4.16, -4.14)]:
+				var pq: Vector2 = pp
+				_box(r, Vector3(0.32, 0.012, 0.42), Vector3(pq.x, 0.822, pq.y), Color(0.86, 0.84, 0.78), false)
+			_disc(r, 0.09, 0.03, Vector3(-3.7, 0.82, -3.7), Color(0.55, 0.55, 0.58))
+			for cp in [Vector2(-5.0, -3.35), Vector2(-3.85, -4.62)]:
+				var cq: Vector2 = cp
+				_box(r, Vector3(0.42, 0.05, 0.42), Vector3(cq.x, 0.45, cq.y), Color(0.28, 0.19, 0.12), false)
+				_box(r, Vector3(0.42, 0.5, 0.05), Vector3(cq.x, 0.7, cq.y - 0.19), Color(0.28, 0.19, 0.12), false)
 			# a coat stand by the door and framed photographs along the wall
 			_box(r, Vector3(0.08, 1.9, 0.08), Vector3(1.35, 0.95, 4.55), Color(0.24, 0.18, 0.12), false)
 			for hy2 in [1.72, 1.55]:
