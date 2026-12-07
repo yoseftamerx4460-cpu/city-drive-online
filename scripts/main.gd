@@ -72,6 +72,7 @@ func _ready() -> void :
 	places.city = city
 	add_child(places)
 	places.build(font)
+	places.merge_static_boxes()
 	print("LOAD places ms=", Time.get_ticks_msec() - t_env)
 	boot.step("places")
 	props = PropsScript.new()

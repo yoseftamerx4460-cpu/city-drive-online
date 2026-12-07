@@ -1492,3 +1492,116 @@ func gun_label_for(gun_id: String) -> Label3D:
 		if String(gl["id"]) == gun_id:
 			return gl["node"] as Label3D
 	return null
+
+# --- static box merge -------------------------------------------------------
+# The city is built from one box primitive per object, each with its own
+# material: at spawn that is 878 visible meshes and 424 materials, and the
+# phone pays a draw call for every one. Merge the static boxes into one
+# vertex-coloured mesh per spatial cell (50 m) so frustum culling still works,
+# and drop the source meshes. Collision bodies are children of those nodes, so
+# they stay exactly where they are.
+const MERGE_CELL: = 50.0
+
+func merge_static_boxes() -> void :
+	var inv: Transform3D = global_transform.affine_inverse()
+	var bad: = ["door", "rig", "player", "car", "ped", "npc", "dyn", "wheel", "prop"]
+	var cells: = {}
+	var slist: = []
+	var src: = 0
+	for n in find_children("*", "MeshInstance3D", true, false):
+		var mi: = n as MeshInstance3D
+		if mi == marker:
+			continue
+		if mi.mesh == null or not (mi.mesh is BoxMesh):
+			continue
+		var mo: = mi.material_override
+		if mo == null or not (mo is StandardMaterial3D):
+			continue
+		var sm: = mo as StandardMaterial3D
+		var skip: = false
+		var p: = mi.get_parent()
+		while p != null and p != self:
+			var pn2: String = String(p.name).to_lower()
+			for b in bad:
+				if pn2.contains(b):
+					skip = true
+					break
+			if skip:
+				break
+			if p is CharacterBody3D or p is VehicleBody3D or p is RigidBody3D or p is AnimatableBody3D:
+				skip = true
+				break
+			p = p.get_parent()
+		if skip:
+			continue
+		var a: Array = (mi.mesh as BoxMesh).surface_get_arrays(0)
+		if a.size() < Mesh.ARRAY_MAX or a[Mesh.ARRAY_VERTEX] == null:
+			continue
+		var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var ns: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		var xf: Transform3D = inv * mi.global_transform
+		var col: Color = sm.albedo_color
+		var glow: bool = sm.emission_enabled
+		var gp: Vector3 = mi.global_position
+		var key: String = "%d_%d_%s" % [floori(gp.x / MERGE_CELL), floori(gp.z / MERGE_CELL), "g" if glow else "p"]
+		if not cells.has(key):
+			cells[key] = {"v": PackedVector3Array(), "n": PackedVector3Array(), "c": PackedColorArray(), "i": PackedInt32Array(), "glow": glow}
+		var cd: Dictionary = cells[key]
+		var cv: PackedVector3Array = cd["v"]
+		var cn: PackedVector3Array = cd["n"]
+		var cc: PackedColorArray = cd["c"]
+		var ci: PackedInt32Array = cd["i"]
+		var base: int = cv.size()
+		for j in vs.size():
+			cv.append(xf * vs[j])
+			cn.append((xf.basis * ns[j]).normalized())
+			cc.append(col)
+		if ix.size() == 0:
+			for j in vs.size():
+				ci.append(base + j)
+		else:
+			for j in ix.size():
+				ci.append(base + ix[j])
+		cd["v"] = cv
+		cd["n"] = cn
+		cd["c"] = cc
+		cd["i"] = ci
+		slist.append(mi)
+		src += 1
+	var made: = 0
+	var tris: = 0
+	for k in cells.keys():
+		var cd2: Dictionary = cells[k]
+		var vv: PackedVector3Array = cd2["v"]
+		if vv.size() == 0:
+			continue
+		_add_merged(cd2["v"], cd2["n"], cd2["c"], cd2["i"], bool(cd2["glow"]))
+		made += 1
+		tris += vv.size() / 3
+	for m2 in slist:
+		(m2 as MeshInstance3D).mesh = null
+	print("MERGED static_boxes=", src, " cell_meshes=", made, " tris=", tris)
+
+func _add_merged(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, i: PackedInt32Array, glow: bool) -> void :
+	var arr: = []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = n
+	arr[Mesh.ARRAY_COLOR] = c
+	if i.size() > 0:
+		arr[Mesh.ARRAY_INDEX] = i
+	var am: = ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var mat: = StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.9
+	if glow:
+		mat.emission_enabled = true
+		mat.emission = Color(1.0, 0.86, 0.6)
+		mat.emission_energy_multiplier = 1.6
+	am.surface_set_material(0, mat)
+	var out: = MeshInstance3D.new()
+	out.name = "MergedCellGlow" if glow else "MergedCell"
+	out.mesh = am
+	add_child(out)
