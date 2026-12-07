@@ -86,6 +86,7 @@ func build(font_in: Font) -> void :
 		{"id": "garage", "z": -372.0, "col": Color(0.42, 0.45, 0.5), "key": "place_garage", "fac": "facade_res3", "lot": "garage"}, 
 		{"id": "shop", "z": -348.0, "col": Color(0.78, 0.35, 0.28), "key": "place_shop", "fac": "facade_com1", "lot": "shop"}, 
 		{"id": "cafe", "z": -325.0, "col": Color(0.3, 0.5, 0.45), "key": "place_cafe", "fac": "facade_old1", "lot": "cafe"}, 
+		{"id": "vipers", "z": -296.0, "col": Color(0.42, 0.16, 0.55), "key": "place_vipers", "fac": "facade_old1"}, 
 	]
 	var idx: = 0
 	for d in defs:
@@ -181,6 +182,8 @@ func build(font_in: Font) -> void :
 			var pz: float = zc + side * 7.3
 			_box(ext, Vector3(0.9, 0.55, 1.3), Vector3(78.7, 0.35, pz), Color(0.42, 0.3, 0.22), false)
 			_box(ext, Vector3(0.78, 0.3, 1.15), Vector3(78.7, 0.72, pz), Color(0.25, 0.5, 0.26), false)
+		if String(d["id"]) == "vipers":
+			_dress_vipers(ext, zc)
 		# the room lives inside this building, its front wall right behind the doorway
 		var origin: = Vector3(85.6 + ox, 0.14, zc + oz)
 		places[d["id"]] = {"origin": origin, "label": d["key"], "ext_door": Vector3(78.2 + ox, 0.2, zc + oz)}
@@ -293,6 +296,98 @@ func _clock(r: Node3D, pos: Vector3) -> void :
 	_box(r, Vector3(0.02, 0.13, 0.01), pos + Vector3(0, 0.05, 0.06), Color(0.1, 0.1, 0.1), false)
 	_box(r, Vector3(0.09, 0.02, 0.01), pos + Vector3(0.04, 0.0, 0.06), Color(0.1, 0.1, 0.1), false)
 
+func _text3d(parent: Node3D, txt: String, pos: Vector3, yaw_deg: float, px: int, col: Color) -> void :
+	var l: = Label3D.new()
+	l.text = txt
+	l.font_size = px
+	l.pixel_size = 0.0042
+	l.modulate = col
+	l.outline_size = 0
+	l.no_depth_test = false
+	l.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	l.double_sided = false
+	l.position = pos
+	l.rotation_degrees = Vector3(0, yaw_deg, 0)
+	parent.add_child(l)
+
+func _dress_vipers(ext: Node3D, zc: float) -> void :
+	# The Vipers corner: a closed purple iron shutter, the name on the wall with a
+	# rival's name struck through, graffiti, two purple cars parked on the pavement
+	# at an angle, a burned car blocking the end of the street, crates and drums.
+	var purple: = Color(0.44, 0.16, 0.58)
+	var deep: = Color(0.24, 0.08, 0.32)
+	var pale: = Color(0.72, 0.55, 0.82)
+	# closed shutter over the doorway
+	_box(ext, Vector3(0.12, 2.5, 1.92), Vector3(79.5, 1.25, zc), purple, true)
+	for i in range(9):
+		_box(ext, Vector3(0.15, 0.05, 1.92), Vector3(79.46, 0.16 + i * 0.28, zc), deep, false)
+	_box(ext, Vector3(0.16, 0.10, 1.98), Vector3(79.44, 2.52, zc), deep, false)
+	# name on the wall, and the rival's name struck out next to it
+	_text3d(ext, "VIPERS", Vector3(79.3, 3.35, zc - 1.1), -90.0, 150, pale)
+	_text3d(ext, "MARABOUT", Vector3(79.3, 3.35, zc + 2.2), -90.0, 96, Color(0.42, 0.42, 0.46))
+	_box(ext, Vector3(0.08, 0.09, 2.5), Vector3(79.24, 3.35, zc + 2.2), purple, false)
+	# neon over the door
+	_box(ext, Vector3(0.10, 0.34, 2.2), Vector3(79.35, 4.35, zc), purple, false, 2.2)
+	_box(ext, Vector3(0.14, 0.10, 2.4), Vector3(79.42, 4.55, zc), Color(0.12, 0.1, 0.14), false)
+	# graffiti: this is a gang still fighting for the block, so it is everywhere
+	var gz: = [-6.4, -4.6, -2.2, 1.9, 3.6, 5.8]
+	for k in range(gz.size()):
+		var g: = _box(ext, Vector3(0.06, 0.9 + 0.25 * (k % 3), 1.1 + 0.3 * (k % 2)), 
+			Vector3(79.62, 1.6 + 0.35 * (k % 3), zc + float(gz[k])), pale if k % 2 == 0 else purple, false)
+		g.rotation.x = 0.0
+	# two of their cars, parked at an angle on the road edge, not on the pavement
+	for side in [-1.0, 1.0]:
+		var cz: float = zc + side * 5.6
+		var yaw: float = side * 0.30
+		var rig: = Node3D.new()
+		rig.position = Vector3(71.4, 0.0, cz)
+		rig.rotation.y = yaw
+		ext.add_child(rig)
+		_box(rig, Vector3(1.86, 0.52, 4.20), Vector3(0, 0.62, 0), purple, true)
+		_box(rig, Vector3(1.72, 0.10, 4.10), Vector3(0, 0.90, 0), deep, false)
+		_box(rig, Vector3(1.62, 0.50, 2.00), Vector3(0, 1.10, 0.10), deep, true)
+		_box(rig, Vector3(1.54, 0.34, 1.86), Vector3(0, 1.13, 0.10), Color(0.10, 0.12, 0.16), false)
+		_box(rig, Vector3(1.90, 0.14, 0.24), Vector3(0, 0.62, -2.10), Color(0.9, 0.85, 0.7), false, 0.6)
+		_box(rig, Vector3(1.90, 0.12, 0.20), Vector3(0, 0.62, 2.10), Color(0.8, 0.2, 0.2), false, 0.6)
+		for w in [[-0.94, -1.42], [0.94, -1.42], [-0.94, 1.42], [0.94, 1.42]]:
+			var tyre: = CylinderMesh.new()
+			tyre.top_radius = 0.34
+			tyre.bottom_radius = 0.34
+			tyre.height = 0.24
+			var wm: = MeshInstance3D.new()
+			wm.mesh = tyre
+			wm.material_override = _m(Color(0.07, 0.07, 0.08))
+			wm.position = Vector3(float(w[0]), 0.34, float(w[1]))
+			wm.rotation.z = PI * 0.5
+			rig.add_child(wm)
+	# a burned car at the end of the street: the boundary of the block
+	var bz: float = zc - 9.6
+	_box(ext, Vector3(1.8, 0.6, 3.9), Vector3(77.2, 0.34, bz), Color(0.14, 0.13, 0.13), true)
+	_box(ext, Vector3(1.6, 0.45, 1.8), Vector3(77.2, 0.82, bz - 0.2), Color(0.1, 0.1, 0.1), true)
+	# crates, drums, a table and a plastic chair
+	_box(ext, Vector3(0.8, 0.8, 0.8), Vector3(78.6, 0.4, zc + 5.2), Color(0.45, 0.33, 0.2), true)
+	_box(ext, Vector3(0.7, 0.7, 0.7), Vector3(78.7, 1.15, zc + 5.3), Color(0.42, 0.3, 0.18), true)
+	_box(ext, Vector3(0.8, 0.8, 0.8), Vector3(78.5, 0.4, zc + 4.2), Color(0.45, 0.33, 0.2), true)
+	for side in [-1.0, 1.0]:
+		var drum: = CylinderMesh.new()
+		drum.top_radius = 0.32
+		drum.bottom_radius = 0.32
+		drum.height = 0.92
+		var dm: = MeshInstance3D.new()
+		dm.mesh = drum
+		dm.material_override = _m(Color(0.34, 0.3, 0.28))
+		dm.position = Vector3(78.9, 0.46, zc + side * 6.6)
+		ext.add_child(dm)
+	_box(ext, Vector3(0.8, 0.06, 0.8), Vector3(78.2, 0.72, zc - 2.4), Color(0.55, 0.5, 0.45), false)
+	_box(ext, Vector3(0.06, 0.7, 0.06), Vector3(78.2, 0.36, zc - 2.4), Color(0.3, 0.3, 0.3), false)
+	_box(ext, Vector3(0.5, 0.08, 0.5), Vector3(78.2, 0.45, zc - 3.1), Color(0.7, 0.7, 0.72), false)
+	_box(ext, Vector3(0.5, 0.5, 0.06), Vector3(78.2, 0.7, zc - 3.35), Color(0.7, 0.7, 0.72), false)
+	# a bulb strung between two posts, the place has a face at night too
+	_box(ext, Vector3(0.08, 2.6, 0.08), Vector3(74.6, 1.3, zc - 4.0), Color(0.25, 0.25, 0.26), false)
+	_box(ext, Vector3(0.08, 2.6, 0.08), Vector3(74.6, 1.3, zc + 4.0), Color(0.25, 0.25, 0.26), false)
+	_box(ext, Vector3(0.05, 0.05, 8.0), Vector3(74.6, 2.6, zc), Color(0.15, 0.15, 0.15), false)
+	_box(ext, Vector3(0.16, 0.2, 0.16), Vector3(74.6, 2.4, zc), Color(1.0, 0.85, 0.5), false, 1.6)
+
 func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 	var r: = Node3D.new()
 	r.position = o
@@ -322,7 +417,7 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			wall_tex = "mg:Concrete"
 			wall_uv = 0.28
 			wall_tint = Color(0.82, 0.82, 0.84)
-		"shop":
+		"shop", "vipers":
 			floor_tex = "paving"
 			floor_uv = 0.5
 			floor_tint = Color(0.92, 0.88, 0.82)

@@ -148,15 +148,27 @@ func _ready() -> void :
 			" content_scale_size=", w.content_scale_size, " mode=", w.content_scale_mode,
 			" aspect=", w.content_scale_aspect, " factor=", w.content_scale_factor,
 			" safe=", DisplayServer.get_display_safe_area())
-		for nm in ["_speed", "_hint", "_obj", "_fps_lbl", "_fps_btn", "_lang_btn", "_money"]:
+		for nm in ["_speed", "_unit", "_mode", "_stage", "_hint", "_obj", "_money", "_fps_lbl"]:
 			var n = hud.get(nm)
 			if n != null:
-				print("HUDINFO ", nm, " pos=", n.position, " size=", n.size, " global=", (n as Control).get_global_rect())
+				print("HUDINFO ", nm, " rect=", (n as Control).get_global_rect(), " min=", (n as Control).get_minimum_size(), " txt=", String(n.text).substr(0, 26))
 		var padn: = get_node_or_null("/root/Pad")
 		if padn != null and padn.has_method("_layout"):
 			print("HUDINFO pad ok")
 		if map != null:
 			print("HUDINFO map children=", map.get_child_count())
+		get_tree().quit()
+		return
+	if "--lots" in args:
+		var olds: Array = []
+		for i in range(0, 10):
+			for j in range(0, 10):
+				var d: = String(city.district_of(i, j))
+				if d == "old":
+					olds.append("%d,%d reserved=%s center=%s" % [i, j, str(city.is_reserved_lot(i, j)), str(city.lot_center(i, j))])
+		print("LOTS old_count=", olds.size())
+		for s in olds:
+			print("LOT ", s)
 		get_tree().quit()
 		return
 	if "--matinfo" in args:
@@ -245,6 +257,8 @@ func _ready() -> void :
 		await _run_perfcheck()
 	elif "--looktest" in args:
 		await _run_looktest()
+	elif "--vipersshot" in args:
+		await _run_vipersshot()
 	elif "--shopshot" in args:
 		await _run_shopshot()
 	elif "--movetest" in args:
@@ -806,6 +820,46 @@ func _run_feeltest() -> void :
 	var s0: float = absf(car.steering)
 	await _frames(30)
 	print("FEEL self_center: steer ", snappedf(rad_to_deg(s0), 0.1), "deg -> ", snappedf(rad_to_deg(absf(car.steering)), 0.1), "deg in 0.5s (wheel returns at CAR_STEER_RATE, no input spring)")
+	get_tree().quit()
+
+func _dump_left_edge(n: Node, depth: int) -> void :
+	if depth > 9:
+		return
+	if n is Control:
+		var c: = n as Control
+		var r: = c.get_global_rect()
+		if c.is_visible_in_tree() and r.position.x < 70.0 and r.size.x > 80.0:
+			var tx: = ""
+			if n is Label:
+				tx = String((n as Label).text).substr(0, 24)
+			print("LEFTEDGE ", c.get_path(), " rect=", r, " txt=", tx)
+	for ch in n.get_children():
+		_dump_left_edge(ch, depth + 1)
+
+func _run_vipersshot() -> void :
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var tries: = 0
+	while not _boot_closed and tries < 1200:
+		await _frames(1)
+		tries += 1
+	player.frozen = true
+	_dump_left_edge(get_tree().root, 0)
+	player.global_position = Vector3(62, 0.2, -303)
+	player.rotation.y = - PI * 0.5 - 0.28
+	await _frames(24)
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/shots4/vipers_wide.png")
+	player.global_position = Vector3(71, 0.2, -297)
+	player.rotation.y = - PI * 0.5 - 0.10
+	await _frames(14)
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/shots4/vipers_close.png")
+	player.global_position = Vector3(66, 0.2, -283)
+	player.rotation.y = - PI * 0.5 + 0.55
+	await _frames(14)
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/shots4/vipers_angle.png")
 	get_tree().quit()
 
 func _run_shopshot() -> void :

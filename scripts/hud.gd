@@ -51,6 +51,11 @@ func _ready() -> void :
 	_unit = _label(root, 20, Color(1, 1, 1, 0.8), Vector2(44, 94))
 	_mode = _label(root, 17, Color(0.75, 0.9, 1.0, 0.85), Vector2(44, 120))
 	_stage = _label(root, 14, Color(1, 1, 1, 0.55), Vector2(44, 144))
+	# the left column is right-aligned Arabic: pin each label to a real box that
+	# starts inside the screen so nothing can drift off the left edge
+	for l in [_speed, _unit, _mode, _stage]:
+		(l as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		(l as Label).size = Vector2(300, (l as Label).size.y)
 
 	_stamina_bg = ColorRect.new()
 	_stamina_bg.color = Color(0, 0, 0, 0.35)
@@ -93,6 +98,8 @@ func _ready() -> void :
 	_obj.custom_minimum_size = Vector2(780, 36)
 	_obj.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_money = _label(root, 19, Color(1.0, 0.88, 0.4, 0.95), Vector2(44, 194))
+	_money.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_money.size = Vector2(300, _money.size.y)
 	_hint = _label(root, 20, Color(1, 1, 1, 0.9), Vector2(40, 20))
 	_hint.custom_minimum_size = Vector2(780, 30)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
