@@ -47,7 +47,7 @@ var _assign_t: = 0.0
 func _build_avatars(n: int) -> void :
 	var cloth: = [Color(0.95, 0.5, 0.45), Color(0.5, 0.75, 0.95), Color(0.6, 0.9, 0.6), Color(0.95, 0.85, 0.45), Color(0.8, 0.6, 0.9), Color(0.9, 0.9, 0.9)]
 	for i in range(n):
-		var av: = Avatar.make(i % 2 == 1, i)
+		var av: = Avatar.make_crowd(i)
 		if av == null:
 			return
 		av.visible = false

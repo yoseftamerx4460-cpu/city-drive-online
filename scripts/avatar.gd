@@ -132,6 +132,66 @@ static func _still_pose(src: Animation) -> Animation:
 				out.track_insert_key(ti, src.track_get_key_time(i, k), src.track_get_key_value(i, k))
 	return out
 
+static func make_crowd(variant: int = 0) -> Node3D:
+	# pedestrians: the Quaternius Animated Men model main chose. It is authored
+	# 4.84 m tall (0.048 units with a 100x node scale on the armature), so it is
+	# matched to 1.78 m here, and the shirt and skin are tinted per instance.
+	var ps: PackedScene = load("res://assets/models/people/crowd_man.glb")
+	if ps == null:
+		return null
+	var root: Node3D = ps.instantiate() as Node3D
+	if root == null:
+		return null
+	var ab: AABB = _local_aabb(root, Transform3D())
+	if ab.size.y > 0.0001:
+		root.scale = Vector3.ONE * (1.78 / ab.size.y)
+	var src: AnimationPlayer = null
+	for ap0 in root.find_children("*", "AnimationPlayer", true, false):
+		src = ap0 as AnimationPlayer
+		break
+	var player: AnimationPlayer = AnimationPlayer.new()
+	player.name = "AnimPlayer"
+	root.add_child(player)
+	player.root_node = NodePath("..")
+	var lib: AnimationLibrary = AnimationLibrary.new()
+	player.add_animation_library("", lib)
+	var wanted: Dictionary = {"Man_Idle": "Idle", "Man_Walk": "Walk", "Man_Run": "Jog_Fwd"}
+	if src != null:
+		for clip in src.get_animation_list():
+			var nm: String = String(clip)
+			if nm.find("|") >= 0:
+				nm = nm.get_slice("|", 1)
+			if wanted.has(nm):
+				lib.add_animation(String(wanted[nm]), src.get_animation(clip).duplicate())
+	if lib.has_animation("Idle"):
+		player.play("Idle")
+	var shirt: Color = CROWD_SHIRTS[variant % CROWD_SHIRTS.size()]
+	var skin: Color = CROWD_SKINS[variant % CROWD_SKINS.size()]
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		var mm: MeshInstance3D = mi
+		if mm.mesh == null:
+			continue
+		for si in range(mm.mesh.get_surface_count()):
+			var mat: Material = mm.mesh.surface_get_material(si)
+			if mat == null:
+				continue
+			var nm2: String = mat.resource_name.to_lower()
+			var tint: Color = Color(0, 0, 0, 0)
+			if nm2.begins_with("shirt"):
+				tint = shirt
+			elif nm2.begins_with("skin"):
+				tint = skin
+			if tint.a <= 0.0:
+				continue
+			var sm: StandardMaterial3D = (mat as StandardMaterial3D).duplicate() if mat is StandardMaterial3D else StandardMaterial3D.new()
+			sm.albedo_color = tint
+			sm.roughness = 0.9
+			mm.set_surface_override_material(si, sm)
+	return root
+
+const CROWD_SHIRTS: Array = [Color(0.72, 0.25, 0.2), Color(0.22, 0.35, 0.6), Color(0.85, 0.76, 0.42), Color(0.3, 0.52, 0.34), Color(0.5, 0.36, 0.58), Color(0.86, 0.86, 0.83), Color(0.26, 0.27, 0.32), Color(0.74, 0.45, 0.26), Color(0.15, 0.42, 0.45), Color(0.6, 0.18, 0.35)]
+const CROWD_SKINS: Array = [Color(0.85, 0.65, 0.5), Color(0.65, 0.45, 0.3), Color(0.45, 0.3, 0.2), Color(0.92, 0.75, 0.6)]
+
 static func make_camper() -> Node3D:
 	# the player model main chose: the Camper, 31k tris, its own Walk and Run.
 	# player.gd wants clips named Idle, Walk and Jog_Fwd, so the clips are copied

@@ -185,6 +185,8 @@ func _ready() -> void :
 		await _run_playershot()
 	elif "--gunwall" in args:
 		await _run_gunwall()
+	elif "--crowdstreet" in args:
+		await _run_crowdstreet()
 	elif "--playerwalk" in args:
 		await _run_playerwalk()
 	elif "--crowdhand" in args:
@@ -2340,6 +2342,44 @@ func _run_gunwall() -> void :
 
 
 
+
+
+
+func _run_crowdstreet() -> void :
+	game_active = false
+	hud.visible = false
+	_hide_canvas(get_tree().root)
+	for k in range(8):
+		await get_tree().process_frame
+	var base: Vector3 = player.global_position + Vector3(0.0, 0.0, 8.0)
+	for i in range(4):
+		var c: Node3D = Avatar.make_crowd(i)
+		if c == null:
+			print("CROWDSTREET null ", i)
+			continue
+		add_child(c)
+		c.global_position = base + Vector3(-2.4 + 1.6 * float(i), 0.0, 0.0)
+		c.rotation = Vector3(0.0, PI, 0.0)
+		var ap: AnimationPlayer = Avatar.player_of(c)
+		print("CROWDSTREET ", i, " h=", snappedf(c.scale.y, 0.001), " clips=", ap.get_animation_list() if ap != null else [], " shirt=", Avatar.CROWD_SHIRTS[i % Avatar.CROWD_SHIRTS.size()])
+		if ap != null:
+			ap.play("Walk")
+			ap.seek(0.2 + 0.17 * float(i), true)
+	for k in range(8):
+		await get_tree().process_frame
+	var cam3: = Camera3D.new()
+	cam3.far = 400.0
+	cam3.fov = 45.0
+	add_child(cam3)
+	cam3.global_position = base + Vector3(0.0, 1.35, 3.4)
+	cam3.look_at(base + Vector3(0.0, 0.95, 0.0), Vector3.UP)
+	cam3.current = true
+	for k in range(8):
+		await get_tree().process_frame
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/crowdstreet.png")
+	print("CROWDSTREET saved")
+	get_tree().quit()
 
 func _run_playerwalk() -> void :
 	game_active = false
