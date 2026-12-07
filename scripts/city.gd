@@ -82,22 +82,22 @@ func build(seed_value: int) -> void :
 	total = GRID * PITCH + ROAD_W
 	half = total * 0.5
 	rng.seed = seed_value
-	_make_materials()
+	_step("materials", _make_materials)
 	coll = StaticBody3D.new()
 	coll.name = "CityCollision"
 	add_child(coll)
-	_ground()
-	_river()
-	_roads()
-	_markings()
-	_medians()
-	_blocks()
-	_park()
-	_mosque()
-	_streetlights()
-	_trees()
-	_parked_cars()
-	_commit()
+	_step("ground", _ground)
+	_step("river", _river)
+	_step("roads", _roads)
+	_step("markings", _markings)
+	_step("medians", _medians)
+	_step("blocks", _blocks)
+	_step("park", _park)
+	_step("mosque", _mosque)
+	_step("streetlights", _streetlights)
+	_step("trees", _trees)
+	_step("parked_cars", _parked_cars)
+	_step("commit", _commit)
 
 func setup_life(p_player: Node3D, p_car: Node3D) -> void :
 	var meshes: = {}
@@ -1247,3 +1247,9 @@ func lod_stats() -> Dictionary :
 					if idx != null:
 						kit_tris += int(idx.size() / 3)
 	return {"groups": lod_groups.size(), "kit_groups": lod_kit.size(), "kit_nodes": kit_nodes, "kit_tris": kit_tris, "shown": lod_shown.values().count(true)}
+
+
+func _step(nm: String, f: Callable) -> void :
+	var t: = Time.get_ticks_msec()
+	f.call()
+	print("CITY ", nm, " ms=", Time.get_ticks_msec() - t)

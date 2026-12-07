@@ -573,6 +573,8 @@ func _npc(parent: Node3D, place: String, id: String, local: Vector3, jacket: Col
 	props.append({"id": id, "place": place, "pos": parent.to_global(local + Vector3(0, 0, 1.0)), "label": key, "gem": gem})
 
 
+var _visited_last: = ""
+
 func inside() -> bool:
 	if player == null:
 		return false
@@ -687,6 +689,9 @@ func _process(delta: float) -> void :
 			if absf(p.x - o.x) < 5.0 and absf(p.z - o.z) < 6.0 and p.y < ROOM_H + 0.6:
 				current = String(id)
 				break
+		if current != "" and current != _visited_last:
+			Story.mark_visited(current)
+		_visited_last = current
 		for dl in door_leaves:
 			var want: bool = Vector2(p.x - (dl["pos"] as Vector3).x, p.z - (dl["pos"] as Vector3).z).length() < 2.8
 			if want != bool(dl["open"]):

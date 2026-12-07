@@ -3,6 +3,8 @@ extends Node
 
 const Data = preload("res://scripts/story_data.gd")
 const SAVE_PATH: = "user://story.json"
+const BAK_PATH: = "user://story.json.bak"
+const TMP_PATH: = "user://story.json.tmp"
 
 signal stage_changed
 signal money_changed
@@ -11,6 +13,8 @@ var stage: = 0
 var money: = Data.START_MONEY
 var unlocked: = {}
 var saved: = {}
+var visited: = {}
+var _heal: = false
 
 func _ready() -> void :
 	load_state()
@@ -110,34 +114,86 @@ func reset() -> void :
 	stage = 0
 	money = Data.START_MONEY
 	saved = {}
+	visited = {}
 	_apply_unlocks()
 	save_state()
 	stage_changed.emit()
 	money_changed.emit()
 
-func save_state(extra: = {}) -> void :
+func mark_visited(place_id: String) -> void :
+	if place_id == "" or visited.has(place_id):
+		return
+	visited[place_id] = true
+	save_state()
 
+func is_visited(place_id: String) -> bool:
+	return visited.has(place_id)
+
+func save_state(extra: = {}) -> void :
 	var d: = saved.duplicate()
 	d["stage"] = stage
 	d["money"] = money
+	d["v"] = 2
+	var vv: Array = []
+	for k in visited.keys():
+		vv.append(String(k))
+	d["visited"] = vv
 	for k in extra:
 		d[k] = extra[k]
-	var f: = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if f != null:
-		f.store_string(JSON.stringify(d))
-	saved = d
-
-func load_state() -> void :
-	if not FileAccess.file_exists(SAVE_PATH):
-		return
-	var f: = FileAccess.open(SAVE_PATH, FileAccess.READ)
+	var f: = FileAccess.open(TMP_PATH, FileAccess.WRITE)
 	if f == null:
 		return
-	var d = JSON.parse_string(f.get_as_text())
-	if typeof(d) == TYPE_DICTIONARY:
-		saved = d
-		stage = clampi(int(d.get("stage", 0)), 0, Data.STAGES.size() - 1)
-		money = int(d.get("money", Data.START_MONEY))
+	f.store_string(JSON.stringify(d))
+	f.flush()
+	f.close()
+	var dir: = DirAccess.open("user://")
+	if dir != null:
+		if FileAccess.file_exists(SAVE_PATH):
+			var old: = FileAccess.get_file_as_string(SAVE_PATH)
+			var b: = FileAccess.open(BAK_PATH, FileAccess.WRITE)
+			if b != null:
+				b.store_string(old)
+				b.flush()
+				b.close()
+			dir.remove("story.json")
+		dir.rename("story.json.tmp", "story.json")
+	saved = d
+
+func _read_save(path: String):
+	if not FileAccess.file_exists(path):
+		return null
+	var f: = FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return null
+	var txt: = f.get_as_text()
+	f.close()
+	if txt.strip_edges() == "":
+		return null
+	var d = JSON.parse_string(txt)
+	if typeof(d) != TYPE_DICTIONARY:
+		return null
+	return d
+
+func load_state() -> void :
+	var d = _read_save(SAVE_PATH)
+	if d == null:
+		d = _read_save(BAK_PATH)
+		if d != null:
+			print("SAVE recovered from backup")
+			_heal = true
+	if d == null:
+		print("SAVE none (fresh)")
+		return
+	saved = d
+	stage = clampi(int(d.get("stage", 0)), 0, Data.STAGES.size() - 1)
+	money = int(d.get("money", Data.START_MONEY))
+	visited.clear()
+	for k in d.get("visited", []):
+		visited[String(k)] = true
+	print("SAVE loaded stage=", stage, " money=", money, " visited=", visited.size(), " keys=", saved.size())
+	if _heal:
+		_heal = false
+		save_state()
 
 func saved_player_pos():
 	return _saved_vec("player_pos")

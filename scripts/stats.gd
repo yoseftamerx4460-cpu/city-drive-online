@@ -71,10 +71,17 @@ func percent(name: String) -> float:
 	return clamp(float(values.get(name, 0.0)), 0.0, 100.0)
 
 func save_state() -> void :
-	var f: = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	var f: = FileAccess.open("user://stats.json.tmp", FileAccess.WRITE)
 	if f == null:
 		return
 	f.store_string(JSON.stringify({"values": values, "xp": xp}))
+	f.flush()
+	f.close()
+	var dir: = DirAccess.open("user://")
+	if dir != null:
+		if dir.file_exists("stats.json"):
+			dir.remove("stats.json")
+		dir.rename("stats.json.tmp", "stats.json")
 
 func load_state() -> void :
 	if not FileAccess.file_exists(SAVE_PATH):

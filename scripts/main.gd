@@ -18,6 +18,7 @@ const Showroom = preload("res://scripts/showroom.gd")
 const PropsScript = preload("res://scripts/properties.gd")
 const LifeScript = preload("res://scripts/life.gd")
 const KitScript = preload("res://scripts/kit.gd")
+const BootScript = preload("res://scripts/boot_screen.gd")
 
 var city: Node3D
 var car: Node3D
@@ -35,6 +36,11 @@ var capturing: = false
 var measuring: = false
 var game_active: = false
 var _save_t: = 0.0
+var boot: CanvasLayer = null
+var _perf_t: = 0.0
+var _perf_worst: = 0.0
+var _perf_slow: = 0
+var _perf_done: = false
 
 func _ready() -> void :
 	var t_start: = Time.get_ticks_msec()
@@ -43,12 +49,17 @@ func _ready() -> void :
 	measuring = "--measure" in args
 	if capturing or measuring or "--fresh" in args:
 		Story.reset()
+	boot = BootScript.new()
+	add_child(boot)
+	await get_tree().process_frame
+	boot.step("world")
 	_setup_environment()
 	var t_env: = Time.get_ticks_msec()
 	city = CityScript.new()
 	add_child(city)
 	city.build(Spec.WORLD_SEED)
 	print("LOAD city ms=", Time.get_ticks_msec() - t_env)
+	boot.step("city")
 	_place_showroom()
 	var font: Font = load("res://assets/fonts/NotoSansArabic-Regular.ttf")
 	places = PlacesScript.new()
@@ -56,6 +67,7 @@ func _ready() -> void :
 	add_child(places)
 	places.build(font)
 	print("LOAD places ms=", Time.get_ticks_msec() - t_env)
+	boot.step("places")
 	props = PropsScript.new()
 	add_child(props)
 	props.build(font, places)
@@ -63,6 +75,7 @@ func _ready() -> void :
 	places.props_owner = props
 	props.restore(Story.saved.get("properties", {}))
 	print("boot: environment %d ms, city+places %d ms" % [t_env - t_start, Time.get_ticks_msec() - t_env])
+	boot.step("properties")
 
 	car = CarScript.new()
 	add_child(car)
@@ -104,6 +117,7 @@ func _ready() -> void :
 	fl.add_child(fr)
 	places.fade = fr
 
+	boot.step("cars and people")
 	hud = HudScript.new()
 	add_child(hud)
 	hud.car = car
@@ -113,12 +127,14 @@ func _ready() -> void :
 	add_child(map)
 	map.city = city
 	map._ensure_texture()
+	boot.step("map")
 	map.player = player
 	map.places = places
 	intro = IntroScript.new()
 	add_child(intro)
 
 	_warm_rooms()
+	boot.step("rooms")
 	player.entered_car.connect(_on_entered)
 	player.exited_car.connect(_on_exited)
 	hud.save_requested.connect( func() -> void : save_game(true))
@@ -272,9 +288,16 @@ func _ready() -> void :
 		player.frozen = true
 		await intro.play()
 		player.frozen = false
+		boot.done()
+		print("BOOT t=%d control granted (after intro)" % [Time.get_ticks_msec() - t_start])
 	else:
 		game_active = true
 		_restore()
+		boot.done()
+		print("BOOT t=%d control granted (restored save)" % [Time.get_ticks_msec() - t_start])
+	await get_tree().process_frame
+	await get_tree().process_frame
+	print("BOOT t=%d first 2 frames after control" % [Time.get_ticks_msec() - t_start])
 
 func save_game(manual: = false) -> void :
 	if player == null or car == null:
@@ -321,7 +344,10 @@ func _run_savetest() -> void :
 	get_tree().quit()
 
 func _notification(what: int) -> void :
-	if what == NOTIFICATION_WM_CLOSE_REQUEST and game_active:
+	if not game_active:
+		return
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED \
+	or what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		save_game(false)
 
 func _process(_d: float) -> void :
@@ -338,9 +364,21 @@ func _process(_d: float) -> void :
 			var need_car: = Story.need_car()
 			if flat < (10.0 if need_car else 6.0) and ( not need_car or player.in_car):
 				Story.advance()
+	if game_active and not _perf_done:
+		_perf_t += _d
+		if _d > 0.1:
+			_perf_slow += 1
+			_perf_worst = maxf(_perf_worst, _d)
+		if _perf_t >= 15.0:
+			_perf_done = true
+			var f: = FileAccess.open("user://perf.log", FileAccess.WRITE)
+			if f != null:
+				f.store_line("first15s worst_frame_ms=%d frames_over_100ms=%d" % [int(_perf_worst * 1000.0), _perf_slow])
+				f.close()
+			print("PERF first15s worst_frame_ms=", int(_perf_worst * 1000.0), " frames_over_100ms=", _perf_slow)
 	if game_active:
 		_save_t += _d
-		if _save_t >= 5.0:
+		if _save_t >= 60.0:
 			_save_t = 0.0
 			save_game(false)
 	if player != null and player.in_car and car.speed_kmh < 8.0:
