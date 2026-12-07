@@ -1039,6 +1039,28 @@ func _run_drawaudit() -> void :
 	for k in models.keys():
 		ml.append([models[k]["n"], models[k]["s"], k])
 	ml.sort_custom(func(a, b): return int(a[0]) * int(a[1]) > int(b[0]) * int(b[1]))
+	var vmod: = {}
+	var vsurf: = 0
+	for n in find_children("*", "MeshInstance3D", true, false):
+		var mi4: = n as MeshInstance3D
+		if mi4.mesh == null or not cam.is_position_in_frustum(mi4.global_position):
+			continue
+		vsurf += mi4.mesh.get_surface_count()
+		var rp4: String = mi4.mesh.resource_path
+		if rp4 == "":
+			continue
+		var f4: String = rp4.get_file().split(".")[0].left(26)
+		var d4: Dictionary = vmod.get(f4, {"n": 0, "s": 0})
+		d4["n"] = int(d4["n"]) + 1
+		d4["s"] = int(d4["s"]) + mi4.mesh.get_surface_count()
+		vmod[f4] = d4
+	var vl: = []
+	for k in vmod.keys():
+		vl.append([vmod[k]["s"], vmod[k]["n"], k])
+	vl.sort_custom(func(a, b): return int(a[0]) > int(b[0]))
+	print("AUDIT VISIBLE surfaces_total=", vsurf)
+	for i in range(min(8, vl.size())):
+		print("AUDIT vmodel surfaces=", vl[i][0], " inst=", vl[i][1], " ", vl[i][2])
 	print("AUDIT MODELS count=", ml.size())
 	for i in range(min(12, ml.size())):
 		print("AUDIT model inst=", ml[i][0], " surfaces=", ml[i][1], " calls~", int(ml[i][0]) * int(ml[i][1]), " ", ml[i][2])
@@ -1657,6 +1679,9 @@ func _run_perfcheck() -> void :
 			var l: = n as DirectionalLight3D
 			l.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 			l.directional_shadow_max_distance = 100.0
+	if "nohud" in args2:
+		for cn in find_children("*", "CanvasLayer", true, false):
+			(cn as CanvasLayer).visible = false
 	# an optional fixed camera, so two builds are measured on the same view: this
 	# camera is the one that renders, not the chase camera
 	var _mpos: = Vector3(99999, 0, 0)

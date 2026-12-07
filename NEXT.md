@@ -44,3 +44,25 @@ re-asserted before each capture because the player can drift after a teleport.
   same-scene before/after deltas only. It is not evidence about the user's
   phone. Draw calls, triangles, material instances and texture memory are the
   defensible numbers.
+
+## Draw call accounting, spawn camera (Dec 7, late)
+
+Measured with `--perfcheck pos=0,0.1,0 yaw=0` (fixed camera, low preset):
+
+- merge off: 1399 calls / 356,848 tris; merge on: 885 calls / 356,848 tris
+- visible meshes in frustum 354; their surfaces sum to 515
+- HUD hidden (`nohud` flag): 885 -> 818 calls, so all CanvasLayers together are 67
+- shadows are already off in the low preset (`_apply_quality`), so `noshadow`
+  changes nothing at spawn: the 885 is not shadow-driven
+- still unexplained: 885 calls against 515 visible surfaces + 67 HUD. Next
+  suspect is per-object passes (alpha materials, LOD/visibility) - worth
+  checking with `Performance.RENDER_TOTAL_OBJECTS_IN_FRAME` (655 at spawn)
+  before optimising anything else.
+
+Harness frame time at spawn is bimodal (262 ms and ~1240 ms for the same
+build). Do not quote milliseconds from this box. Draw calls, triangles,
+material instances and texture memory only.
+
+Branch state: clean, no half-applied change. Next up is MultiMesh for the four
+repeated car designs (vaquero 28, hyper-turbo 22, bmw 16, tesla 6 copies) and
+crowd_man, then re-measure spawn draw calls.
