@@ -870,6 +870,9 @@ func _run_vipersshot() -> void :
 		player.global_position = shot[0]
 		player.rotation.y = float(shot[1])
 		await _frames(14)
+		player.global_position = shot[0]
+		player.rotation.y = float(shot[1])
+		await _frames(3)
 		RenderingServer.force_draw(false)
 		get_viewport().get_texture().get_image().save_png("/tmp/shots4/" + String(shot[2]))
 	get_tree().quit()
@@ -895,6 +898,9 @@ func _run_marchettishot() -> void :
 		player.global_position = shot[0]
 		player.rotation.y = float(shot[1])
 		await _frames(14)
+		player.global_position = shot[0]
+		player.rotation.y = float(shot[1])
+		await _frames(3)
 		RenderingServer.force_draw(false)
 		get_viewport().get_texture().get_image().save_png("/tmp/shots4/" + String(shot[2]))
 	get_tree().quit()
