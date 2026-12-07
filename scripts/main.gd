@@ -1060,6 +1060,17 @@ func _run_redprobe() -> void :
 	print("PROBE biggest:")
 	for i3 in range(min(10, big.size())):
 		print("PROBE big", i3, " vol=", snappedf(float(big[i3][0]), 0.0), " name=", big[i3][1], " path=", big[i3][2], " size=", big[i3][3], " ctr=", big[i3][4])
+	var idx6: = 0
+	print("PROBE tail names:")
+	for n in find_children("*", "MeshInstance3D", true, false):
+		if idx6 >= 1950 and idx6 < 2010:
+			var mt: = n as MeshInstance3D
+			var mtn: = "-"
+			if mt.material_override is StandardMaterial3D:
+				var smt: = mt.material_override as StandardMaterial3D
+				mtn = str(smt.albedo_color) + " tex=" + (smt.albedo_texture.resource_path if smt.albedo_texture != null else "-")
+			print("PROBE tail", idx6, " name=", mt.name, " path=", str(mt.get_path()), " mat=", mtn, " size=", (mt.global_transform * mt.get_aabb()).size)
+		idx6 += 1
 	print("PROBE done")
 	get_tree().quit()
 
@@ -1856,6 +1867,21 @@ func _run_perfcheck() -> void :
 			var bb: = bn as MeshInstance3D
 			if bb.mesh != null and (bb.mesh is BoxMesh or String(bb.name).begins_with("MergedCell")):
 				bb.visible = false
+	for a5 in args2:
+		if a5.begins_with("hidefrom="):
+			var lo5: int = int(a5.substr(9))
+			var hi5: int = 100000
+			for a6 in args2:
+				if a6.begins_with("hideto="):
+					hi5 = int(a6.substr(7))
+			var idx5: = 0
+			var h5: = 0
+			for nn5 in find_children("*", "MeshInstance3D", true, false):
+				if idx5 >= lo5 and idx5 < hi5:
+					(nn5 as MeshInstance3D).visible = false
+					h5 += 1
+				idx5 += 1
+			print("HIDEMESH range ", lo5, "-", hi5, " hid=", h5, " of=", idx5)
 	if "hidebig" in args2:
 		var hb: = 0
 		for nn2 in find_children("*", "MeshInstance3D", true, false):
@@ -3488,6 +3514,17 @@ func _run_probe() -> void :
 	print("PROBE biggest:")
 	for i3 in range(min(10, big.size())):
 		print("PROBE big", i3, " vol=", snappedf(float(big[i3][0]), 0.0), " name=", big[i3][1], " path=", big[i3][2], " size=", big[i3][3], " ctr=", big[i3][4])
+	var idx6: = 0
+	print("PROBE tail names:")
+	for n in find_children("*", "MeshInstance3D", true, false):
+		if idx6 >= 1950 and idx6 < 2010:
+			var mt: = n as MeshInstance3D
+			var mtn: = "-"
+			if mt.material_override is StandardMaterial3D:
+				var smt: = mt.material_override as StandardMaterial3D
+				mtn = str(smt.albedo_color) + " tex=" + (smt.albedo_texture.resource_path if smt.albedo_texture != null else "-")
+			print("PROBE tail", idx6, " name=", mt.name, " path=", str(mt.get_path()), " mat=", mtn, " size=", (mt.global_transform * mt.get_aabb()).size)
+		idx6 += 1
 	print("PROBE done")
 	get_tree().quit()
 
