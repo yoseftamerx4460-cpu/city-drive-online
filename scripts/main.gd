@@ -860,9 +860,10 @@ func _run_vipersshot() -> void :
 	await _frames(14)
 	RenderingServer.force_draw(false)
 	get_viewport().get_texture().get_image().save_png("/tmp/shots4/vipers_angle.png")
-	for shot in [[Vector3(81.2, 0.2, -296.0), - PI * 0.5, "vipers_in.png"],
-			[Vector3(88.6, 0.2, -293.8), - 0.18, "vipers_in2.png"],
-			[Vector3(85.5, 0.2, -299.0), - 1.41, "vipers_in3.png"]]:
+	for shot in [[Vector3(81.2, 0.2, -296.0), - 1.571, "vipers_in.png"],
+			[Vector3(85.0, 0.2, -297.0), - 1.07, "vipers_in2.png"],
+			[Vector3(82.9, 0.2, -292.1), - 1.571, "vipers_in3.png"],
+			[Vector3(85.0, 0.2, -297.0), - 1.45, "vipers_in4.png"]]:
 		player.global_position = shot[0]
 		player.rotation.y = float(shot[1])
 		await _frames(14)

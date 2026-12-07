@@ -425,7 +425,14 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			wall_tex = "mg:Concrete"
 			wall_uv = 0.28
 			wall_tint = Color(0.82, 0.82, 0.84)
-		"shop", "vipers":
+		"vipers":
+			floor_tex = "mg:Concrete"
+			floor_uv = 0.34
+			floor_tint = Color(0.62, 0.58, 0.56)
+			wall_tint = Color(0.78, 0.74, 0.7)
+			wains = "mg:RedBrick"
+			wains_tint = Color(0.8, 0.74, 0.72)
+		"shop":
 			floor_tex = "paving"
 			floor_uv = 0.5
 			floor_tint = Color(0.92, 0.88, 0.82)
@@ -596,7 +603,7 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			_prop(r, id, "box", Vector3(0.0, 1.05, -3.4), Color(1.0, 0.85, 0.2), 1.0, "prop_box")
 		"vipers":
 			# dark ceiling: the only light in here is one pendant over the middle
-			_box(r, Vector3(ROOM_X - 0.1, 0.08, ROOM_Z - 0.1), Vector3(0, ROOM_H - 0.06, 0), Color(0.15, 0.14, 0.17))
+			_tbox(r, Vector3(ROOM_X - 0.1, 0.08, ROOM_Z - 0.1), Vector3(0, ROOM_H - 0.06, 0), "mg:Concrete", 0.2, Color(0.22, 0.2, 0.24))
 			_box(r, Vector3(0.04, 0.55, 0.04), Vector3(0, ROOM_H - 0.30, 1.2), Color(0.12, 0.12, 0.13), false)
 			var shade: = CylinderMesh.new()
 			shade.top_radius = 0.08
@@ -604,7 +611,7 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			shade.height = 0.24
 			var sm: = MeshInstance3D.new()
 			sm.mesh = shade
-			sm.material_override = _m(Color(0.24, 0.18, 0.16))
+			sm.material_override = _texmat("metal", 1.2, Color(0.5, 0.44, 0.4))
 			sm.position = Vector3(0, ROOM_H - 0.60, 1.2)
 			r.add_child(sm)
 			var bulb: = SphereMesh.new()
@@ -615,69 +622,101 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			bmi.material_override = _m(Color(1.0, 0.88, 0.62), 2.6)
 			bmi.position = Vector3(0, ROOM_H - 0.70, 1.2)
 			r.add_child(bmi)
-			# the counter is a barricade now, with the takings behind it
+			# the counter is a barricade now: panelled front, metal top, cash on it
 			_tbox(r, Vector3(6.4, 0.98, 0.9), Vector3(0.0, 0.49, -2.6), "shopfront", 0.7, Color(0.34, 0.18, 0.44))
-			_box(r, Vector3(6.5, 0.07, 1.0), Vector3(0.0, 1.01, -2.6), Color(0.32, 0.31, 0.34))
+			_tbox(r, Vector3(6.5, 0.07, 1.0), Vector3(0.0, 1.01, -2.6), "metal", 0.9, Color(0.72, 0.72, 0.74))
 			_box(r, Vector3(6.2, 0.08, 0.06), Vector3(0.0, 0.94, -2.14), Color(0.5, 0.42, 0.55), false)
+			_tbox(r, Vector3(6.3, 0.14, 0.06), Vector3(0.0, 0.10, -2.14), "metal", 1.0, Color(0.4, 0.4, 0.42), false)
 			for bx in [-2.2, -0.6, 1.0, 2.6]:
-				_box(r, Vector3(0.5, 0.34, 0.42), Vector3(bx, 1.22, -2.6), Color(0.22, 0.2, 0.24), false)
-			# bare shelves on the back wall, one leaning out of its bracket
+				_tbox(r, Vector3(0.5, 0.34, 0.42), Vector3(bx, 1.22, -2.6), "shopfront", 2.0, Color(0.62, 0.5, 0.36), false)
+			_tbox(r, Vector3(0.44, 0.16, 0.34), Vector3(-1.4, 1.13, -2.55), "paint", 1.4, Color(0.75, 0.72, 0.5), false)
+			# bare shelves on the back wall, on real brackets, one leaning out
 			for sy in [1.15, 1.75, 2.35]:
-				_box(r, Vector3(5.4, 0.06, 0.55), Vector3(-0.6, sy, -4.55), Color(0.42, 0.33, 0.24))
-				_box(r, Vector3(5.4, 0.5, 0.05), Vector3(-0.6, sy + 0.28, -4.8), Color(0.3, 0.26, 0.2), false)
-			var lean: = _box(r, Vector3(0.9, 0.05, 0.45), Vector3(2.7, 1.55, -4.42), Color(0.4, 0.31, 0.22), false)
+				_tbox(r, Vector3(5.4, 0.06, 0.55), Vector3(-0.6, sy, -4.55), "shopfront", 1.1, Color(0.58, 0.46, 0.32))
+				_tbox(r, Vector3(5.4, 0.5, 0.05), Vector3(-0.6, sy + 0.28, -4.8), "shopfront", 1.4, Color(0.4, 0.34, 0.26), false)
+				for bxx in [-3.1, -0.6, 1.9]:
+					_box(r, Vector3(0.05, 0.30, 0.42), Vector3(bxx, sy - 0.16, -4.7), Color(0.28, 0.28, 0.3), false)
+			var lean: = _tbox(r, Vector3(0.9, 0.05, 0.45), Vector3(2.7, 1.55, -4.42), "shopfront", 1.4, Color(0.5, 0.4, 0.28), false)
 			lean.rotation.z = 0.26
-			# the safe, back left, half behind a stack of crates
-			_box(r, Vector3(0.92, 1.0, 0.8), Vector3(-3.55, 0.5, -3.35), Color(0.26, 0.27, 0.29))
-			_box(r, Vector3(0.68, 0.68, 0.05), Vector3(-3.55, 0.54, -2.94), Color(0.17, 0.18, 0.2), false)
-			_box(r, Vector3(0.09, 0.36, 0.07), Vector3(-3.85, 0.54, -2.92), Color(0.78, 0.72, 0.42), false, 0.5)
-			_box(r, Vector3(0.2, 0.13, 0.05), Vector3(-3.28, 0.78, -2.92), Color(0.62, 0.62, 0.64), false)
-			_box(r, Vector3(0.12, 0.12, 0.05), Vector3(-3.28, 0.56, -2.92), Color(0.7, 0.2, 0.2), false, 0.6)
-			_box(r, Vector3(0.9, 0.9, 0.9), Vector3(3.3, 0.45, -4.0), Color(0.44, 0.32, 0.2))
-			_box(r, Vector3(0.8, 0.8, 0.8), Vector3(3.4, 1.3, -4.1), Color(0.4, 0.29, 0.18))
-			_box(r, Vector3(0.7, 0.7, 0.7), Vector3(3.25, 2.0, -4.05), Color(0.42, 0.3, 0.19))
-			# a mattress in the far corner, a heater, a fire barrel, a chair on its side
-			_box(r, Vector3(1.9, 0.18, 0.95), Vector3(-3.5, 0.09, -3.9), Color(0.3, 0.26, 0.3))
-			_box(r, Vector3(0.7, 0.12, 0.4), Vector3(-4.1, 0.24, -4.0), Color(0.62, 0.58, 0.5), false)
+			_tbox(r, Vector3(0.34, 0.3, 0.3), Vector3(-2.6, 1.33, -4.5), "shopfront", 2.2, Color(0.66, 0.54, 0.4), false)
+			_tbox(r, Vector3(0.42, 0.14, 0.3), Vector3(-1.1, 1.25, -4.5), "paint", 1.2, Color(0.5, 0.46, 0.42), false)
+			_tbox(r, Vector3(0.5, 0.36, 0.34), Vector3(1.2, 1.9, -4.5), "shopfront", 2.0, Color(0.6, 0.48, 0.34), false)
+			# the safe, out where the room can see it, beside the counter
+			_tbox(r, Vector3(0.92, 1.05, 0.82), Vector3(4.35, 0.52, 0.55), "metal", 1.1, Color(0.55, 0.56, 0.6))
+			_box(r, Vector3(0.7, 0.7, 0.05), Vector3(4.35, 0.56, 0.97), Color(0.3, 0.31, 0.34), false)
+			_box(r, Vector3(0.09, 0.38, 0.07), Vector3(4.05, 0.56, 0.99), Color(0.78, 0.72, 0.42), false, 0.5)
+			_box(r, Vector3(0.2, 0.13, 0.05), Vector3(4.63, 0.8, 0.99), Color(0.62, 0.62, 0.64), false)
+			_box(r, Vector3(0.12, 0.12, 0.05), Vector3(4.63, 0.58, 0.99), Color(0.7, 0.2, 0.2), false, 0.6)
+			_tbox(r, Vector3(0.9, 0.9, 0.9), Vector3(3.3, 0.45, -4.0), "shopfront", 1.2, Color(0.6, 0.48, 0.34))
+			_tbox(r, Vector3(0.8, 0.8, 0.8), Vector3(3.4, 1.3, -4.1), "shopfront", 1.4, Color(0.54, 0.42, 0.3))
+			_tbox(r, Vector3(0.7, 0.7, 0.7), Vector3(3.25, 2.0, -4.05), "shopfront", 1.6, Color(0.58, 0.46, 0.32))
+			# the mattress corner, a heater, a chair on its side, cables
+			_tbox(r, Vector3(1.9, 0.18, 0.95), Vector3(-3.5, 0.09, -3.9), "paint", 0.9, Color(0.44, 0.42, 0.48))
+			_tbox(r, Vector3(0.7, 0.12, 0.4), Vector3(-4.1, 0.24, -4.0), "paint", 1.2, Color(0.7, 0.68, 0.62), false)
 			_box(r, Vector3(0.42, 0.5, 0.3), Vector3(-5.4, 0.25, -1.6), Color(0.34, 0.34, 0.36))
 			_box(r, Vector3(0.34, 0.30, 0.03), Vector3(-5.4, 0.30, -1.44), Color(1.0, 0.45, 0.2), false, 1.6)
-			var barrel: = CylinderMesh.new()
-			barrel.top_radius = 0.34
-			barrel.bottom_radius = 0.34
-			barrel.height = 0.9
-			var bm: = MeshInstance3D.new()
-			bm.mesh = barrel
-			bm.material_override = _m(Color(0.22, 0.2, 0.19))
-			bm.position = Vector3(4.3, 0.45, 1.9)
-			r.add_child(bm)
-			_box(r, Vector3(0.5, 0.06, 0.5), Vector3(4.3, 0.9, 1.9), Color(1.0, 0.5, 0.18), false, 1.8)
 			var chair: = Node3D.new()
 			chair.position = Vector3(-1.6, 0.24, 0.6)
 			chair.rotation = Vector3(0, 0.7, PI * 0.5)
 			r.add_child(chair)
-			_box(chair, Vector3(0.46, 0.06, 0.46), Vector3(0, 0, 0), Color(0.66, 0.66, 0.68), false)
-			_box(chair, Vector3(0.06, 0.46, 0.46), Vector3(-0.2, 0.24, 0), Color(0.6, 0.6, 0.62), false)
-			# cables along the floor and their jackets on the wall
+			_tbox(chair, Vector3(0.46, 0.06, 0.46), Vector3(0, 0, 0), "shopfront", 2.0, Color(0.5, 0.42, 0.3), false)
+			_tbox(chair, Vector3(0.06, 0.46, 0.46), Vector3(-0.2, 0.24, 0), "shopfront", 2.0, Color(0.46, 0.38, 0.28), false)
 			for cy in [0.03, 0.05]:
 				_box(r, Vector3(4.2, 0.03, 0.05), Vector3(1.2, cy, -3.4 + cy * 6.0), Color(0.1, 0.1, 0.11), false)
 			_box(r, Vector3(0.05, 0.03, 3.0), Vector3(-4.2, 0.04, -2.2), Color(0.1, 0.1, 0.11), false)
 			for jx in [-3.4, -2.7, -2.0]:
-				_box(r, Vector3(0.6, 0.85, 0.12), Vector3(jx, 1.9, -4.72), Color(0.24, 0.13, 0.34), false)
-			_box(r, Vector3(0.8, 0.3, 0.45), Vector3(0.9, 0.15, -1.2), Color(0.2, 0.18, 0.22))
-			# framed boards on the wall instead of flat posters: backing, frame, shadow
-			for bd in [[Vector3(4.86, 1.85, -3.0), 0.6, 0.85], [Vector3(4.86, 1.85, -0.5), 0.6, 0.85],
-					[Vector3(4.86, 1.85, 2.0), 0.6, 0.85], [Vector3(4.86, 1.85, 3.8), 0.6, 0.85]]:
+				_tbox(r, Vector3(0.6, 0.85, 0.12), Vector3(jx, 1.9, -4.72), "paint", 1.6, Color(0.3, 0.16, 0.4), false)
+			_tbox(r, Vector3(0.8, 0.3, 0.45), Vector3(0.9, 0.15, -1.2), "paint", 1.4, Color(0.24, 0.2, 0.26))
+			# the fire barrel: charred rim, burning inside, a warm glow on the wall
+			var barrel: = CylinderMesh.new()
+			barrel.top_radius = 0.34
+			barrel.bottom_radius = 0.34
+			barrel.height = 0.9
+			barrel.radial_segments = 20
+			var bm: = MeshInstance3D.new()
+			bm.mesh = barrel
+			bm.material_override = _texmat("metal", 2.2, Color(0.34, 0.31, 0.3))
+			bm.position = Vector3(4.1, 0.45, 1.9)
+			r.add_child(bm)
+			_box(r, Vector3(0.62, 0.04, 0.62), Vector3(4.1, 0.88, 1.9), Color(0.08, 0.07, 0.07), false)
+			for fl in [[0.30, 0.42, Vector3(4.1, 0.98, 1.9)], [0.18, 0.30, Vector3(3.98, 0.94, 1.82)],
+					[0.14, 0.26, Vector3(4.24, 0.92, 1.99)], [0.10, 0.20, Vector3(4.05, 0.9, 2.04)]]:
+				var cone: = CylinderMesh.new()
+				cone.top_radius = 0.01
+				cone.bottom_radius = float(fl[0])
+				cone.height = float(fl[1])
+				cone.radial_segments = 8
+				var cm: = MeshInstance3D.new()
+				cm.mesh = cone
+				cm.material_override = _m(Color(1.0, 0.52, 0.14), 2.4)
+				cm.position = fl[2]
+				r.add_child(cm)
+			var fl_light: = OmniLight3D.new()
+			fl_light.position = Vector3(4.1, 1.15, 1.9)
+			fl_light.omni_range = 6.0
+			fl_light.light_energy = 1.1
+			fl_light.light_color = Color(1.0, 0.55, 0.22)
+			r.add_child(fl_light)
+			# framed boards on the wall: backing, frame, a plate inside with its own tone
+			for bd in [[Vector3(4.86, 1.85, -3.0), Color(0.42, 0.2, 0.54), Color(0.62, 0.42, 0.72)],
+					[Vector3(4.86, 1.85, -0.5), Color(0.3, 0.34, 0.5), Color(0.55, 0.6, 0.72)],
+					[Vector3(4.86, 1.85, 2.0), Color(0.5, 0.24, 0.3), Color(0.68, 0.45, 0.42)],
+					[Vector3(4.86, 1.85, 3.8), Color(0.32, 0.3, 0.34), Color(0.6, 0.56, 0.5)]]:
 				var bp: Vector3 = bd[0]
-				_box(r, Vector3(0.03, 0.98, 0.72), Vector3(bp.x + 0.02, bp.y, bp.z), Color(0.12, 0.1, 0.14), false)
-				_box(r, Vector3(0.05, 0.86, 0.60), Vector3(bp.x, bp.y, bp.z), Color(0.5, 0.26, 0.62), false)
-			_box(r, Vector3(0.03, 0.98, 0.72), Vector3(-4.88, 1.9, -2.2), Color(0.12, 0.1, 0.14), false)
-			_box(r, Vector3(0.05, 0.86, 0.60), Vector3(-4.90, 1.9, -2.2), Color(0.42, 0.2, 0.56), false)
-			# a table with two chairs, and the crew's colours on the wall
-			_box(r, Vector3(1.3, 0.07, 0.9), Vector3(-2.8, 0.74, -1.2), Color(0.4, 0.3, 0.2), false)
+				_box(r, Vector3(0.03, 0.98, 0.72), Vector3(bp.x + 0.02, bp.y, bp.z), Color(0.1, 0.09, 0.12), false)
+				_tbox(r, Vector3(0.05, 0.86, 0.60), Vector3(bp.x, bp.y, bp.z), "paint", 1.1, bd[1], false)
+				_tbox(r, Vector3(0.03, 0.5, 0.34), Vector3(bp.x - 0.04, bp.y + 0.05, bp.z), "paint", 2.0, bd[2], false)
+			_box(r, Vector3(0.03, 0.98, 0.72), Vector3(-4.88, 1.9, -2.2), Color(0.1, 0.09, 0.12), false)
+			_tbox(r, Vector3(0.05, 0.86, 0.60), Vector3(-4.90, 1.9, -2.2), "paint", 1.1, Color(0.4, 0.2, 0.52), false)
+			# the wall the door faces: a map, a table and two chairs, a duffel
+			_tbox(r, Vector3(2.2, 1.2, 0.06), Vector3(1.6, 1.95, -4.86), "paint", 0.9, Color(0.66, 0.62, 0.5), false)
+			_box(r, Vector3(2.34, 1.34, 0.03), Vector3(1.6, 1.95, -4.9), Color(0.14, 0.12, 0.12), false)
+			_tbox(r, Vector3(1.3, 0.07, 0.9), Vector3(-2.8, 0.74, -1.2), "shopfront", 1.4, Color(0.5, 0.4, 0.3), false)
 			for lx in [-3.3, -2.3]:
 				_box(r, Vector3(0.07, 0.72, 0.07), Vector3(lx, 0.36, -1.2), Color(0.28, 0.26, 0.24), false)
-			_box(r, Vector3(0.5, 0.5, 0.5), Vector3(-3.6, 0.25, -1.6), Color(0.72, 0.72, 0.74), false)
-			_box(r, Vector3(0.5, 0.5, 0.5), Vector3(-2.0, 0.25, -0.7), Color(0.72, 0.72, 0.74), false)
+			_tbox(r, Vector3(0.5, 0.5, 0.5), Vector3(-3.6, 0.25, -1.6), "shopfront", 2.0, Color(0.44, 0.36, 0.26), false)
+			_tbox(r, Vector3(0.5, 0.5, 0.5), Vector3(-2.0, 0.25, -0.7), "shopfront", 2.0, Color(0.44, 0.36, 0.26), false)
+			_tbox(r, Vector3(0.7, 0.32, 0.36), Vector3(2.6, 0.16, 0.9), "paint", 1.2, Color(0.22, 0.2, 0.24))
 		"shop":
 			# counter: panelled front, metal top, a lip and a till
 			_tbox(r, Vector3(6.0, 0.92, 0.85), Vector3(0.0, 0.46, -2.8), "shopfront", 0.7, Color(0.85, 0.86, 0.92))
