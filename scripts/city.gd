@@ -101,6 +101,7 @@ func build(seed_value: int) -> void :
 	_step("streetlights", _streetlights)
 	_step("trees", _trees)
 	_step("parked_cars", _parked_cars)
+	_step("shadows", _shadows)
 	_step("commit", _commit)
 
 func setup_life(p_player: Node3D, p_car: Node3D) -> void :
@@ -483,7 +484,7 @@ func _facade_for(district: String, r: RandomNumberGenerator, _floors: int) -> St
 			var opts: Array = ["facade_glass", "facade_glass2", "facade_glass3", "facade_tower"]
 			return String(opts[r.randi_range(0, opts.size() - 1)])
 		D_RES:
-			var opts: Array = ["facade_res1", "facade_res2", "facade_res3", "facade_concrete"]
+			var opts: Array = ["facade_res1", "facade_res2", "facade_res3", "facade_res1"]
 			return String(opts[r.randi_range(0, opts.size() - 1)])
 		D_OLD:
 			return "facade_old1" if r.randf() < 0.5 else "facade_old2"
@@ -820,7 +821,13 @@ func _streetlights() -> void :
 		var x: = road_x(k)
 		_pole(Vector3(x, 0.0, 0), 0)
 
+func _shadows() -> void :
+	var sh: Node3D = (load("res://scripts/shadows.gd") as GDScript).new()
+	sh.name = "Shadows"
+	add_child(sh)
+
 func _pole(p: Vector3, dir: int) -> void :
+	Blob.register_static(p, 0.55, 0.55)
 	add_box("metal", Vector3(p.x, 3.4, p.z), Vector3(0.18, 6.8, 0.18), 2.0, true)
 	if dir != 0:
 		add_box("metal", Vector3(p.x + float(dir) * 0.9, 6.7, p.z), Vector3(1.8, 0.12, 0.12), 2.0, true)
@@ -860,7 +867,7 @@ func _tree_multimesh(mesh: Mesh, spots: Array, base_scale: float) -> void :
 		mm.instance_count = chunk.size()
 		for i in range(chunk.size()):
 			var p: Vector3 = chunk[i]
-			var sc: float = base_scale * rng.randf_range(0.85, 1.25)
+			var sc: float = base_scale * rng.randf_range(0.9, 1.15)
 			var b: = Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc, sc))
 			mm.set_instance_transform(i, Transform3D(b, p))
 		var mmi: = MultiMeshInstance3D.new()
@@ -870,19 +877,10 @@ func _tree_multimesh(mesh: Mesh, spots: Array, base_scale: float) -> void :
 		mmi.visibility_range_end_margin = 20.0
 		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		add_child(mmi)
-		var bmm: = MultiMesh.new()
-		bmm.transform_format = MultiMesh.TRANSFORM_3D
-		bmm.mesh = Blob.mesh(2.0, 2.0, 0.4)
-		bmm.instance_count = chunk.size()
 		for bi in range(chunk.size()):
 			var bp: Vector3 = chunk[bi]
-			bmm.set_instance_transform(bi, Transform3D(Basis(), bp + Vector3(0, 0.035, 0)))
-		var bmi: = MultiMeshInstance3D.new()
-		bmi.name = "BlobTrees"
-		bmi.multimesh = bmm
-		bmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		bmi.visibility_range_end = VIS_TREE
-		add_child(bmi)
+			var bsc: float = base_scale * rng.randf_range(0.9, 1.15)
+			Blob.register_static(bp, 1.75 * bsc, 1.75 * bsc)
 		if foliage_mm == null:
 			foliage_mm = mmi
 
@@ -933,10 +931,10 @@ func _gen_tree(h: float, spread: float, leaf: Color, leaf2: Color) -> ArrayMesh 
 	var trunk: = CylinderMesh.new()
 	trunk.top_radius = 0.035 * h
 	trunk.bottom_radius = 0.055 * h
-	trunk.height = h * 0.55
+	trunk.height = h * 0.62
 	trunk.radial_segments = 6
-	parts.append([trunk, Transform3D(Basis(), Vector3(0, h * 0.275, 0)), Color(0.29, 0.2, 0.13)])
-	var blobs: = [[Vector3(0.0, h * 0.64, 0.0), 0.55], [Vector3(0.32 * spread, h * 0.5, 0.12 * spread), 0.4], [Vector3(-0.28 * spread, h * 0.76, -0.16 * spread), 0.34], [Vector3(0.06 * spread, h * 0.9, 0.04 * spread), 0.27]]
+	parts.append([trunk, Transform3D(Basis(), Vector3(0, h * 0.31, 0)), Color(0.29, 0.2, 0.13)])
+	var blobs: = [[Vector3(0.0, h * 0.68, 0.0), 0.55], [Vector3(0.30 * spread, h * 0.60, 0.12 * spread), 0.42], [Vector3(-0.28 * spread, h * 0.74, -0.16 * spread), 0.38], [Vector3(0.05 * spread, h * 0.84, 0.04 * spread), 0.28]]
 	var cols: = [leaf, leaf2, leaf, leaf2]
 	for j in blobs.size():
 		var sp: = SphereMesh.new()
@@ -986,8 +984,8 @@ func in_showroom_site(p: Vector3) -> bool:
 	return false
 
 func _trees() -> void :
-	var leaf_mesh: Mesh = _gen_tree(6.2, 2.5, Color(0.15, 0.33, 0.11), Color(0.21, 0.41, 0.15))
-	var fat_mesh: Mesh = _gen_tree(7.4, 3.3, Color(0.19, 0.38, 0.13), Color(0.25, 0.46, 0.17))
+	var leaf_mesh: Mesh = _gen_tree(6.2, 3.1, Color(0.15, 0.33, 0.11), Color(0.21, 0.41, 0.15))
+	var fat_mesh: Mesh = _gen_tree(7.4, 3.9, Color(0.19, 0.38, 0.13), Color(0.25, 0.46, 0.17))
 	var palm_mesh: Mesh = _recolor_tree(_glb_first_mesh("res://assets/models/tree_palmTall.glb"), Color(0.24, 0.45, 0.14))
 	var spots: Array = []
 	for i in range(GRID):
@@ -1071,6 +1069,7 @@ func _parked_cars() -> void :
 					by_model[rkey] = []
 				by_model[rkey].append(Transform3D(Basis(Vector3.UP, yaw), pos))
 				bodies.append([pos, yaw, _region_of(pos)])
+				Blob.register_static(pos, 2.2, 0.95, yaw)
 	for rkey in by_model.keys():
 		var model: String = String(rkey).split("@")[0]
 		var mesh: Mesh = load("res://assets/models/tevy/flat_%s_lod2.res" % model)

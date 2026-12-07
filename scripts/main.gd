@@ -997,6 +997,31 @@ func _run_startprobe() -> void :
 	for i2 in range(min(8, cont.size())):
 		print("START cont", i2, " vol=", snappedf(float(cont[i2][0]), 0.0), " name=", cont[i2][1], " path=", cont[i2][2], " size=", cont[i2][3])
 	await _frames(8)
+	for a7 in OS.get_cmdline_user_args():
+		if a7.begins_with("pick="):
+			var pp: = a7.substr(5).split(",")
+			var cam7: = get_viewport().get_camera_3d()
+			var o7: = cam7.project_ray_origin(Vector2(float(pp[0]), float(pp[1])))
+			var d7: = cam7.project_ray_normal(Vector2(float(pp[0]), float(pp[1])))
+			var found: Array = []
+			for mn7 in find_children("*", "MeshInstance3D", true, false):
+				var mi7: = mn7 as MeshInstance3D
+				if mi7.mesh == null or not mi7.is_visible_in_tree():
+					continue
+				var ab7: AABB = mi7.global_transform * mi7.get_aabb()
+				var hp: Variant = ab7.intersects_ray(o7, d7)
+				if hp == null:
+					continue
+				var texp: = ""
+				if mi7.mesh.get_surface_count() > 0:
+					var mp: = mi7.mesh.surface_get_material(0)
+					if mp is StandardMaterial3D and (mp as StandardMaterial3D).albedo_texture != null:
+						texp = (mp as StandardMaterial3D).albedo_texture.resource_path
+				found.append([o7.distance_to(hp as Vector3), String(mi7.name), ab7.size, ab7.position, texp])
+			found.sort_custom(func(a, b): return a[0] < b[0])
+			print("PICK hits=", found.size(), " at=", pp)
+			for k7 in range(mini(8, found.size())):
+				print("PICK ", k7, " ", found[k7])
 	RenderingServer.force_draw(false)
 	get_viewport().get_texture().get_image().save_png("/tmp/shots4/start_view.png")
 	print("START done")
@@ -1913,6 +1938,33 @@ func _run_perfcheck() -> void :
 					h5 += 1
 				idx5 += 1
 			print("HIDEMESH range ", lo5, "-", hi5, " hid=", h5, " of=", idx5)
+	for a7 in args2:
+		if a7.begins_with("pick="):
+			var parts: = a7.substr(5).split(",")
+			var px: = float(parts[0])
+			var py: = float(parts[1])
+			var cam7: = get_viewport().get_camera_3d()
+			var vsz: = get_viewport().get_visible_rect().size
+			var o7: = cam7.project_ray_origin(Vector2(px, py))
+			var d7: = cam7.project_ray_normal(Vector2(px, py))
+			var found: Array = []
+			for mn7 in find_children("*", "MeshInstance3D", true, false):
+				var mi7: = mn7 as MeshInstance3D
+				if mi7.mesh == null or not mi7.is_visible_in_tree():
+					continue
+				var ab7: AABB = mi7.global_transform * mi7.get_aabb()
+				var hp: Variant = ab7.intersects_ray(o7, d7)
+				if hp == null:
+					continue
+				var texp: = ""
+				var mp: = mi7.mesh.surface_get_material(0) if mi7.mesh.get_surface_count() > 0 else null
+				if mp is StandardMaterial3D and (mp as StandardMaterial3D).albedo_texture != null:
+					texp = (mp as StandardMaterial3D).albedo_texture.resource_path
+				found.append([o7.distance_to(hp as Vector3), String(mi7.name), ab7.size, ab7.position, texp])
+			found.sort_custom(func(a, b): return a[0] < b[0])
+			print("PICK viewport=", vsz, " hits=", found.size())
+			for k7 in range(mini(8, found.size())):
+				print("PICK ", k7, " ", found[k7])
 	if "hidebig" in args2:
 		var hb: = 0
 		for nn2 in find_children("*", "MeshInstance3D", true, false):

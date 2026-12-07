@@ -1,7 +1,6 @@
 extends VehicleBody3D
 
 const Blob = preload("res://scripts/blob.gd")
-var _blob: MeshInstance3D = null
 
 const CarReg = preload("res://scripts/car_registry.gd")
 
@@ -45,8 +44,7 @@ func _ready() -> void :
 	_build_body()
 	_build_wheels()
 	_build_driver()
-	_blob = Blob.ground_disc(2.5, 1.2, 0.45)
-	add_child(_blob)
+	Blob.register(self, 2.2, 0.95)
 
 func _mat(col: Color, rough: float, metal: float, alpha: = 1.0) -> StandardMaterial3D:
 	var m: = StandardMaterial3D.new()
@@ -224,9 +222,6 @@ func drive_force(speed: float) -> float:
 
 	var ratio: float = clamp(speed / Spec.CAR_TOP_SPEED, 0.0, 1.0)
 	return Spec.CAR_PEAK_DRIVE_FORCE * max(0.0, 1.0 - pow(ratio, 6.0))
-
-func _process(_delta: float) -> void :
-	Blob.pin_ground(_blob, global_position, rotation.y, get_rid())
 
 func _physics_process(delta: float) -> void :
 	_vendor_wheel_tick(delta)

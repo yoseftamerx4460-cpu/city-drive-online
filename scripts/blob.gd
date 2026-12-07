@@ -5,6 +5,17 @@ extends RefCounted
 ## out fully transparent on this render path, and vertex alpha did too. Two
 ## rings of decreasing opacity give a soft edge with plain blended materials.
 
+## Everything that needs a ground shadow registers here; one manager node
+## instances them into a handful of draws instead of one draw per prop.
+static var dyn: Array = []
+static var statics: Array = []
+
+static func register(n: Node3D, rx: float, rz: float) -> void :
+	dyn.append({"n": n, "rx": rx, "rz": rz})
+
+static func register_static(p: Vector3, rx: float, rz: float, yaw: float = 0.0) -> void :
+	statics.append({"p": p, "rx": rx, "rz": rz, "yaw": yaw})
+
 static func _mat(alpha: float) -> StandardMaterial3D :
 	var m: = StandardMaterial3D.new()
 	m.albedo_color = Color(0.0, 0.0, 0.0, alpha)
@@ -56,6 +67,16 @@ static func _push(m: ArrayMesh, vs: PackedVector3Array, idx: PackedInt32Array, a
 	arr[Mesh.ARRAY_INDEX] = idx
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	m.surface_set_material(m.get_surface_count() - 1, _mat(alpha))
+
+## One band of the blob: an annulus of unit radius from inner to outer, so a
+## single instance transform can stretch it to any ellipse.
+static func band(inner: float, outer: float, alpha: float, segs: int = 28) -> ArrayMesh :
+	var m: = ArrayMesh.new()
+	if inner <= 0.001:
+		_fan(m, outer, outer, alpha, segs)
+	else:
+		_ring(m, outer, outer, inner, inner, alpha, segs)
+	return m
 
 ## A flat shadow blob: concentric bands of decreasing opacity, so the edge
 ## fades out instead of ending on a hard circle.
