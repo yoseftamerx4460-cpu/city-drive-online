@@ -253,6 +253,8 @@ func _ready() -> void :
 		await _run_steershot()
 	elif "--feeltest" in args:
 		await _run_feeltest()
+	elif "--savetest" in args:
+		await _run_savetest()
 	elif "--perfcheck" in args:
 		await _run_perfcheck()
 	elif "--looktest" in args:
@@ -449,12 +451,58 @@ func _restore() -> void :
 	print("RESTORE pos=", pp, " place=", place, " in_car=", player.in_car)
 
 func _run_savetest() -> void :
-	player.global_position = Vector3(77.0, 0.25, -372.0)
-	player.rotation.y = 1.0
-	car.global_position = Vector3(60.0, 0.7, -330.0)
-	car.rotation.y = 0.5
-	save_game(false)
-	print("SAVETEST file=", FileAccess.get_file_as_string(Story.SAVE_PATH))
+	# A build must load a save written by the build before it. This is a hard
+	# requirement, so the test runs four cases and prints every result:
+	#   legacy  - a save in the shape the shipped build (versionCode 4) writes
+	#   round   - write, re-save, reload, values survive
+	#   corrupt - main file damaged, backup must take over
+	#   stats   - the stats file loads and clamps
+	var dir: = DirAccess.open("user://")
+	var keep: = ["story.json", "story.json.bak", "stats.json"]
+	if dir != null:
+		for k in keep:
+			if dir.file_exists(k):
+				dir.copy("user://" + k, "user://" + k + ".keep")
+	var legacy: = {
+		"v": 2,
+		"stage": 2,
+		"money": 1250,
+		"visited": ["shop", "cafe"],
+		"player_pos": [10.5, 0.2, -20.25],
+		"player_yaw": 1.25,
+		"car_pos": [11.0, 0.0, -21.5],
+		"car_yaw": 0.5,
+		"in_car": false,
+		"place": "shop",
+		"properties": {},
+	}
+	var f: = FileAccess.open(Story.SAVE_PATH, FileAccess.WRITE)
+	f.store_string(JSON.stringify(legacy))
+	f.close()
+	Story.load_state()
+	print("SAVETEST legacy stage=", Story.stage, " money=", Story.money, " visited_shop=", Story.is_visited("shop"), " pos=", Story.saved_player_pos())
+	Story.money = 999
+	Story.save_state({"player_pos": [1.0, 0.2, 2.0], "place": "marchetti"})
+	Story.load_state()
+	print("SAVETEST round money=", Story.money, " pos=", Story.saved_player_pos(), " place=", Story.saved.get("place", "?"))
+	var g: = FileAccess.open(Story.SAVE_PATH, FileAccess.WRITE)
+	g.store_string("{ this is not json")
+	g.close()
+	Story.load_state()
+	print("SAVETEST corrupt_main loaded_backup money=", Story.money, " stage=", Story.stage, " place=", Story.saved.get("place", "?"))
+	var st: = FileAccess.open("user://stats.json", FileAccess.WRITE)
+	st.store_string(JSON.stringify({"values": {"driving": 12.0}, "xp": {"driving": 40.0}}))
+	st.close()
+	Stats.load_state()
+	print("SAVETEST stats driving=", Stats.percent("driving"))
+	if dir != null:
+		for k2 in keep:
+			if dir.file_exists(k2 + ".keep"):
+				if dir.file_exists(k2):
+					dir.remove(k2)
+				dir.copy("user://" + k2 + ".keep", "user://" + k2)
+				dir.remove(k2 + ".keep")
+	print("SAVETEST done")
 	get_tree().quit()
 
 func _notification(what: int) -> void :
@@ -867,11 +915,25 @@ func _run_vipersshot() -> void :
 			[Vector3(82.9, 0.2, -292.1), - 1.571, "vipers_in3.png"],
 			[Vector3(86.6, 0.2, -292.4), - 1.81, "vipers_in4.png"],
 			[Vector3(83.5, 0.2, -291.5), 1.40, "vipers_in5.png"]]:
-		player.global_position = shot[0]
-		player.rotation.y = float(shot[1])
+		var _wp: Vector3 = Vector3.ZERO
+		var _wy: float = 0.0
+		var _fn: String = ""
+		if shot[0] is String and places.rooms.has("marchetti"):
+			var rn: Node3D = places.rooms["marchetti"]
+			print("ROOMT ", rn.global_transform)
+			_wp = rn.to_global(shot[1] as Vector3)
+			_wy = rn.rotation.y + float(shot[2])
+			_fn = str(shot[3])
+		else:
+			_wp = shot[0] as Vector3
+			_wy = float(shot[1])
+			_fn = str(shot[2])
+		player.global_position = _wp
+		player.rotation.y = _wy
+		print("SHOT ", _fn, " want=", _wp, " got=", player.global_position, " cam=", get_viewport().get_camera_3d().global_position if get_viewport().get_camera_3d() else Vector3.ZERO)
 		await _frames(14)
-		player.global_position = shot[0]
-		player.rotation.y = float(shot[1])
+		player.global_position = _wp
+		player.rotation.y = _wy
 		await _frames(3)
 		RenderingServer.force_draw(false)
 		get_viewport().get_texture().get_image().save_png("/tmp/shots4/" + String(shot[2]))
@@ -885,24 +947,44 @@ func _run_marchettishot() -> void :
 		await _frames(1)
 		tries += 1
 	player.frozen = true
+	var _cam: Camera3D = null
 	for shot in [[Vector3(299.0, 0.2, 352.0), - 1.44, "mar_street.png"],
-			[Vector3(307.0, 0.2, 345.0), 3.1416, "mar_door.png"],
+			[Vector3(304.0, 0.2, 360.0), - 1.5708, "mar_door.png"],
 			[Vector3(313.6, 0.2, 360.0), - 1.571, "mar_in.png"],
 			[Vector3(317.5, 0.2, 362.0), - 2.04, "mar_leader.png"],
-			[Vector3(307.0, 0.2, 356.0), 3.1416, "mar_office.png"],
-			[Vector3(319.4, 0.2, 354.4), - 1.75, "mar_o1.png"],
-			[Vector3(319.0, 0.2, 357.4), - 2.10, "mar_o2.png"],
-			[Vector3(321.4, 0.2, 353.4), - 1.20, "mar_o3.png"],
-			[Vector3(318.0, 0.2, 358.6), - 2.40, "mar_o4.png"],
-			[Vector3(299.0, 0.2, 360.0), - 1.5708, "mar_side.png"]]:
-		player.global_position = shot[0]
-		player.rotation.y = float(shot[1])
+			["C", Vector3(319.7, 1.55, 356.6), - 1.35, "mar_office.png"],
+			["C", Vector3(321.8, 1.55, 357.0), 2.60, "mar_o5.png"],
+			["C", Vector3(315.0, 1.6, 348.0), 3.0, "mar_side.png"],
+			["C", Vector3(309.0, 1.6, 358.0), - 1.5708, "mar_o1.png"]]:
+		var _fn: String = ""
+		if shot[0] is String and shot[0] == "C":
+			if _cam == null:
+				_cam = Camera3D.new()
+				_cam.fov = 70.0
+				_cam.far = 900.0
+				add_child(_cam)
+			_cam.global_position = shot[1] as Vector3
+			_cam.rotation = Vector3(0.0, float(shot[2]), 0.0)
+			_cam.current = true
+			_fn = str(shot[3])
+			await _frames(4)
+			RenderingServer.force_draw(false)
+			get_viewport().get_texture().get_image().save_png("/tmp/shots4/" + _fn)
+			continue
+		var _wp: Vector3 = shot[0] as Vector3
+		var _wy: float = float(shot[1])
+		_fn = str(shot[2])
+		if _cam != null:
+			_cam.current = false
+			player.get_node("Head/Camera3D").current = true if player.has_node("Head/Camera3D") else false
+		player.global_position = _wp
+		player.rotation.y = _wy
 		await _frames(14)
-		player.global_position = shot[0]
-		player.rotation.y = float(shot[1])
+		player.global_position = _wp
+		player.rotation.y = _wy
 		await _frames(3)
 		RenderingServer.force_draw(false)
-		get_viewport().get_texture().get_image().save_png("/tmp/shots4/" + String(shot[2]))
+		get_viewport().get_texture().get_image().save_png("/tmp/shots4/" + _fn)
 	get_tree().quit()
 
 func _run_shopshot() -> void :
@@ -1450,7 +1532,41 @@ func _run_perfcheck() -> void :
 			var l: = n as DirectionalLight3D
 			l.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 			l.directional_shadow_max_distance = 100.0
-	await _frames(30)
+	# an optional fixed camera, so two builds are measured on the same view: this
+	# camera is the one that renders, not the chase camera
+	var _mpos: = Vector3(99999, 0, 0)
+	var _myaw: = 0.0
+	for a2 in args2:
+		if a2.begins_with("pos="):
+			var pv: = a2.substr(4).split(",")
+			if pv.size() == 3:
+				_mpos = Vector3(float(pv[0]), float(pv[1]), float(pv[2]))
+				player.global_position = _mpos
+		if a2.begins_with("yaw="):
+			_myaw = float(a2.substr(4))
+			player.rotation.y = _myaw
+	if _mpos.x < 90000.0:
+		var mcam: = Camera3D.new()
+		mcam.fov = 70.0
+		mcam.far = 700.0
+		add_child(mcam)
+		mcam.global_position = _mpos + Vector3(0, 1.6, 0)
+		mcam.rotation.y = _myaw
+		mcam.current = true
+	await _frames(6)
+	# the chase camera does not follow a teleport on its own: snap it, or every
+	# measurement is of the same view
+	if cam != null and cam.has_method("snap_now"):
+		cam.snap_now()
+	await _frames(24)
+	var ft_sum: = 0.0
+	var dc_sum: = 0.0
+	for _i in range(40):
+		await _frames(1)
+		ft_sum += Performance.get_monitor(Performance.TIME_PROCESS)
+		dc_sum += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+	var _c: Camera3D = get_viewport().get_camera_3d()
+	print("PERF2 avg_frame_ms=", snappedf(ft_sum / 40.0 * 1000.0, 0.01), " avg_draw_calls=", snappedf(dc_sum / 40.0, 0.1), " at=", player.global_position, " cam=", _c.global_position if _c != null else Vector3.ZERO)
 	print("PERF draw_calls=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	print("PERF objects=", Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME))
 	print("PERF primitives=", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
@@ -1459,6 +1575,10 @@ func _run_perfcheck() -> void :
 	var vp: = get_viewport()
 	print("PERF msaa_3d=", vp.msaa_3d, " scaling_3d_scale=", vp.scaling_3d_scale, " screen=", vp.get_visible_rect().size)
 	print("PERF nodes=", get_tree().get_node_count())
+	if places != null and "marchetti" in places.places:
+		print("PERF origin_marchetti=", places.places["marchetti"])
+	if places != null and "vipers" in places.places:
+		print("PERF origin_vipers=", places.places["vipers"])
 	get_tree().quit()
 
 func _run_triinfo() -> void :

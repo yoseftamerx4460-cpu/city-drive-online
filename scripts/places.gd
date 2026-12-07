@@ -522,8 +522,11 @@ func _dress_marchetti(ext: Node3D, zc: float) -> void :
 		wl.light_color = Color(1.0, 0.78, 0.5)
 		ext.add_child(wl)
 
+var rooms: = {}
+
 func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 	var r: = Node3D.new()
+	rooms[id] = r
 	r.position = o
 	r.rotation.y = yaw
 	add_child(r)
