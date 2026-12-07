@@ -135,6 +135,30 @@ func _ready() -> void :
 
 	_warm_rooms()
 	boot.step("rooms")
+	if "--matinfo" in args:
+		_mat_info()
+		get_tree().quit()
+		return
+	if "--texshot" in args:
+		boot.done()
+		game_active = true
+		player.global_position = Vector3(75.5, 0.25, -310.0)
+		player.rotation.y = - PI * 0.5
+		cam.set_target(player)
+		await _frames(12)
+		get_viewport().get_texture().get_image().save_png("/tmp/texshot.png")
+		player.global_position = Vector3(60.0, 0.25, -348.0)
+		await _frames(12)
+		get_viewport().get_texture().get_image().save_png("/tmp/texshot2.png")
+		print("TEXSHOT saved")
+		get_tree().quit()
+		return
+	if "--bootshot" in args:
+		await get_tree().process_frame
+		await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png("/tmp/bootshot.png")
+		print("BOOTSHOT saved")
+		get_tree().quit()
 	player.entered_car.connect(_on_entered)
 	player.exited_car.connect(_on_exited)
 	hud.save_requested.connect( func() -> void : save_game(true))
@@ -298,6 +322,37 @@ func _ready() -> void :
 	await get_tree().process_frame
 	await get_tree().process_frame
 	print("BOOT t=%d first 2 frames after control" % [Time.get_ticks_msec() - t_start])
+
+func _mat_info() -> void :
+	var sigs: = {}
+	var total: = 0
+	var stack: Array = [get_tree().root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		for c in n.get_children():
+			stack.append(c)
+		if n is MeshInstance3D:
+			var mi: MeshInstance3D = n
+			var m: Material = mi.material_override
+			if m == null:
+				m = mi.get_active_material(0)
+			total += 1
+			var sig: = "null"
+			if m is StandardMaterial3D:
+				var sm: StandardMaterial3D = m
+				sig = "STD a%d n%d o%d e%d v%d t%d s%d" % [
+					int(sm.albedo_texture != null), int(sm.normal_enabled),
+					int(sm.orm_texture != null), int(sm.emission_enabled),
+					int(sm.vertex_color_use_as_albedo), int(sm.transparency != 0), int(sm.shading_mode)]
+			elif m is ShaderMaterial:
+				var sh: Shader = (m as ShaderMaterial).shader
+				sig = "SH " + (sh.resource_path if sh != null else "?")
+			elif m != null:
+				sig = "OTHER " + m.get_class()
+			sigs[sig] = int(sigs.get(sig, 0)) + 1
+	print("MATINFO meshes=", total, " unique=", sigs.size())
+	for k in sigs:
+		print("MATINFO ", sigs[k], "  ", k)
 
 func save_game(manual: = false) -> void :
 	if player == null or car == null:
