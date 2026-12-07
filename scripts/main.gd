@@ -198,6 +198,8 @@ func _ready() -> void :
 		await _run_heroshot()
 	elif "--camtest" in args:
 		await _run_camtest()
+	elif "--walkin" in args:
+		await _run_walkin()
 	elif "--crowdstreet" in args:
 		await _run_crowdstreet()
 	elif "--playerwalk" in args:
@@ -2560,6 +2562,53 @@ func _run_camtest() -> void :
 	await _frames(10)
 	get_viewport().get_texture().get_image().save_png("/tmp/cam_shot2.png")
 	print("CAMTEST done")
+	get_tree().quit()
+
+func _run_walkin() -> void :
+	game_active = true
+	hud.visible = false
+	var pad: Node = get_node_or_null("/root/Pad")
+	pad.ui_enabled = false
+	await _frames(10)
+	var fcam: = Camera3D.new()
+	fcam.far = 600.0
+	fcam.fov = 62.0
+	add_child(fcam)
+	fcam.current = true
+	for id in ["apartment", "shop"]:
+		var o: Vector3 = (places.places[id] as Dictionary)["origin"]
+		var zc: float = o.z
+		player.global_position = Vector3(77.6, 0.3, zc)
+		player.rotation.y = - PI * 0.5
+		cam.set("_yaw", - PI * 0.5)
+		cam.snap = true
+		player.velocity = Vector3.ZERO
+		pad.move_vec = Vector2(0.0, 1.0)
+		await _frames(20)
+		var p0: Vector3 = player.global_position
+		fcam.global_position = Vector3(77.4, 2.1, zc + 3.6)
+		fcam.look_at(Vector3(80.6, 1.4, zc), Vector3.UP)
+		await _frames(4)
+		RenderingServer.force_draw(false)
+		get_viewport().get_texture().get_image().save_png("/tmp/walk_%s_threshold.png" % id)
+		var inside_at: int = -1
+		var f: int = 0
+		while f < 120:
+			await _frames(1)
+			f += 1
+			if places.inside():
+				inside_at = f
+				break
+		pad.move_vec = Vector2.ZERO
+		await _frames(20)
+		var p1: Vector3 = player.global_position
+		print("WALKIN id=", id, " start=", p0, " inside_frame=", inside_at, " end=", p1, " inside=", places.inside(), " current=", places.current, " leaves=", places.door_leaves.size())
+		fcam.global_position = Vector3(o.x - 3.8, 1.9, zc + 2.4)
+		fcam.look_at(Vector3(o.x + 2.4, 1.2, zc - 1.2), Vector3.UP)
+		await _frames(4)
+		RenderingServer.force_draw(false)
+		get_viewport().get_texture().get_image().save_png("/tmp/walk_%s_inside.png" % id)
+	print("WALKIN done")
 	get_tree().quit()
 
 func _run_gunshop() -> void :

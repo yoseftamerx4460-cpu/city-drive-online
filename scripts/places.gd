@@ -11,6 +11,7 @@ var cam: Camera3D
 var fade: ColorRect
 var places: = {}
 var doors: = []
+var door_leaves: = []
 var outdoor: = []
 var props_owner: Node3D
 var props: = []
@@ -94,12 +95,15 @@ func build(font_in: Font) -> void :
 		var dark: = col.darkened(0.5)
 		var cream: = Color(0.93, 0.9, 0.84)
 
-		# facade carved around the doorway, so the opening is a real hole in the
-		# wall rather than a dark panel stuck on a solid face
+		# the building is a shell, not a solid block: the doorway leads into a real
+		# room standing inside the same building, at the same coordinates
 		var dw: = 0.78
-		_box(ext, Vector3(20, 7, 8.0 - dw), Vector3(90, 3.5, zc - (8.0 + dw) * 0.5), col)
-		_box(ext, Vector3(20, 7, 8.0 - dw), Vector3(90, 3.5, zc + (8.0 + dw) * 0.5), col)
-		_box(ext, Vector3(20, 7.0 - 2.36, dw * 2.0), Vector3(90, 2.36 + (7.0 - 2.36) * 0.5, zc), col)
+		_box(ext, Vector3(0.4, 7, 8.0 - dw), Vector3(80.2, 3.5, zc - (8.0 + dw) * 0.5), col)
+		_box(ext, Vector3(0.4, 7, 8.0 - dw), Vector3(80.2, 3.5, zc + (8.0 + dw) * 0.5), col)
+		_box(ext, Vector3(0.4, 7.0 - 2.36, dw * 2.0), Vector3(80.2, 2.36 + (7.0 - 2.36) * 0.5, zc), col)
+		_box(ext, Vector3(20, 7, 0.4), Vector3(90, 3.5, zc - 7.8), col)
+		_box(ext, Vector3(20, 7, 0.4), Vector3(90, 3.5, zc + 7.8), col)
+		_box(ext, Vector3(0.4, 7, 16), Vector3(99.8, 3.5, zc), col)
 		_box(ext, Vector3(21, 0.5, 17), Vector3(90, 7.25, zc), Color(0.18, 0.18, 0.2))
 
 		_box(ext, Vector3(20.6, 0.7, 16.6), Vector3(90, 0.35, zc), Color(0.25, 0.24, 0.26), false)
@@ -164,12 +168,11 @@ func build(font_in: Font) -> void :
 			var pz: float = zc + side * 7.3
 			_box(ext, Vector3(0.9, 0.55, 1.3), Vector3(78.7, 0.35, pz), Color(0.42, 0.3, 0.22), false)
 			_box(ext, Vector3(0.78, 0.3, 1.15), Vector3(78.7, 0.72, pz), Color(0.25, 0.5, 0.26), false)
-		var ox: = 2000.0 + float(idx) * 30.0
-		var origin: = Vector3(ox, IY, 0.0)
+		# the room lives inside this building, its front wall right behind the doorway
+		var origin: = Vector3(85.6, 0.14, zc)
 		places[d["id"]] = {"origin": origin, "label": d["key"], "ext_door": Vector3(78.2, 0.2, zc)}
-		doors.append({"place": d["id"], "inside": false, "pos": Vector3(78.2, 0.2, zc), "dest": origin + Vector3(0, 0.15, ROOM_Z * 0.5 - 2.6), "yaw": 0.0, "leaf": leaf_pivot})
-		doors.append({"place": d["id"], "inside": true, "pos": origin + Vector3(0, 0.0, ROOM_Z * 0.5 - 0.6), "dest": Vector3(76.2, 0.25, zc), "yaw": PI * 0.5})
-		_build_room(d["id"], origin, d["col"])
+		door_leaves.append({"leaf": leaf_pivot, "pos": Vector3(79.6, 1.2, zc), "open": false})
+		_build_room(d["id"], origin, d["col"], - PI * 0.5)
 		idx += 1
 
 	marker = MeshInstance3D.new()
@@ -191,9 +194,10 @@ func _relabel() -> void :
 	for t in texts:
 		(t["node"] as Label3D).text = Locale.t(String(t["key"]))
 
-func _build_room(id: String, o: Vector3, tint: Color) -> void :
+func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 	var r: = Node3D.new()
 	r.position = o
+	r.rotation.y = yaw
 	add_child(r)
 	var hx: = ROOM_X * 0.5
 	var hz: = ROOM_Z * 0.5
@@ -201,11 +205,17 @@ func _build_room(id: String, o: Vector3, tint: Color) -> void :
 	_box(r, Vector3(ROOM_X + 0.6, 0.3, ROOM_Z + 0.6), Vector3(0, -0.15, 0), Color(0.45, 0.35, 0.28).lerp(tint, 0.1))
 	_box(r, Vector3(ROOM_X + 0.6, 0.3, ROOM_Z + 0.6), Vector3(0, ROOM_H + 0.15, 0), Color(0.92, 0.92, 0.9))
 	_box(r, Vector3(ROOM_X + 0.6, ROOM_H, 0.3), Vector3(0, ROOM_H * 0.5, - hz - 0.15), wall)
-	_box(r, Vector3(ROOM_X + 0.6, ROOM_H, 0.3), Vector3(0, ROOM_H * 0.5, hz + 0.15), wall)
+	# the front wall of the room is the wall the doorway opens through, so it is
+	# built in three pieces round the same 1.56 m gap as the facade
+	var gap: = 0.78
+	var side_w: = hx + 0.3 - gap
+	_box(r, Vector3(side_w, ROOM_H, 0.3), Vector3( - (gap + side_w * 0.5), ROOM_H * 0.5, hz + 0.15), wall)
+	_box(r, Vector3(side_w, ROOM_H, 0.3), Vector3(gap + side_w * 0.5, ROOM_H * 0.5, hz + 0.15), wall)
+	_box(r, Vector3(gap * 2.0, ROOM_H - 2.36, 0.3), Vector3(0, 2.36 + (ROOM_H - 2.36) * 0.5, hz + 0.15), wall)
 	_box(r, Vector3(0.3, ROOM_H, ROOM_Z), Vector3( - hx - 0.15, ROOM_H * 0.5, 0), wall)
 	_box(r, Vector3(0.3, ROOM_H, ROOM_Z), Vector3(hx + 0.15, ROOM_H * 0.5, 0), wall)
 
-	_box(r, Vector3(1.6, 2.4, 0.1), Vector3(0, 1.2, hz - 0.02), Color(1.0, 0.82, 0.35), false, 0.9)
+	_box(r, Vector3(1.8, 0.5, 0.1), Vector3(0, 2.78, hz - 0.06), Color(1.0, 0.82, 0.35), false, 0.9)
 	for lx in [-3.0, 3.0]:
 		var ol: = OmniLight3D.new()
 		ol.position = Vector3(lx, ROOM_H - 0.4, 0)
@@ -286,7 +296,14 @@ func _npc(parent: Node3D, place: String, id: String, local: Vector3, jacket: Col
 
 
 func inside() -> bool:
-	return current != ""
+	if player == null:
+		return false
+	var p: Vector3 = player.global_position
+	for id in places.keys():
+		var o: Vector3 = (places[id] as Dictionary)["origin"]
+		if absf(p.x - o.x) < 5.0 and absf(p.z - o.z) < 6.0 and p.y < ROOM_H + 0.6:
+			return true
+	return false
 
 
 func target_near(p: Vector3) -> Dictionary:
@@ -375,13 +392,31 @@ func _teleport(d: Dictionary) -> void :
 			cam.set_interior(false)
 
 func enter_instant(place_id: String) -> void :
-	for d in doors:
-		if String(d["place"]) == place_id and not bool(d["inside"]):
-			_teleport(d)
-			return
+	if not places.has(place_id):
+		return
+	var o: Vector3 = (places[place_id] as Dictionary)["origin"]
+	player.global_position = Vector3(o.x + 1.0, 0.25, o.z)
+	player.rotation.y = - PI * 0.5
+	current = place_id
 
 func _process(delta: float) -> void :
 	_t += delta
+	if player != null:
+		var p: Vector3 = player.global_position
+		current = ""
+		for id in places.keys():
+			var o: Vector3 = (places[id] as Dictionary)["origin"]
+			if absf(p.x - o.x) < 5.0 and absf(p.z - o.z) < 6.0 and p.y < ROOM_H + 0.6:
+				current = String(id)
+				break
+		for dl in door_leaves:
+			var want: bool = Vector2(p.x - (dl["pos"] as Vector3).x, p.z - (dl["pos"] as Vector3).z).length() < 2.8
+			if want != bool(dl["open"]):
+				dl["open"] = want
+				var lf: Node3D = dl["leaf"]
+				if lf != null:
+					var tw: = create_tween()
+					tw.tween_property(lf, "rotation:y", deg_to_rad(104.0) if want else 0.0, 0.35)
 	for pr in props:
 		var g: Node3D = pr["gem"]
 		g.rotation.y += delta * 1.6
