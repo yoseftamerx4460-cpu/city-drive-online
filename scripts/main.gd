@@ -112,11 +112,13 @@ func _ready() -> void :
 	map = MapScript.new()
 	add_child(map)
 	map.city = city
+	map._ensure_texture()
 	map.player = player
 	map.places = places
 	intro = IntroScript.new()
 	add_child(intro)
 
+	_warm_rooms()
 	player.entered_car.connect(_on_entered)
 	player.exited_car.connect(_on_exited)
 	hud.save_requested.connect( func() -> void : save_game(true))
@@ -3460,3 +3462,26 @@ func _run_movecheck() -> void :
 	RenderingServer.force_draw(false)
 	get_viewport().get_texture().get_image().save_png("/tmp/move_forward.png")
 	get_tree().quit()
+
+
+func _warm_rooms() -> void :
+	# Draw every interior once before he has control, so the shader compile and
+	# the mesh upload for each room happen behind the loading screen and not on
+	# the frame where he first opens a door.
+	if places == null or places.places.is_empty():
+		return
+	var wc: = Camera3D.new()
+	wc.far = 80.0
+	wc.fov = 70.0
+	add_child(wc)
+	var prev: = get_viewport().get_camera_3d()
+	wc.current = true
+	for id in places.places.keys():
+		var o: Vector3 = (places.places[id] as Dictionary)["origin"]
+		wc.global_position = Vector3(o.x - 3.0, o.y + 1.7, o.z)
+		wc.look_at(Vector3(o.x + 3.0, o.y + 1.2, o.z), Vector3.UP)
+		RenderingServer.force_draw(false)
+	wc.queue_free()
+	if prev != null and is_instance_valid(prev):
+		prev.current = true
+	print("WARM rooms drawn=", places.places.size())
