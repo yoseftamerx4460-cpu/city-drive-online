@@ -94,3 +94,17 @@ instances are the only city-surface candidates that are not a primitive.
   before touching anything else.
 - Next after that: label distance cull (nearest 1-2), collapse MultiMesh nodes
   sharing mesh+material, then the office pass, then the APK.
+
+### Lights (next run, NOT applied)
+
+Inventory at spawn: 54 OmniLight3D in the city, 29 inside the frustum, none
+within 60 m of the camera, no shadows, no spot lights. Hiding every light
+changed frame time and not draw calls, so lights are a fragment-shader cost,
+which is exactly the kind of cost a PowerVR pays for.
+I wrote a distance cull (hide omni lights beyond 70 m, keep the emissive heads
+so the street still reads lit) and then reverted it unverified: at spawn there
+are no lights within 60 m, so the cull would leave the whole spawn view with no
+real light and I have not looked at a frame of it. Apply it next run together
+with a spawn frame to compare, because a dark city is worse than a slow one.
+Harness frame time is bimodal at this magnitude: the same effective state
+measured 293 ms and 470 ms in different runs, so it cannot prove this either way.
