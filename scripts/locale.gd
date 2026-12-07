@@ -53,6 +53,8 @@ var strings: = {
 	"prop_collect": {"ar": "اضغط دخول لتحصيل %d ج من %s", "en": "Press enter to collect %d from %s"}, 
 	"prop_bought": {"ar": "تم الشراء! %s بقت ملكك", "en": "Bought! %s is yours now"}, 
 	"prop_collected": {"ar": "اتحصلت %d ج من %s", "en": "Collected %d from %s"}, 
+	"gun_owned": {"ar": "%s معاك خلاص - اضغط دخول تشيله", "en": "%s is already yours - press enter to take it"}, 
+	"gun_take": {"ar": "شلت %s", "en": "Took %s"}, 
 	"prop_not_enough": {"ar": "فلوسك مش كفاية لشراء %s", "en": "Not enough money to buy %s"}, 
 	"prop_empty": {"ar": "%s شغال - لسه مفيش أرباح للتحصيل", "en": "%s is running - no profit to collect yet"}, 
 	"prop_for_sale": {"ar": "للبيع", "en": "For sale"}, 

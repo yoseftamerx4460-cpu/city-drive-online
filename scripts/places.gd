@@ -14,12 +14,15 @@ var doors: = []
 var outdoor: = []
 var props_owner: Node3D
 var props: = []
+var gun_spots: = []
 var texts: = []
 var marker: MeshInstance3D
 var busy: = false
 var current: = ""
 var _mats: = {}
 var _t: = 0.0
+
+const WeaponRegScript = preload("res://scripts/weapon_registry.gd")
 
 const ROOM_X: = 12.0
 const ROOM_Z: = 10.0
@@ -204,6 +207,7 @@ func _build_room(id: String, o: Vector3, tint: Color) -> void :
 					_box(r, Vector3(0.45, 0.35, 0.5), Vector3(sx - sign(sx) * 0.05, 0.4 + k * 0.5, -3.3 + float(k % 2) * 1.5), Color.from_hsv(float(k) * 0.2, 0.6, 0.85), false)
 			_box(r, Vector3(5.0, 2.0, 0.5), Vector3(0.0, 1.2, -4.7), Color(0.4, 0.28, 0.2))
 			_npc(r, id, "hassan", Vector3(0.0, 0.0, -3.9), Color(0.55, 0.28, 0.12), "prop_hassan")
+			_build_gun_racks(r, o)
 		"cafe":
 			_box(r, Vector3(5.0, 1.0, 0.8), Vector3(3.0, 0.5, -4.2), Color(0.3, 0.22, 0.15))
 			for tp in [Vector2(-3.5, -1.5), Vector2(-3.5, 1.0), Vector2(0.5, 1.0)]:
@@ -281,6 +285,14 @@ func target_near(p: Vector3) -> Dictionary:
 			if dd2 < 2.0 and dd2 < best_d and absf(p.y - (pr["pos"].y)) < 4.0 and String(pr["place"]) == current:
 				best_d = dd2
 				best = {"kind": "prop", "prop": pr}
+	if here_in:
+		for gs in gun_spots:
+			if String(gs["place"]) != current:
+				continue
+			var dg: = Vector2(p.x - (gs["pos"] as Vector3).x, p.z - (gs["pos"] as Vector3).z).length()
+			if dg < 2.0 and dg < best_d and absf(p.y - (gs["pos"] as Vector3).y) < 4.0:
+				best_d = dg
+				best = {"kind": "property", "id": String(gs["id"]), "pos": gs["pos"]}
 	if best.is_empty():
 		return {}
 	if best["kind"] == "property":
@@ -370,3 +382,100 @@ func _update_marker() -> void :
 		var inside_room: bool = current != ""
 		(marker.mesh as BoxMesh).size = Vector3(0.5, 40.0 if not inside_room else 2.6, 0.5)
 		marker.global_position = w + Vector3(0, 20.0 if not inside_room else 2.0, 0)
+
+
+# --- weapon shop -------------------------------------------------------------
+# The guns on the wall are the real models from the pack, mounted side on
+# against the back panel with their price under each one. Every one of them is
+# a buyable spot: standing in front of it and pressing interact asks for the
+# price, and the purchase takes the money and puts that gun in his hand.
+
+var gun_labels: = []
+
+func _gun_picks() -> Array:
+	var out: Array = []
+	out.append_array(WeaponRegScript.by_kind("pistol").slice(0, 2))
+	out.append_array(WeaponRegScript.by_kind("smg").slice(0, 2))
+	out.append_array(WeaponRegScript.by_kind("rifle").slice(0, 4))
+	return out
+
+func _gun_mesh(parent: Node3D, g: Dictionary, local: Vector3, size_mult: float) -> MeshInstance3D:
+	var mesh: Mesh = load(String(g["model"])) as Mesh
+	if mesh == null:
+		return null
+	var mi: = MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.position = local - mesh.get_aabb().get_center() * float(g["scale"]) * size_mult
+	mi.scale = Vector3.ONE * float(g["scale"]) * size_mult
+	var gun_mat: = StandardMaterial3D.new()
+	gun_mat.albedo_color = Color(0.34, 0.35, 0.38)
+	gun_mat.metallic = 0.55
+	gun_mat.roughness = 0.42
+	mi.material_override = gun_mat
+	parent.add_child(mi)
+	return mi
+
+func _build_gun_racks(r: Node3D, origin: Vector3) -> void :
+	var picks: Array = _gun_picks()
+	# a lighter panel behind the rack so the dark guns read against the wall
+	_box(r, Vector3(5.6, 2.0, 0.06), Vector3(0.0, 1.66, -4.40), Color(0.68, 0.64, 0.58), false)
+	for ry in [2.10, 1.52]:
+		_box(r, Vector3(5.3, 0.05, 0.05), Vector3(0.0, ry + 0.22, -4.36), Color(0.22, 0.22, 0.24), false)
+	var n: int = picks.size()
+	var per_row: int = int(ceil(float(n) / 2.0))
+	var span: float = 4.4
+	for i in range(n):
+		var g: Dictionary = picks[i]
+		var row: int = i / per_row
+		var col: int = i % per_row
+		var cols: int = mini(per_row, n - row * per_row)
+		var x: float = - span * 0.5 + span * (float(col) / maxf(float(maxi(cols - 1, 1)), 1.0))
+		var y: float = 2.10 if row == 0 else 1.52
+		_gun_mesh(r, g, Vector3(x, y, -4.34), 1.6)
+		var l: = Label3D.new()
+		l.font = font
+		l.font_size = 26
+		l.pixel_size = 0.004
+		l.outline_size = 7
+		l.modulate = Color(1.0, 0.97, 0.88)
+		l.position = Vector3(x, y - 0.28, -4.33)
+		l.text = "%d ج" % int(g["price"])
+		l.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+		l.double_sided = false
+		r.add_child(l)
+		gun_labels.append({"id": String(g["id"]), "node": l})
+		gun_spots.append({"id": "gun:" + String(g["id"]), "place": "shop", "pos": origin + Vector3(x, 1.0, -2.25)})
+	# two glass cases with one gun each, on pedestals
+	var pistols: Array = WeaponRegScript.by_kind("pistol")
+	var cases: Array = [pistols[1] if pistols.size() > 1 else picks[0], pistols[4] if pistols.size() > 4 else picks[0]]
+	for ci in range(cases.size()):
+		var side: float = -1.0 if ci == 0 else 1.0
+		var cx: float = side * 3.2
+		var cz: float = -1.9
+		_box(r, Vector3(1.0, 0.85, 1.0), Vector3(cx, 0.43, cz), Color(0.34, 0.24, 0.17))
+		_box(r, Vector3(1.06, 0.05, 1.06), Vector3(cx, 0.88, cz), Color(0.55, 0.4, 0.25), false)
+		var g2: Dictionary = cases[ci]
+		_gun_mesh(r, g2, Vector3(cx, 0.98, cz), 1.7)
+		var glass: = _box(r, Vector3(1.02, 0.62, 1.02), Vector3(cx, 1.22, cz), Color(0.72, 0.86, 1.0), false)
+		var gm: = StandardMaterial3D.new()
+		gm.albedo_color = Color(0.72, 0.86, 1.0, 0.18)
+		gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		gm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		glass.material_override = gm
+		var l2: = Label3D.new()
+		l2.font = font
+		l2.font_size = 36
+		l2.pixel_size = 0.0048
+		l2.outline_size = 7
+		l2.modulate = Color(1.0, 0.97, 0.88)
+		l2.position = Vector3(cx, 1.66, cz)
+		l2.text = "%s  %d ج" % [String(g2["name_ar"]), int(g2["price"])]
+		r.add_child(l2)
+		gun_labels.append({"id": String(g2["id"]), "node": l2})
+		gun_spots.append({"id": "gun:" + String(g2["id"]), "place": "shop", "pos": origin + Vector3(cx, 1.0, cz + 1.0)})
+
+func gun_label_for(gun_id: String) -> Label3D:
+	for gl in gun_labels:
+		if String(gl["id"]) == gun_id:
+			return gl["node"] as Label3D
+	return null

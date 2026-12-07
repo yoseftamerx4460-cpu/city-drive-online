@@ -73,6 +73,9 @@ func _ready() -> void :
 	player.set_car(car)
 	car.player = player
 	player.properties = props
+	props.player = player
+	if props.equipped != "":
+		props.call_deferred("equip_saved")
 	city.setup_life(player, car)
 
 	cam = CamScript.new()
@@ -185,6 +188,10 @@ func _ready() -> void :
 		await _run_playershot()
 	elif "--gunwall" in args:
 		await _run_gunwall()
+	elif "--gunshop" in args:
+		await _run_gunshop()
+	elif "--gunhand" in args:
+		await _run_gunhand()
 	elif "--crowdstreet" in args:
 		await _run_crowdstreet()
 	elif "--playerwalk" in args:
@@ -231,7 +238,7 @@ func _ready() -> void :
 	elif "--restorecheck" in args:
 		_restore()
 		await _frames(10)
-		print("RESTORECHECK pos=", player.global_position, " yaw=", player.rotation.y, " in_car=", player.in_car, " place=", places.current, " stage=", Story.stage, " money=", Story.money)
+		print("RESTORECHECK held=", WeaponHand.held_id(player), " pos=", player.global_position, " yaw=", player.rotation.y, " in_car=", player.in_car, " place=", places.current, " stage=", Story.stage, " money=", Story.money)
 		get_tree().quit()
 	elif Story.stage == 0 and Story.saved_player_pos() == null:
 		game_active = true
@@ -2344,6 +2351,111 @@ func _run_gunwall() -> void :
 
 
 
+
+
+
+func _run_gunshop() -> void :
+	game_active = false
+	hud.visible = false
+	if map != null:
+		map.set_process(false)
+		map.visible = false
+	Story.stage = 4
+	Story._apply_unlocks()
+	Story.money = 60000
+	places.enter_instant("shop")
+	player.global_position += Vector3(0.0, 0.1, -2.6)
+	player.rotation.y = 0.0
+	for k in range(20):
+		await get_tree().process_frame
+	props.owned.erase("gun:pistol_1")
+	WeaponHand.release(player)
+	print("GUNSHOP spots=", places.gun_spots.size(), " money=", Story.money)
+	var cam3: = Camera3D.new()
+	cam3.far = 400.0
+	cam3.fov = 62.0
+	add_child(cam3)
+	var pp: Vector3 = player.global_position
+	cam3.global_position = pp + Vector3(0.0, 1.65, 2.9)
+	cam3.look_at(pp + Vector3(0.0, 1.3, -4.4), Vector3.UP)
+	cam3.current = true
+	for k in range(8):
+		await get_tree().process_frame
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/gunshop_racks.png")
+	for probe in [Vector3(-1.47, 0.0, -2.3), Vector3(0.0, 0.0, -2.3), Vector3(1.47, 0.0, -2.3), Vector3(3.2, 0.0, -1.0)]:
+		var tgt: Dictionary = places.target_near(pp + probe)
+		print("GUNSHOP probe=", probe, " kind=", tgt.get("kind", "none"), " id=", tgt.get("id", ""), " key=", tgt.get("label_key", ""), " prompt=", tgt.get("label_dyn", ""))
+	props.use("gun:pistol_1")
+	for k in range(8):
+		await get_tree().process_frame
+	print("GUNSHOP after buy money=", Story.money, " owned=", props.owned.keys(), " held=", WeaponHand.held_id(player))
+	cam3.global_position = pp + Vector3(1.3, 1.25, 1.5)
+	cam3.look_at(pp + Vector3(0.0, 0.95, 0.0), Vector3.UP)
+	for k in range(8):
+		await get_tree().process_frame
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/gunshop_hand.png")
+	print("GUNSHOP saved")
+	get_tree().quit()
+
+func _run_gunhand() -> void :
+	game_active = false
+	hud.visible = false
+	if map != null:
+		map.set_process(false)
+		map.visible = false
+	_hide_canvas(get_tree().root)
+	for k in range(8):
+		await get_tree().process_frame
+	var sk: Skeleton3D = null
+	for s0 in player.find_children("*", "Skeleton3D", true, false):
+		sk = s0
+		break
+	if sk == null:
+		print("GUNHAND no skeleton")
+		get_tree().quit()
+		return
+	var bi: int = sk.find_bone("RightHand")
+	print("GUNHAND skeleton bones=", sk.get_bone_count(), " RightHand=", bi)
+	var att: BoneAttachment3D = BoneAttachment3D.new()
+	sk.add_child(att)
+	att.bone_name = "RightHand"
+	var res: Resource = load("res://assets/weapons/Pistol_1.obj")
+	var gm: MeshInstance3D = MeshInstance3D.new()
+	gm.mesh = res as Mesh
+	var centre: Vector3 = (res as Mesh).get_aabb().get_center()
+	gm.position = - centre
+	var pivot: Node3D = Node3D.new()
+	# a child of a bone inherits the armature's node scale (0.01 on this model),
+	# so the gun scale is compensated by the skeleton's world scale or the gun
+	# comes out a couple of millimetres long
+	var comp: float = 1.0 / maxf(sk.global_transform.basis.get_scale().x, 0.000001)
+	pivot.scale = Vector3.ONE * 0.1319 * comp
+	print("GUNHAND comp=", comp, " final_scale=", pivot.scale.x)
+	pivot.rotation_degrees = Vector3(0.0, 0.0, 90.0)
+	pivot.add_child(gm)
+	att.add_child(pivot)
+	for k in range(6):
+		await get_tree().process_frame
+	print("GUNHAND bone_global=", sk.global_transform * sk.get_bone_global_pose(bi).origin)
+	print("GUNHAND att_global=", att.global_position, " pivot_global=", pivot.global_position, " mesh_global=", gm.global_position)
+	print("GUNHAND mesh_aabb=", (res as Mesh).get_aabb(), " gun_scale=", pivot.scale.x)
+	var cam3: = Camera3D.new()
+	cam3.far = 400.0
+	cam3.fov = 40.0
+	add_child(cam3)
+	var pp: Vector3 = player.global_position
+	var fb: Basis = player.global_transform.basis
+	cam3.global_position = pp + fb * Vector3(1.1, 1.1, 1.9)
+	cam3.look_at(pp + Vector3(0.0, 0.9, 0.0), Vector3.UP)
+	cam3.current = true
+	for k in range(8):
+		await get_tree().process_frame
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/gunhand.png")
+	print("GUNHAND saved")
+	get_tree().quit()
 
 func _run_crowdstreet() -> void :
 	game_active = false

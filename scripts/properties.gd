@@ -13,6 +13,9 @@ var defs: = [
 	{"id": "warehouse", "name": {"ar": "المخزن", "en": "the warehouse"}, "price": 1500, "rate": 25.0, "pos": Vector3(152, 0, -404)}, 
 ]
 var owned: = {}
+var player: Node3D = null
+var equipped: String = ""
+var places_ref: Node3D = null
 var pending: = {}
 var last_ts: = 0
 var _boards: = {}
@@ -23,6 +26,7 @@ func _tr(d: Dictionary) -> String:
 
 func build(font_in: Font, places: Node3D) -> void :
 	font = font_in
+	places_ref = places
 	for d in defs:
 		var pos: Vector3 = d["pos"]
 		var post: = MeshInstance3D.new()
@@ -73,7 +77,23 @@ func _process(delta: float) -> void :
 			var cap: float = float(d["rate"]) * 60.0 * CAP_HOURS
 			pending[id] = minf(float(pending.get(id, 0.0)) + float(d["rate"]) * delta / 60.0, cap)
 
+func gun_of(id: String) -> Dictionary:
+	if not id.begins_with("gun:"):
+		return {}
+	return WeaponReg.get_gun(id.substr(4))
+
+func gun_name(g: Dictionary) -> String:
+	return String(g["name_ar"]) if Locale.lang == "ar" else String(g["name"])
+
 func prompt_for(id: String) -> String:
+	var g: Dictionary = gun_of(id)
+	if not g.is_empty():
+		var gn: = gun_name(g)
+		if owned.get(id, false):
+			return Locale.t("gun_owned") % gn
+		if Story.money >= int(g["price"]):
+			return Locale.t("prop_buy") % [gn, int(g["price"])]
+		return Locale.t("prop_broke") % [gn, int(g["price"])]
 	for d in defs:
 		if String(d["id"]) == id:
 			var nm: = _tr(d["name"])
@@ -88,6 +108,10 @@ func prompt_for(id: String) -> String:
 	return ""
 
 func use(id: String) -> void :
+	var g0: Dictionary = gun_of(id)
+	if not g0.is_empty():
+		buy_gun(id, g0)
+		return
 	for d in defs:
 		if String(d["id"]) != id:
 			continue
@@ -116,12 +140,13 @@ func use(id: String) -> void :
 			hud.show_text_toast(Locale.t("prop_not_enough") % nm)
 
 func serialize() -> Dictionary:
-	return {"owned": owned.keys(), "pending": pending.duplicate(), "ts": int(Time.get_unix_time_from_system())}
+	return {"owned": owned.keys(), "pending": pending.duplicate(), "equipped": equipped, "ts": int(Time.get_unix_time_from_system())}
 
 func restore(d: Dictionary) -> void :
 	if d.is_empty():
 		return
 	owned.clear()
+	equipped = String(d.get("equipped", ""))
 	for id in d.get("owned", []):
 		owned[String(id)] = true
 	pending.clear()
@@ -140,3 +165,41 @@ func restore(d: Dictionary) -> void :
 				pending[id] = minf(float(pending.get(id, 0.0)) + float(dp["rate"]) * mins, cap)
 	if not _boards.is_empty():
 		_recolor()
+
+
+func buy_gun(id: String, g: Dictionary) -> void :
+	var gn: = gun_name(g)
+	var gid: = String(g["id"])
+	if owned.get(id, false):
+		# already paid for: taking it off the wall again just puts it back in his hand
+		if player != null and WeaponHand.held_id(player) != gid:
+			if WeaponHand.hold(player, gid):
+				equipped = gid
+				if hud != null:
+					hud.show_text_toast(Locale.t("gun_take") % gn)
+				changed.emit()
+		return
+	var price: int = int(g["price"])
+	if Story.money < price:
+		if hud != null:
+			hud.show_text_toast(Locale.t("prop_not_enough") % gn)
+		return
+	Story.money -= price
+	Story.money_changed.emit()
+	owned[id] = true
+	equipped = gid
+	var in_hand: bool = false
+	if player != null:
+		in_hand = WeaponHand.hold(player, gid)
+	if places_ref != null and places_ref.has_method("gun_label_for"):
+		var l: Label3D = places_ref.gun_label_for(gid)
+		if l != null:
+			l.modulate = Color(0.45, 1.0, 0.5)
+	if hud != null:
+		hud.show_text_toast(Locale.t("prop_bought") % gn)
+	print("GUNSHOP bought=", gid, " price=", price, " money_left=", Story.money, " in_hand=", in_hand)
+	changed.emit()
+
+func equip_saved() -> void :
+	if equipped != "" and player != null:
+		WeaponHand.hold(player, equipped)
