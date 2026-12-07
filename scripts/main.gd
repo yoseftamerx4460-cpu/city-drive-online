@@ -886,15 +886,15 @@ func _run_marchettishot() -> void :
 		tries += 1
 	player.frozen = true
 	for shot in [[Vector3(299.0, 0.2, 352.0), - 1.44, "mar_street.png"],
-			[Vector3(303.0, 0.2, 357.0), - 1.571, "mar_door.png"],
+			[Vector3(307.0, 0.2, 345.0), 3.1416, "mar_door.png"],
 			[Vector3(313.6, 0.2, 360.0), - 1.571, "mar_in.png"],
 			[Vector3(317.5, 0.2, 362.0), - 2.04, "mar_leader.png"],
-			[Vector3(318.6, 0.2, 355.6), - 1.5708, "mar_office.png"],
+			[Vector3(307.0, 0.2, 356.0), 3.1416, "mar_office.png"],
 			[Vector3(319.4, 0.2, 354.4), - 1.75, "mar_o1.png"],
 			[Vector3(319.0, 0.2, 357.4), - 2.10, "mar_o2.png"],
 			[Vector3(321.4, 0.2, 353.4), - 1.20, "mar_o3.png"],
 			[Vector3(318.0, 0.2, 358.6), - 2.40, "mar_o4.png"],
-			[Vector3(320.0, 0.2, 349.0), 3.1416, "mar_side.png"]]:
+			[Vector3(299.0, 0.2, 360.0), - 1.5708, "mar_side.png"]]:
 		player.global_position = shot[0]
 		player.rotation.y = float(shot[1])
 		await _frames(14)
