@@ -130,7 +130,8 @@ func build(font_in: Font) -> void :
 
 		_box(ext, Vector3(0.35, 1.6, 12.4), Vector3(79.85, 5.55, zc), dark, false)
 		_box(ext, Vector3(0.2, 1.15, 11.6), Vector3(79.68, 5.55, zc), cream, false, 0.35)
-		_label(ext, d["key"], Vector3(79.5, 5.55, zc), -90.0, 92, dark)
+		if String(d["id"]) != "marchetti":
+			_label(ext, d["key"], Vector3(79.5, 5.55, zc), -90.0, 92, dark)
 
 		for seg in range(6 if String(d["id"]) != "vipers" else 0):
 			var scol: Color = col if seg % 2 == 0 else cream
@@ -426,11 +427,23 @@ func _dress_marchetti(ext: Node3D, zc: float) -> void :
 	_box(ext, Vector3(0.18, 0.05, 12.7), Vector3(79.46, 2.70, zc), gold, false)
 	_box(ext, Vector3(0.07, 0.34, 1.9), Vector3(79.34, 2.46, zc), Color(0.5, 0.39, 0.13), false, 0.25)
 	_text3d(ext, "MARCHETTI", Vector3(79.28, 2.46, zc), -90.0, 40, Color(0.85, 0.72, 0.34))
+	# the name up on the facade: dark green board, gold rules, gold letters
+	_box(ext, Vector3(0.16, 1.06, 7.4), Vector3(79.50, 5.30, zc), deep, true)
+	_box(ext, Vector3(0.18, 0.07, 7.5), Vector3(79.48, 5.86, zc), gold, false)
+	_box(ext, Vector3(0.18, 0.06, 7.5), Vector3(79.48, 4.74, zc), gold, false)
+	_text3d(ext, "MARCHETTI", Vector3(79.36, 5.30, zc), -90.0, 120, Color(0.84, 0.70, 0.32))
 	# two big windows, lit warm from inside, with curtains at the ends
 	for side in [-1.0, 1.0]:
 		var wz: float = zc + side * 3.6
 		_box(ext, Vector3(0.10, 1.95, 4.0), Vector3(79.52, 1.55, wz), Color(0.06, 0.07, 0.06), false)
-		_box(ext, Vector3(0.05, 1.75, 3.7), Vector3(79.46, 1.55, wz), Color(0.95, 0.72, 0.42), false, 0.42)
+		# the light inside is not one flat yellow: three bands, brightest at the
+		# bottom, plus the shape of a table and a lamp behind the glass
+		_box(ext, Vector3(0.05, 0.78, 3.7), Vector3(79.46, 0.99, wz), Color(0.99, 0.76, 0.42), false, 0.60)
+		_box(ext, Vector3(0.05, 0.54, 3.7), Vector3(79.46, 1.64, wz), Color(0.90, 0.60, 0.28), false, 0.38)
+		_box(ext, Vector3(0.05, 0.44, 3.7), Vector3(79.46, 2.12, wz), Color(0.76, 0.46, 0.21), false, 0.20)
+		_box(ext, Vector3(0.04, 0.44, 1.45), Vector3(79.42, 0.98, wz - 0.62), Color(0.15, 0.11, 0.08), false)
+		_box(ext, Vector3(0.04, 0.15, 0.48), Vector3(79.42, 1.30, wz - 0.62), Color(0.34, 0.24, 0.12), false, 0.45)
+		_box(ext, Vector3(0.04, 0.52, 0.46), Vector3(79.42, 1.14, wz + 1.12), Color(0.17, 0.12, 0.09), false)
 		for mz in [-1.35, -0.45, 0.45, 1.35]:
 			_box(ext, Vector3(0.07, 1.95, 0.07), Vector3(79.44, 1.55, wz + mz), deep, false)
 		_box(ext, Vector3(0.08, 0.10, 4.0), Vector3(79.44, 2.52, wz), deep, false)
@@ -473,6 +486,28 @@ func _dress_marchetti(ext: Node3D, zc: float) -> void :
 		wm.rotation.z = PI * 0.5
 		rig.add_child(wm)
 	_gang_member(ext, Vector3(78.3, 0.0, zc + 2.6), - PI * 0.5 + 0.2, Color(0.12, 0.12, 0.14))
+	# the side elevation: green and gold carry round the building, with a lit
+	# window and a service door, so it reads from the side as well as the front
+	for sz in [-1.0, 1.0]:
+		var sz2: float = zc + sz * 7.75
+		_box(ext, Vector3(7.6, 0.62, 0.14), Vector3(76.0, 3.10, sz2), green, false)
+		_box(ext, Vector3(7.7, 0.05, 0.16), Vector3(76.0, 3.44, sz2), gold, false)
+		_box(ext, Vector3(7.7, 0.05, 0.16), Vector3(76.0, 2.76, sz2), gold, false)
+		_box(ext, Vector3(2.9, 1.55, 0.10), Vector3(75.4, 1.45, sz2), Color(0.06, 0.07, 0.06), false)
+		_box(ext, Vector3(2.6, 1.35, 0.06), Vector3(75.4, 1.45, sz2), Color(0.92, 0.66, 0.34), false, 0.45)
+		_box(ext, Vector3(2.6, 0.42, 0.05), Vector3(75.4, 1.88, sz2), Color(0.74, 0.45, 0.20), false, 0.16)
+		for mx2 in [-0.85, 0.0, 0.85]:
+			_box(ext, Vector3(0.08, 1.55, 0.09), Vector3(75.4 + mx2, 1.45, sz2), deep, false)
+		_box(ext, Vector3(1.0, 2.2, 0.12), Vector3(77.6, 1.10, sz2), Color(0.19, 0.12, 0.07), false)
+		_box(ext, Vector3(0.9, 0.12, 0.55), Vector3(77.6, 0.06, sz2), Color(0.55, 0.53, 0.5), false)
+		_text3d(ext, "MARCHETTI", Vector3(76.0, 3.10, sz2 + sz * 0.12), 0.0 if sz > 0.0 else 180.0, 60, Color(0.84, 0.70, 0.32))
+	# the street under the frontage: a granite kerb at the road edge and joint
+	# lines across the paving, so the ground is a street and not a grey plane
+	_box(ext, Vector3(0.44, 0.22, 15.0), Vector3(68.95, 0.11, zc), Color(0.40, 0.39, 0.37), false)
+	_box(ext, Vector3(0.48, 0.05, 15.0), Vector3(68.95, 0.225, zc), Color(0.58, 0.57, 0.54), false)
+	for jz in range(-7, 8):
+		_box(ext, Vector3(9.8, 0.02, 0.05), Vector3(73.9, 0.215, zc + float(jz) * 1.0), Color(0.36, 0.35, 0.33), false)
+	_box(ext, Vector3(0.05, 0.02, 15.0), Vector3(74.6, 0.215, zc), Color(0.36, 0.35, 0.33), false)
 	# warm light coming out of the windows onto the clean pavement
 	for side in [-1.0, 1.0]:
 		var wl: = OmniLight3D.new()
@@ -526,12 +561,12 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			wains = "mg:RedBrick"
 			wains_tint = Color(0.9, 0.86, 0.84)
 		"marchetti":
-			floor_tex = "paint"
-			floor_uv = 0.75
-			floor_tint = Color(0.36, 0.25, 0.16)
+			floor_tex = "mg:WoodFloor"
+			floor_uv = 0.55
+			floor_tint = Color(0.40, 0.28, 0.18)
 			wall_tint = Color(0.82, 0.76, 0.64)
-			wains = ""
-			wains_tint = Color(0.82, 0.76, 0.64)
+			wains = "mg:WoodFloor"
+			wains_tint = Color(0.34, 0.22, 0.14)
 		"cafe":
 			floor_tex = "paving"
 			floor_uv = 0.45
@@ -955,13 +990,30 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 		"marchetti":
 			# a restaurant that is doing well: cloths on the tables, warm light,
 			# the leader at the back, and an office behind a curtain
+			# a boarded floor: the project's floor textures fall back to grey
+			# tile in this render path, so the boards are laid as geometry
+			_box(r, Vector3(ROOM_X - 0.06, 0.02, ROOM_Z - 0.06), Vector3(0, 0.005, 0), Color(0.30, 0.20, 0.13), false)
+			for pz2 in range(-4, 5):
+				_box(r, Vector3(ROOM_X - 0.06, 0.006, 0.035), Vector3(0, 0.020, float(pz2) + 0.4), Color(0.19, 0.12, 0.07), false)
+			for pj in [Vector2(-3.2, -2.0), Vector2(1.4, 0.6), Vector2(3.8, 2.6), Vector2(-1.2, 3.4), Vector2(-4.4, 1.2)]:
+				_box(r, Vector3(0.035, 0.006, 0.9), Vector3(pj.x, 0.020, pj.y), Color(0.19, 0.12, 0.07), false)
+			# a dark ceiling: the pendants shape this room, the slab does not
+			_tbox(r, Vector3(ROOM_X - 0.1, 0.09, ROOM_Z - 0.1), Vector3(0, ROOM_H - 0.07, 0), "mg:Concrete", 0.2, Color(0.28, 0.21, 0.15))
 			var cloth: = Color(0.9, 0.88, 0.82)
 			var wood: = Color(0.4, 0.26, 0.15)
 			var tps: = [Vector2(-2.6, 2.4), Vector2(1.9, 2.4), Vector2(-2.6, -0.4), Vector2(1.9, -0.4)]
 			for tp in tps:
-				_disc(r, 0.62, 0.06, Vector3(tp.x, 0.74, tp.y), cloth)
-				_disc(r, 0.56, 0.62, Vector3(tp.x, 0.43, tp.y), cloth)
-				_disc(r, 0.30, 0.04, Vector3(tp.x, 0.03, tp.y), Color(0.24, 0.2, 0.16))
+				# the cloth: a skirt that flares to the floor, a hem where it
+				# breaks, and a top that sits down inside the overhanging edge
+				_disc(r, 0.70, 0.72, Vector3(tp.x, 0.37, tp.y), cloth.darkened(0.05), 0.58)
+				_disc(r, 0.73, 0.06, Vector3(tp.x, 0.05, tp.y), cloth.darkened(0.18))
+				_disc(r, 0.71, 0.07, Vector3(tp.x, 0.725, tp.y), cloth, 0.60)
+				_disc(r, 0.60, 0.04, Vector3(tp.x, 0.775, tp.y), cloth.lightened(0.06))
+				# laid: two plates and a folded napkin
+				for pl2 in [Vector2(0.24, 0.05), Vector2(-0.22, -0.1)]:
+					_disc(r, 0.135, 0.018, Vector3(tp.x + pl2.x, 0.80, tp.y + pl2.y), Color(0.94, 0.93, 0.89))
+					_disc(r, 0.09, 0.01, Vector3(tp.x + pl2.x, 0.81, tp.y + pl2.y), Color(0.86, 0.84, 0.79))
+				_box(r, Vector3(0.12, 0.02, 0.16), Vector3(tp.x + 0.06, 0.80, tp.y + 0.34), Color(0.88, 0.85, 0.78), false)
 				# a bottle and two glasses, so the tables read as in use
 				_disc(r, 0.05, 0.26, Vector3(tp.x + 0.1, 0.9, tp.y - 0.12), Color(0.16, 0.24, 0.16))
 				for gp in [Vector2(0.26, 0.1), Vector2(-0.2, 0.22)]:
@@ -975,16 +1027,30 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 				cs.position = Vector3(tp.x, 0.4, tp.y)
 				sb.add_child(cs)
 				r.add_child(sb)
+				var ci: int = 0
 				for off in [Vector2(0.86, 0.0), Vector2(-0.86, 0.0), Vector2(0.0, 0.86), Vector2(0.0, -0.86)]:
-					var cx3: float = tp.x + off.x
-					var cz3: float = tp.y + off.y
-					_box(r, Vector3(0.44, 0.06, 0.44), Vector3(cx3, 0.45, cz3), wood, false)
+					# chairs are pushed in, one is pulled out, one is turned
+					var cw: = Color(0.50, 0.33, 0.20)
+					var pull: float = 0.0
+					if ci == 1:
+						pull = 0.24
+					elif ci == 3:
+						pull = -0.16
+					var cx3: float = tp.x + off.x * (1.0 + pull)
+					var cz3: float = tp.y + off.y * (1.0 + pull)
+					_box(r, Vector3(0.44, 0.06, 0.44), Vector3(cx3, 0.45, cz3), cw, false)
 					for lgc in [Vector2(0.18, 0.18), Vector2(-0.18, 0.18), Vector2(0.18, -0.18), Vector2(-0.18, -0.18)]:
-						_box(r, Vector3(0.05, 0.45, 0.05), Vector3(cx3 + lgc.x, 0.22, cz3 + lgc.y), wood.darkened(0.15), false)
-					_box(r, Vector3(0.44, 0.52, 0.06), Vector3(cx3 + off.x * 0.46, 0.72, cz3 + off.y * 0.46), wood, false)
+						_box(r, Vector3(0.07, 0.45, 0.07), Vector3(cx3 + lgc.x, 0.22, cz3 + lgc.y), cw.darkened(0.24), false)
+					_box(r, Vector3(0.44, 0.50, 0.06), Vector3(cx3 + off.x * 0.46, 0.72, cz3 + off.y * 0.46), cw, false)
+					_box(r, Vector3(0.34, 0.05, 0.04), Vector3(cx3 + off.x * 0.46, 0.60, cz3 + off.y * 0.46), cw.darkened(0.3), false)
+					ci += 1
 			# the leader's table at the back, laid for four, with one man standing over it
-			_tbox(r, Vector3(1.9, 0.08, 1.1), Vector3(3.6, 0.76, -3.3), "shopfront", 1.2, cloth)
-			_tbox(r, Vector3(1.84, 0.62, 1.04), Vector3(3.6, 0.45, -3.3), "shopfront", 1.4, cloth)
+			_box(r, Vector3(1.96, 0.07, 1.16), Vector3(3.6, 0.755, -3.3), cloth)
+			_box(r, Vector3(1.86, 0.60, 1.06), Vector3(3.6, 0.45, -3.3), cloth.darkened(0.05))
+			_box(r, Vector3(1.94, 0.14, 1.14), Vector3(3.6, 0.07, -3.3), cloth.darkened(0.24))
+			_box(r, Vector3(1.90, 0.05, 1.10), Vector3(3.6, 0.10, -3.3), cloth.darkened(0.2))
+			for pl3 in [Vector2(3.05, -3.05), Vector2(4.15, -3.05), Vector2(3.6, -3.62)]:
+				_disc(r, 0.135, 0.018, Vector3(pl3.x, 0.80, pl3.y), Color(0.94, 0.93, 0.89))
 			for lp in [Vector2(3.6, -2.55), Vector2(2.6, -3.3), Vector2(4.6, -3.3)]:
 				_box(r, Vector3(0.44, 0.06, 0.44), Vector3(lp.x, 0.45, lp.y), wood, false)
 				for lgc2 in [Vector2(0.18, 0.18), Vector2(-0.18, 0.18), Vector2(0.18, -0.18), Vector2(-0.18, -0.18)]:
@@ -994,9 +1060,25 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 				_disc(r, 0.045, 0.13, Vector3(gp2.x, 0.87, gp2.y), Color(0.86, 0.86, 0.8))
 			_gang_member(r, Vector3(3.6, 0.0, -4.2), 0.0, Color(0.1, 0.11, 0.1))
 			_gang_member(r, Vector3(2.75, 0.0, -2.35), PI * 0.85, Color(0.13, 0.13, 0.15))
+			# framed photographs down the long wall, gold frames, dark mats
+			for fz2 in [3.5, 2.5, 1.5, 0.5]:
+				_box(r, Vector3(0.04, 0.86, 1.08), Vector3( - hx + 0.05, 1.98, fz2), Color(0.52, 0.40, 0.15), false)
+				_tbox(r, Vector3(0.05, 0.70, 0.92), Vector3( - hx + 0.08, 1.98, fz2), "paint", 1.1, Color(0.34, 0.29, 0.24), false)
+			# the wine rack: three rails of bottle ends on the same wall
+			for wr in range(3):
+				_box(r, Vector3(0.12, 0.05, 2.5), Vector3( - hx + 0.16, 1.24 + float(wr) * 0.44, -1.3), Color(0.26, 0.18, 0.11), false)
+				for wb in range(7):
+					var bd: = _disc(r, 0.055, 0.34, Vector3( - hx + 0.26, 1.30 + float(wr) * 0.44, -2.4 + float(wb) * 0.36), Color(0.11, 0.19, 0.12))
+					bd.rotation.z = PI * 0.5
+			# a mirror on the other wall, and the specials on a chalkboard
+			_box(r, Vector3(0.04, 1.36, 1.06), Vector3(hx - 0.05, 1.85, 2.4), Color(0.52, 0.40, 0.15), false)
+			_tbox(r, Vector3(0.05, 1.18, 0.88), Vector3(hx - 0.08, 1.85, 2.4), "paint", 1.2, Color(0.52, 0.56, 0.58), false)
+			_board(r, Vector3(hx - 0.10, 1.75, -0.6), Vector3(1.5, 0.9, 0.06), "paint", 1.0, Color(0.13, 0.16, 0.13), 90.0, 4)
 			# the office behind a curtain: big table, the neighbourhood on the wall, the safe
-			for fx in [-5.6, -5.2, -4.8, -4.4, -4.0, -3.6, -3.2]:
+			for fx in [-5.6, -5.2, -3.6, -3.2]:
 				_tbox(r, Vector3(0.36, 2.5, 0.1), Vector3(fx, 1.25, -2.1), "paint", 1.6, Color(0.36, 0.12, 0.14), false)
+			for fx in [-5.75, -5.15, -3.65, -3.05]:
+				_box(r, Vector3(0.10, 2.5, 0.13), Vector3(fx, 1.25, -2.1), Color(0.24, 0.08, 0.10), false)
 			_box(r, Vector3(2.8, 0.08, 0.08), Vector3(-4.4, 2.55, -2.1), Color(0.3, 0.24, 0.14), false)
 			_tbox(r, Vector3(2.4, 0.09, 1.2), Vector3(-4.4, 0.77, -4.0), "shopfront", 1.2, Color(0.34, 0.22, 0.13))
 			for lx2 in [-5.4, -3.4]:

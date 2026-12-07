@@ -886,7 +886,12 @@ func _run_marchettishot() -> void :
 			[Vector3(303.0, 0.2, 357.0), - 1.36, "mar_door.png"],
 			[Vector3(313.6, 0.2, 360.0), - 1.571, "mar_in.png"],
 			[Vector3(317.5, 0.2, 362.0), - 2.04, "mar_leader.png"],
-			[Vector3(318.5, 0.2, 356.0), - 1.43, "mar_office.png"]]:
+			[Vector3(318.6, 0.2, 355.6), - 1.5708, "mar_office.png"],
+			[Vector3(319.4, 0.2, 354.4), - 1.75, "mar_o1.png"],
+			[Vector3(319.0, 0.2, 357.4), - 2.10, "mar_o2.png"],
+			[Vector3(321.4, 0.2, 353.4), - 1.20, "mar_o3.png"],
+			[Vector3(318.0, 0.2, 358.6), - 2.40, "mar_o4.png"],
+			[Vector3(321.0, 0.2, 344.0), 3.1416, "mar_side.png"]]:
 		player.global_position = shot[0]
 		player.rotation.y = float(shot[1])
 		await _frames(14)
