@@ -860,11 +860,14 @@ func _run_vipersshot() -> void :
 	await _frames(14)
 	RenderingServer.force_draw(false)
 	get_viewport().get_texture().get_image().save_png("/tmp/shots4/vipers_angle.png")
-	player.global_position = Vector3(82.2, 0.2, -296.0)
-	player.rotation.y = - PI * 0.5
-	await _frames(14)
-	RenderingServer.force_draw(false)
-	get_viewport().get_texture().get_image().save_png("/tmp/shots4/vipers_in.png")
+	for shot in [[Vector3(81.2, 0.2, -296.0), - PI * 0.5, "vipers_in.png"],
+			[Vector3(88.6, 0.2, -293.8), - 0.18, "vipers_in2.png"],
+			[Vector3(85.5, 0.2, -299.0), - 1.41, "vipers_in3.png"]]:
+		player.global_position = shot[0]
+		player.rotation.y = float(shot[1])
+		await _frames(14)
+		RenderingServer.force_draw(false)
+		get_viewport().get_texture().get_image().save_png("/tmp/shots4/" + String(shot[2]))
 	get_tree().quit()
 
 func _run_shopshot() -> void :
