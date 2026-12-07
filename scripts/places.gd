@@ -1001,12 +1001,13 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			var fw: = (ROOM_X - 0.06) / 9.0
 			for bi in range(9):
 				var bx: = - (ROOM_X - 0.06) * 0.5 + fw * (float(bi) + 0.5)
-				var btx: = 0.295 + float(bi % 3) * 0.028 + float(bi % 2) * 0.012
-				_box(r, Vector3(fw - 0.014, 0.06, ROOM_Z - 0.06), Vector3(bx, 0.04, 0), Color(btx, btx * 0.63, btx * 0.40), false)
-			for pz2 in range(-4, 5):
-				_box(r, Vector3(ROOM_X - 0.06, 0.008, 0.035), Vector3(0, 0.073, float(pz2) + 0.4), Color(0.19, 0.12, 0.07), false)
-			for pj in [Vector2(-3.2, -2.0), Vector2(1.4, 0.6), Vector2(3.8, 2.6), Vector2(-1.2, 3.4), Vector2(-4.4, 1.2)]:
-				_box(r, Vector3(0.035, 0.008, 0.9), Vector3(pj.x, 0.073, pj.y), Color(0.19, 0.12, 0.07), false)
+				var btx: = 0.255 + float(bi % 4) * 0.052 + float(bi % 3) * 0.022
+				_box(r, Vector3(fw - 0.014, 0.06, ROOM_Z - 0.06), Vector3(bx, 0.04, 0), Color(btx, btx * 0.62, btx * 0.38), false)
+				# the boards run the length of the room; the only cross joints are
+				# short end joins, staggered so no two boards break on the same line
+				for jj in range(2):
+					var jz: = - (ROOM_Z - 0.06) * 0.5 + (ROOM_Z - 0.06) * (0.24 + 0.30 * float(jj) + 0.085 * float(bi % 4))
+					_box(r, Vector3(fw - 0.024, 0.006, 0.024), Vector3(bx, 0.071, jz), Color(0.15, 0.095, 0.055), false)
 			# a dark ceiling: the pendants shape this room, the slab does not
 			_tbox(r, Vector3(ROOM_X - 0.1, 0.09, ROOM_Z - 0.1), Vector3(0, ROOM_H - 0.07, 0), "mg:Concrete", 0.2, Color(0.52, 0.46, 0.40))
 			var cloth: = Color(0.9, 0.88, 0.82)
@@ -1015,10 +1016,10 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			for tp in tps:
 				# the cloth: a skirt that flares to the floor, a hem where it
 				# breaks, and a top that sits down inside the overhanging edge
-				_disc(r, 0.70, 0.72, Vector3(tp.x, 0.37, tp.y), cloth.darkened(0.05), 0.58)
-				_disc(r, 0.73, 0.06, Vector3(tp.x, 0.05, tp.y), cloth.darkened(0.18))
-				_disc(r, 0.71, 0.07, Vector3(tp.x, 0.725, tp.y), cloth, 0.60)
-				_disc(r, 0.60, 0.04, Vector3(tp.x, 0.775, tp.y), cloth.lightened(0.06))
+				_disc(r, 0.63, 0.70, Vector3(tp.x, 0.36, tp.y), cloth.darkened(0.16), 0.50)
+				_disc(r, 0.66, 0.07, Vector3(tp.x, 0.045, tp.y), cloth.darkened(0.26))
+				_disc(r, 0.83, 0.07, Vector3(tp.x, 0.735, tp.y), cloth.darkened(0.22))
+				_disc(r, 0.79, 0.025, Vector3(tp.x, 0.777, tp.y), cloth.lightened(0.05))
 				# laid: two plates and a folded napkin
 				for pl2 in [Vector2(0.24, 0.05), Vector2(-0.22, -0.1)]:
 					_disc(r, 0.135, 0.018, Vector3(tp.x + pl2.x, 0.80, tp.y + pl2.y), Color(0.94, 0.93, 0.89))
@@ -1048,11 +1049,15 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 						pull = -0.16
 					var cx3: float = tp.x + off.x * (1.0 + pull)
 					var cz3: float = tp.y + off.y * (1.0 + pull)
-					_box(r, Vector3(0.44, 0.06, 0.44), Vector3(cx3, 0.45, cz3), cw, false)
+					_box(r, Vector3(0.46, 0.09, 0.46), Vector3(cx3, 0.46, cz3), cw, false)
 					for lgc in [Vector2(0.18, 0.18), Vector2(-0.18, 0.18), Vector2(0.18, -0.18), Vector2(-0.18, -0.18)]:
 						_box(r, Vector3(0.07, 0.45, 0.07), Vector3(cx3 + lgc.x, 0.22, cz3 + lgc.y), cw.darkened(0.24), false)
-					_box(r, Vector3(0.44, 0.50, 0.06), Vector3(cx3 + off.x * 0.46, 0.72, cz3 + off.y * 0.46), cw, false)
-					_box(r, Vector3(0.34, 0.05, 0.04), Vector3(cx3 + off.x * 0.46, 0.60, cz3 + off.y * 0.46), cw.darkened(0.3), false)
+					var bk: = _box(r, Vector3(0.44, 0.52, 0.06), Vector3(cx3 + off.x * 0.48, 0.73, cz3 + off.y * 0.48), cw, false)
+					if absf(off.x) > 0.1:
+						bk.rotation.z = - signf(off.x) * 0.10
+					else:
+						bk.rotation.x = signf(off.y) * 0.10
+					_box(r, Vector3(0.34, 0.05, 0.04), Vector3(cx3 + off.x * 0.48, 0.60, cz3 + off.y * 0.48), cw.darkened(0.3), false)
 					ci += 1
 			# the leader's table at the back, laid for four, with one man standing over it
 			_box(r, Vector3(1.96, 0.07, 1.16), Vector3(3.6, 0.755, -3.3), cloth)
@@ -1068,8 +1073,7 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			_disc(r, 0.06, 0.3, Vector3(3.6, 0.95, -3.45), Color(0.14, 0.2, 0.14))
 			for gp2 in [Vector2(3.2, -3.1), Vector2(4.0, -3.1), Vector2(3.6, -3.6)]:
 				_disc(r, 0.045, 0.13, Vector3(gp2.x, 0.87, gp2.y), Color(0.86, 0.86, 0.8))
-			_gang_member(r, Vector3(3.6, 0.0, -3.45), 0.0, Color(0.1, 0.11, 0.1), true)
-			_gang_member(r, Vector3(2.62, 0.0, -3.05), PI * 0.9, Color(0.13, 0.13, 0.15))
+			_gang_member(r, Vector3(2.35, 0.0, -3.55), PI * 0.42, Color(0.13, 0.13, 0.15))
 			# framed photographs down the long wall, gold frames, dark mats
 			for fz2 in [3.5, 2.5, 1.5, 0.5]:
 				_box(r, Vector3(0.04, 0.86, 1.08), Vector3( - hx + 0.05, 1.98, fz2), Color(0.52, 0.40, 0.15), false)

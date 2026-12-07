@@ -108,3 +108,15 @@ real light and I have not looked at a frame of it. Apply it next run together
 with a spawn frame to compare, because a dark city is worse than a slow one.
 Harness frame time is bimodal at this magnitude: the same effective state
 measured 293 ms and 470 ms in different runs, so it cannot prove this either way.
+
+## Render path limits (measured, Dec 8 2026)
+
+- An albedo texture on a `_tbox` box surface does not survive this render path
+  (`gl_compatibility` + `--lowq`): the surface comes back as the flat
+  `albedo_color` tint with no grain. Proved by putting a wood texture on the
+  Marchetti floor and sampling pixels across it: every sample equalled the tint.
+- Consequence: floors, wainscot and any other "textured" box are laid as
+  geometry with a tone per board or panel. Do not spend another pass trying to
+  texture a box.
+- Emissive materials with a texture blow out to white; alpha textures and vertex
+  alpha render as nothing; a plain blended colour works.
