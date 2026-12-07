@@ -1992,6 +1992,11 @@ func _run_mapshot() -> void :
 	await _frames(40)
 	RenderingServer.force_draw(false)
 	get_viewport().get_texture().get_image().save_png("/tmp/shots6/minimap.png")
+	map.full = true
+	map._place()
+	await _frames(6)
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/shots6/fullmap.png")
 	print("MAPSHOT done size=", get_viewport().get_texture().get_image().get_size())
 	get_tree().quit()
 

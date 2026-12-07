@@ -43,6 +43,7 @@ func _chunked(key: String, p: Vector3) -> String:
 		return "%s|%s@%d" % [key_prefix, key, _region_of(p)]
 	return "%s@%d" % [key, _region_of(p)]
 var mats: = {}
+var map_footprints: = []
 var texcache: = {}
 var coll: StaticBody3D
 var foliage_mm: MultiMeshInstance3D
@@ -493,6 +494,7 @@ func _building(base: Vector3, w: float, d: float, floors: int, district: String,
 			lod_specs[building_prefix] = []
 		(lod_specs[building_prefix] as Array).append({"c": base, "w": w, "d": d, "f": floors, "dist": district})
 	var h: = float(floors) * FLOOR_H
+	map_footprints.append({"r": Rect2(base.x - w * 0.5, base.z - d * 0.5, w, d), "d": district})
 
 	var footprint: = "rect"
 	if district == D_DOWN:
@@ -1041,58 +1043,91 @@ func _commit() -> void :
 
 
 func paint_map(img: Image, tex_size: int) -> void :
+	# light cartographic bake: flat fills, no shading, white roads with a casing,
+	# a hairline round every block so blocks read as blocks at 200 m across
 	var ppm: = float(tex_size) / map_span()
 	var org: = map_origin()
-	img.fill(Color(0.1, 0.12, 0.15, 1.0))
+	var land: = Color("#EDE6D8")
+	var road: = Color("#FFFFFF")
+	var casing: = Color("#CFC8B8")
+	var water: = Color("#7FC4E8")
+	var wedge: = Color("#5AA6CC")
+	var park: = Color("#8FCB7A")
+	var cols: = {
+		D_RES: Color("#E4C49A"), 
+		D_DOWN: Color("#6E86A8"), 
+		D_OLD: Color("#C98F6A"), 
+		D_COM: Color("#9DB6C9"), 
+		D_PARK: park, 
+		D_PLAZA: Color("#B9B2A4"), 
+	}
+	img.fill(land)
 
 	var rx0: = int(( - half - RIVER_W - 2.0 + org.x) * ppm)
 	var rx1: = int(( - half - 2.0 + org.x) * ppm)
-	img.fill_rect(Rect2i(rx0, 0, maxi(2, rx1 - rx0), tex_size), Color(0.16, 0.32, 0.48, 1.0))
+	var coast: = maxi(1, int(1.4 * ppm))
+	img.fill_rect(Rect2i(rx0, 0, maxi(2, rx1 - rx0), tex_size), water)
+	img.fill_rect(Rect2i(rx0, 0, coast, tex_size), wedge)
+	img.fill_rect(Rect2i(rx1 - coast, 0, coast, tex_size), wedge)
 
-	var cols: = {
-		D_RES: Color(0.17, 0.2, 0.19, 1.0), 
-		D_DOWN: Color(0.16, 0.19, 0.26, 1.0), 
-		D_OLD: Color(0.23, 0.18, 0.13, 1.0), 
-		D_COM: Color(0.24, 0.19, 0.14, 1.0), 
-		D_PARK: Color(0.14, 0.3, 0.14, 1.0), 
-		D_PLAZA: Color(0.2, 0.2, 0.22, 1.0), 
-	}
+	var bw: = int(BLOCK * ppm)
+	var hair: = maxi(1, int(0.8 * ppm))
 	for i in range(GRID):
 		for j in range(GRID):
 			var dn: String = district_of(i, j)
 			var bx0: = int((road_x(i) + ROAD_W * 0.5 + org.x) * ppm)
 			var bz0: = int((road_x(j) + ROAD_W * 0.5 + org.y) * ppm)
-			var bw: = int(BLOCK * ppm)
-			img.fill_rect(Rect2i(bx0, bz0, bw, bw), cols[dn])
-
+			var bc: Color = cols[dn]
+			img.fill_rect(Rect2i(bx0, bz0, bw, bw), bc)
+			var ec: = bc.darkened(0.16)
+			img.fill_rect(Rect2i(bx0, bz0, bw, hair), ec)
+			img.fill_rect(Rect2i(bx0, bz0 + bw - hair, bw, hair), ec)
+			img.fill_rect(Rect2i(bx0, bz0, hair, bw), ec)
+			img.fill_rect(Rect2i(bx0 + bw - hair, bz0, hair, bw), ec)
 			if dn == D_OLD:
 				var am: = int((road_x(i) + ROAD_W * 0.5 + BLOCK * 0.5 + org.x) * ppm)
 				var az: = int((road_x(j) + ROAD_W * 0.5 + BLOCK * 0.5 + org.y) * ppm)
-				var aw2: = maxi(1, int(8.0 * ppm))
-				img.fill_rect(Rect2i(am - aw2 / 2, bz0, aw2, bw), Color(0.4, 0.4, 0.44, 1.0))
-				img.fill_rect(Rect2i(bx0, az - aw2 / 2, bw, aw2), Color(0.4, 0.4, 0.44, 1.0))
+				var aw2: = maxi(2, int(9.0 * ppm))
+				img.fill_rect(Rect2i(am - aw2 / 2, bz0, aw2, bw), land)
+				img.fill_rect(Rect2i(bx0, az - aw2 / 2, bw, aw2), land)
+
+	# building footprints: the built mass inside each block, so the map reads as
+	# a city and not as a zoning diagram. Cheap: one rect per building, baked once.
+	for f in map_footprints:
+		var fr: Rect2 = f["r"]
+		var fdn: String = String(f["d"])
+		if not cols.has(fdn):
+			continue
+		var fx: = int((fr.position.x + org.x) * ppm)
+		var fz: = int((fr.position.y + org.y) * ppm)
+		var fw: = maxi(2, int(fr.size.x * ppm))
+		var fd: = maxi(2, int(fr.size.y * ppm))
+		img.fill_rect(Rect2i(fx, fz, fw, fd), (cols[fdn] as Color).darkened(0.13))
 
 	var px0: = int((road_x(3) + ROAD_W * 0.5 + org.x) * ppm)
-	var psize: = int((BLOCK * 2.0 + PITCH * 0.0 + 16.0) * ppm)
+	var psize: = int((BLOCK * 2.0 + 16.0) * ppm)
 	var pcc: = int((road_x(3) + ROAD_W * 0.5 + BLOCK + 8.0 + org.x) * ppm)
-	var pw: = maxi(2, int(5.0 * ppm))
-	img.fill_rect(Rect2i(px0, pcc - pw / 2, psize, pw), Color(0.5, 0.46, 0.4, 1.0))
-	img.fill_rect(Rect2i(pcc - pw / 2, px0, pw, psize), Color(0.5, 0.46, 0.4, 1.0))
+	var pw: = maxi(2, int(6.0 * ppm))
+	img.fill_rect(Rect2i(px0, pcc - pw / 2, psize, pw), road)
+	img.fill_rect(Rect2i(pcc - pw / 2, px0, pw, psize), road)
 
 	var rw: = maxi(2, int(ROAD_W * ppm))
-	var road_col: = Color(0.55, 0.58, 0.62, 1.0)
+	var cw: = rw + maxi(2, int(2.6 * ppm))
 	for k in range(GRID + 1):
 		var c0: int
-		c0 = int((road_x(k) + org.x) * ppm - rw * 0.5)
-		img.fill_rect(Rect2i(c0, 0, rw, tex_size), road_col)
-		c0 = int((road_x(k) + org.y) * ppm - rw * 0.5)
-		img.fill_rect(Rect2i(0, c0, tex_size, rw), road_col)
+		c0 = int((road_x(k) + org.x) * ppm - cw * 0.5)
+		img.fill_rect(Rect2i(c0, 0, cw, tex_size), casing)
+		c0 = int((road_x(k) + org.y) * ppm - cw * 0.5)
+		img.fill_rect(Rect2i(0, c0, tex_size, cw), casing)
+	for k in range(GRID + 1):
+		var c1: int
+		c1 = int((road_x(k) + org.x) * ppm - rw * 0.5)
+		img.fill_rect(Rect2i(c1, 0, rw, tex_size), road)
+		c1 = int((road_x(k) + org.y) * ppm - rw * 0.5)
+		img.fill_rect(Rect2i(0, c1, tex_size, rw), road)
 
-	var mw: = maxi(1, int(MEDIAN_W * ppm))
-	var m1: = int((road_x(1) + org.y) * ppm - mw * 0.5)
-	var m5: = int((road_x(5) + org.x) * ppm - mw * 0.5)
-	img.fill_rect(Rect2i(0, m1, tex_size, mw), Color(0.2, 0.4, 0.2, 1.0))
-	img.fill_rect(Rect2i(m5, 0, mw, tex_size), Color(0.2, 0.4, 0.2, 1.0))
+	# medians are left out on purpose: at 200 m across they read as a river
+	# running down the road, which is worse than no information at all
 
 
 # --- near-ring LOD: kit buildings inside LOD_NEAR, the box version outside ---------
