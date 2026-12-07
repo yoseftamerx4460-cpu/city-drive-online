@@ -503,11 +503,8 @@ func _dress_marchetti(ext: Node3D, zc: float) -> void :
 		_text3d(ext, "MARCHETTI", Vector3(76.0, 3.10, sz2 + sz * 0.12), 0.0 if sz > 0.0 else 180.0, 60, Color(0.84, 0.70, 0.32))
 	# the street under the frontage: a granite kerb at the road edge and joint
 	# lines across the paving, so the ground is a street and not a grey plane
-	_box(ext, Vector3(0.44, 0.20, 13.0), Vector3(68.95, 0.09, zc), Color(0.40, 0.39, 0.37), false)
-	_box(ext, Vector3(0.46, 0.04, 13.0), Vector3(68.95, 0.19, zc), Color(0.56, 0.55, 0.52), false)
 	for jz in range(-7, 8):
 		_box(ext, Vector3(9.8, 0.02, 0.05), Vector3(73.9, 0.215, zc + float(jz) * 1.0), Color(0.36, 0.35, 0.33), false)
-	_box(ext, Vector3(0.05, 0.02, 15.0), Vector3(74.6, 0.215, zc), Color(0.36, 0.35, 0.33), false)
 	# warm light coming out of the windows onto the clean pavement
 	for side in [-1.0, 1.0]:
 		var wl: = OmniLight3D.new()
