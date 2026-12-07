@@ -194,6 +194,8 @@ func _ready() -> void :
 		await _run_gunshop()
 	elif "--gunhand" in args:
 		await _run_gunhand()
+	elif "--heroshot" in args:
+		await _run_heroshot()
 	elif "--crowdstreet" in args:
 		await _run_crowdstreet()
 	elif "--playerwalk" in args:
@@ -2391,6 +2393,51 @@ func _run_doorshot() -> void :
 	RenderingServer.force_draw(false)
 	get_viewport().get_texture().get_image().save_png("/tmp/door_open.png")
 	print("DOORSHOT saved")
+	get_tree().quit()
+
+func _run_heroshot() -> void :
+	game_active = false
+	hud.visible = false
+	if map != null:
+		map.set_process(false)
+		map.visible = false
+	Story.stage = 4
+	Story._apply_unlocks()
+	for k in range(20):
+		await get_tree().process_frame
+	# a rifle reads as the game more than a pistol does
+	var pick: String = "pistol_1"
+	for g in WeaponReg.GUNS:
+		if String(g.get("kind", "")) == "rifle":
+			pick = String(g["id"])
+			break
+	player.global_position = Vector3(74.0, 0.25, -330.0)
+	player.rotation.y = 0.0
+	for k in range(6):
+		await get_tree().process_frame
+	WeaponHand.hold(player, pick)
+	for k in range(10):
+		await get_tree().process_frame
+	print("HERO gun=", pick, " held=", WeaponHand.held_id(player))
+	var cam3: = Camera3D.new()
+	cam3.far = 600.0
+	cam3.fov = 58.0
+	add_child(cam3)
+	var pp: Vector3 = player.global_position
+	cam3.global_position = pp + Vector3(1.15, 1.75, 3.6)
+	cam3.look_at(pp + Vector3(0.0, 1.15, -6.0), Vector3.UP)
+	cam3.current = true
+	for k in range(10):
+		await get_tree().process_frame
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/hero_a.png")
+	cam3.global_position = pp + Vector3(-2.3, 1.45, -2.4)
+	cam3.look_at(pp + Vector3(0.0, 1.05, 0.6), Vector3.UP)
+	for k in range(10):
+		await get_tree().process_frame
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/hero_b.png")
+	print("HERO saved")
 	get_tree().quit()
 
 func _run_gunshop() -> void :
