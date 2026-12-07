@@ -200,6 +200,10 @@ func _ready() -> void :
 		await _run_camtest()
 	elif "--walkin" in args:
 		await _run_walkin()
+	elif "--probe" in args:
+		await _run_probe()
+	elif "--roomcheck" in args:
+		_run_roomcheck()
 	elif "--crowdstreet" in args:
 		await _run_crowdstreet()
 	elif "--playerwalk" in args:
@@ -2564,6 +2568,78 @@ func _run_camtest() -> void :
 	print("CAMTEST done")
 	get_tree().quit()
 
+func _run_roomcheck() -> void :
+	game_active = true
+	print("ROOMCHECK gun_spots=", places.gun_spots.size())
+	for i in range(mini(4, places.gun_spots.size())):
+		var gs: Dictionary = places.gun_spots[i]
+		print("ROOMCHECK spot id=", gs["id"], " pos=", gs["pos"])
+	for id in places.places.keys():
+		var o: Vector3 = (places.places[id] as Dictionary)["origin"]
+		var room: Node3D = null
+		for c in places.get_children():
+			if c is Node3D and (c as Node3D).position.distance_to(o) < 0.01:
+				room = c
+				break
+		var kids: int = room.get_child_count() if room != null else -1
+		print("ROOMCHECK id=", id, " origin=", o, " room=", room != null, " children=", kids)
+	var lbl: Label3D = places.gun_label_for("pistol_1")
+	var lp: Vector3 = Vector3.ZERO
+	if lbl != null:
+		lp = lbl.global_position
+	print("ROOMCHECK pistol_1 label=", lbl != null, " global=", lp)
+	var so: Vector3 = (places.places["shop"] as Dictionary)["origin"]
+	for c in places.get_children():
+		if c is Node3D and (c as Node3D).position.distance_to(so) < 0.01:
+			var k: int = 0
+			for ch in c.get_children():
+				if ch is Node3D:
+					var n3: Node3D = ch
+					if k < 90:
+						print("ROOMKID ", n3.name, " g=", n3.global_position, " vis=", n3.visible, " kids=", n3.get_child_count())
+					k += 1
+			print("ROOMKID total=", k)
+			break
+	for n in places.find_children("*", "Node3D", true, false):
+		var nn: String = String((n as Node3D).name).to_lower()
+		if nn.contains("hassan") or nn.contains("npc") or nn.contains("waiter"):
+			print("NPCNODE ", (n as Node3D).name, " g=", (n as Node3D).global_position, " scale=", (n as Node3D).scale, " vis=", (n as Node3D).visible)
+	print("ROOMCHECK done")
+	get_tree().quit()
+
+func _run_probe() -> void :
+	game_active = true
+	hud.visible = false
+	var pad: Node = get_node_or_null("/root/Pad")
+	pad.ui_enabled = false
+	await _frames(10)
+	var fcam: = Camera3D.new()
+	fcam.far = 600.0
+	fcam.fov = 60.0
+	add_child(fcam)
+	fcam.current = true
+	var shots: Array = [
+		[Vector3(86.3, 1.6, -348.0), Vector3(89.5, 1.1, -348.0), "hassan"],
+		[Vector3(81.2, 1.72, -343.6), Vector3(89.4, 1.15, -349.4), "shopwide"],
+		[Vector3(81.2, 1.72, -352.4), Vector3(89.4, 1.15, -346.6), "shopwide2"],
+	]
+	for sh in shots:
+		fcam.global_position = sh[0]
+		fcam.look_at(sh[1], Vector3.UP)
+		await _frames(4)
+		RenderingServer.force_draw(false)
+		get_viewport().get_texture().get_image().save_png("/tmp/probe_%s.png" % String(sh[2]))
+	var so: Vector3 = (places.places["shop"] as Dictionary)["origin"]
+	for c in places.get_children():
+		if c is Node3D and (c as Node3D).position.distance_to(so) < 0.01:
+			for ch in c.get_children():
+				if ch is Node3D and (ch as Node3D).get_child_count() == 2 and String((ch as Node3D).name).begins_with("@"):
+					var ab: AABB = (ch as Node3D).get_aabb()
+					print("PROBE rig ", (ch as Node3D).name, " g=", (ch as Node3D).global_position, " aabb=", ab)
+			break
+	print("PROBE done")
+	get_tree().quit()
+
 func _run_walkin() -> void :
 	game_active = true
 	hud.visible = false
@@ -2586,8 +2662,9 @@ func _run_walkin() -> void :
 		pad.move_vec = Vector2(0.0, 1.0)
 		await _frames(16)
 		var p0: Vector3 = player.global_position
-		cam.current = true
-		await _frames(8)
+		fcam.global_position = Vector3(77.2, o.y + 1.61, zc + 1.5)
+		fcam.look_at(Vector3(83.5, o.y + 1.1, zc - 0.2), Vector3.UP)
+		await _frames(4)
 		RenderingServer.force_draw(false)
 		get_viewport().get_texture().get_image().save_png("/tmp/walk_%s_threshold.png" % id)
 		fcam.current = true
@@ -2603,10 +2680,20 @@ func _run_walkin() -> void :
 		await _frames(25)
 		var p1: Vector3 = player.global_position
 		print("WALKIN id=", id, " start=", p0, " inside_frame=", inside_at, " end=", p1, " inside=", places.inside(), " current=", places.current)
-		fcam.global_position = Vector3(82.2, 1.78, zc + 3.4)
-		fcam.look_at(Vector3(89.8, 1.0, zc + 0.6), Vector3.UP)
+		var cams: Dictionary = {
+			"apartment": [Vector3(82.0, 1.70, zc + 4.6), Vector3(85.2, 1.00, zc - 4.0)],
+			"garage": [Vector3(82.7, 1.72, zc + 1.6), Vector3(89.6, 1.10, zc - 2.4)],
+			"shop": [Vector3(82.7, 1.72, zc + 1.6), Vector3(89.6, 1.10, zc - 2.4)],
+			"cafe": [Vector3(82.7, 1.72, zc + 1.6), Vector3(89.6, 1.10, zc - 2.4)],
+		}
+		var cp: Array = cams[id]
+		var c0: Vector3 = cp[0]
+		var c1: Vector3 = cp[1]
+		fcam.global_position = c0
+		fcam.look_at(c1, Vector3.UP)
 		await _frames(4)
 		RenderingServer.force_draw(false)
+		print("SHOT id=", id, " fcam=", fcam.global_position, " target=", c1, " cur=", fcam.current, " vp_cam=", get_viewport().get_camera_3d().name if get_viewport().get_camera_3d() != null else "none")
 		get_viewport().get_texture().get_image().save_png("/tmp/walk_%s_inside.png" % id)
 	print("WALKIN done")
 	get_tree().quit()
