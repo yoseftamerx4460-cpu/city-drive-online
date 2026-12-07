@@ -1043,16 +1043,19 @@ func _commit() -> void :
 
 
 func paint_map(img: Image, tex_size: int) -> void :
-	# light cartographic bake: flat fills, no shading, white roads with a casing,
-	# a hairline round every block so blocks read as blocks at 200 m across
+	# light cartographic bake: one land colour everywhere, districts only hinted,
+	# roads with a real hierarchy, and the built mass broken into many small
+	# footprints by alleys and courtyards instead of one tile per block
 	var ppm: = float(tex_size) / map_span()
 	var org: = map_origin()
 	var land: = Color("#EDE6D8")
+	var mass: = land.darkened(0.18)
 	var road: = Color("#FFFFFF")
 	var casing: = Color("#CFC8B8")
 	var water: = Color("#7FC4E8")
 	var wedge: = Color("#5AA6CC")
 	var park: = Color("#8FCB7A")
+	var bound: = Color("#9C9484")
 	var cols: = {
 		D_RES: Color("#E4C49A"), 
 		D_DOWN: Color("#6E86A8"), 
@@ -1071,63 +1074,83 @@ func paint_map(img: Image, tex_size: int) -> void :
 	img.fill_rect(Rect2i(rx1 - coast, 0, coast, tex_size), wedge)
 
 	var bw: = int(BLOCK * ppm)
-	var hair: = maxi(1, int(0.8 * ppm))
 	for i in range(GRID):
 		for j in range(GRID):
 			var dn: String = district_of(i, j)
 			var bx0: = int((road_x(i) + ROAD_W * 0.5 + org.x) * ppm)
 			var bz0: = int((road_x(j) + ROAD_W * 0.5 + org.y) * ppm)
-			var bc: Color = cols[dn]
-			img.fill_rect(Rect2i(bx0, bz0, bw, bw), bc)
-			var ec: = bc.darkened(0.16)
-			img.fill_rect(Rect2i(bx0, bz0, bw, hair), ec)
-			img.fill_rect(Rect2i(bx0, bz0 + bw - hair, bw, hair), ec)
-			img.fill_rect(Rect2i(bx0, bz0, hair, bw), ec)
-			img.fill_rect(Rect2i(bx0 + bw - hair, bz0, hair, bw), ec)
-			if dn == D_OLD:
-				var am: = int((road_x(i) + ROAD_W * 0.5 + BLOCK * 0.5 + org.x) * ppm)
-				var az: = int((road_x(j) + ROAD_W * 0.5 + BLOCK * 0.5 + org.y) * ppm)
-				var aw2: = maxi(2, int(9.0 * ppm))
-				img.fill_rect(Rect2i(am - aw2 / 2, bz0, aw2, bw), land)
-				img.fill_rect(Rect2i(bx0, az - aw2 / 2, bw, aw2), land)
+			var tint: = 0.55 if dn == D_PARK else 0.12
+			img.fill_rect(Rect2i(bx0, bz0, bw, bw), land.lerp(cols[dn], tint))
 
-	# building footprints: the built mass inside each block, so the map reads as
-	# a city and not as a zoning diagram. Cheap: one rect per building, baked once.
+	# built mass: the real footprint of every building the city made
 	for f in map_footprints:
 		var fr: Rect2 = f["r"]
-		var fdn: String = String(f["d"])
-		if not cols.has(fdn):
+		if not cols.has(String(f["d"])):
 			continue
 		var fx: = int((fr.position.x + org.x) * ppm)
 		var fz: = int((fr.position.y + org.y) * ppm)
-		var fw: = maxi(2, int(fr.size.x * ppm))
-		var fd: = maxi(2, int(fr.size.y * ppm))
-		img.fill_rect(Rect2i(fx, fz, fw, fd), (cols[fdn] as Color).darkened(0.13))
+		var dm: = land.lerp(cols[String(f["d"])], 0.18).darkened(0.15)
+		img.fill_rect(Rect2i(fx, fz, maxi(2, int(fr.size.x * ppm)), maxi(2, int(fr.size.y * ppm))), dm)
 
-	var px0: = int((road_x(3) + ROAD_W * 0.5 + org.x) * ppm)
-	var psize: = int((BLOCK * 2.0 + 16.0) * ppm)
-	var pcc: = int((road_x(3) + ROAD_W * 0.5 + BLOCK + 8.0 + org.x) * ppm)
-	var pw: = maxi(2, int(6.0 * ppm))
-	img.fill_rect(Rect2i(px0, pcc - pw / 2, psize, pw), road)
-	img.fill_rect(Rect2i(pcc - pw / 2, px0, pw, psize), road)
+	# break that mass up: two jittered alleys and a courtyard per block, so a
+	# block reads as a dozen buildings with gaps rather than one square tile
+	var gut: = maxi(2, int(4.0 * ppm))
+	var inset: = int(5.0 * ppm)
+	for i in range(GRID):
+		for j in range(GRID):
+			var dn2: String = district_of(i, j)
+			if dn2 == D_PARK or dn2 == D_PLAZA:
+				continue
+			var bx1: = int((road_x(i) + ROAD_W * 0.5 + org.x) * ppm)
+			var bz1: = int((road_x(j) + ROAD_W * 0.5 + org.y) * ppm)
+			var r: = _block_rng(i, j, 7)
+			for fx2 in [0.34, 0.67]:
+				var ax: = bx1 + int(float(bw) * (fx2 + r.randf_range( - 0.05, 0.05)))
+				img.fill_rect(Rect2i(ax, bz1 + inset, gut, bw - inset * 2), land)
+			var az2: = bz1 + int(float(bw) * (0.46 + r.randf_range( - 0.07, 0.07)))
+			img.fill_rect(Rect2i(bx1 + inset, az2, bw - inset * 2, gut), land)
+			var cwid: = int(float(bw) * r.randf_range(0.13, 0.2))
+			var cx2: = bx1 + int(float(bw) * r.randf_range(0.08, 0.45))
+			var cz2: = bz1 + int(float(bw) * r.randf_range(0.55, 0.78))
+			img.fill_rect(Rect2i(cx2, cz2, cwid, cwid), land)
 
-	var rw: = maxi(2, int(ROAD_W * ppm))
-	var cw: = rw + maxi(2, int(2.6 * ppm))
+	# roads: two avenues and the two outer roads are visibly wider than the rest
 	for k in range(GRID + 1):
-		var c0: int
-		c0 = int((road_x(k) + org.x) * ppm - cw * 0.5)
+		var w_m: = 14.0
+		if k == 1 or k == 5:
+			w_m = 30.0
+		elif k == 0 or k == GRID:
+			w_m = 22.0
+		var rw: = maxi(2, int(w_m * ppm))
+		var cw: = rw + maxi(2, int(2.6 * ppm))
+		var c0: = int((road_x(k) + org.x) * ppm - cw * 0.5)
 		img.fill_rect(Rect2i(c0, 0, cw, tex_size), casing)
 		c0 = int((road_x(k) + org.y) * ppm - cw * 0.5)
 		img.fill_rect(Rect2i(0, c0, tex_size, cw), casing)
 	for k in range(GRID + 1):
-		var c1: int
-		c1 = int((road_x(k) + org.x) * ppm - rw * 0.5)
-		img.fill_rect(Rect2i(c1, 0, rw, tex_size), road)
-		c1 = int((road_x(k) + org.y) * ppm - rw * 0.5)
-		img.fill_rect(Rect2i(0, c1, tex_size, rw), road)
+		var w_m2: = 14.0
+		if k == 1 or k == 5:
+			w_m2 = 30.0
+		elif k == 0 or k == GRID:
+			w_m2 = 22.0
+		var rw2: = maxi(2, int(w_m2 * ppm))
+		var c1: = int((road_x(k) + org.x) * ppm - rw2 * 0.5)
+		img.fill_rect(Rect2i(c1, 0, rw2, tex_size), road)
+		c1 = int((road_x(k) + org.y) * ppm - rw2 * 0.5)
+		img.fill_rect(Rect2i(0, c1, tex_size, rw2), road)
 
-	# medians are left out on purpose: at 200 m across they read as a river
-	# running down the road, which is worse than no information at all
+	# district boundaries last, so the road casing cannot eat them: a soft line
+	# only where the district actually changes
+	var blw: = maxi(3, int(4.0 * ppm))
+	for i in range(GRID):
+		for j in range(GRID):
+			var d0: String = district_of(i, j)
+			var bx2: = int((road_x(i) + ROAD_W * 0.5 + org.x) * ppm)
+			var bz2: = int((road_x(j) + ROAD_W * 0.5 + org.y) * ppm)
+			if i + 1 < GRID and district_of(i + 1, j) != d0:
+				img.fill_rect(Rect2i(bx2 + bw - blw, bz2, blw, bw), bound)
+			if j + 1 < GRID and district_of(i, j + 1) != d0:
+				img.fill_rect(Rect2i(bx2, bz2 + bw - blw, bw, blw), bound)
 
 
 # --- near-ring LOD: kit buildings inside LOD_NEAR, the box version outside ---------
