@@ -2588,6 +2588,16 @@ func _run_roomcheck() -> void :
 	if lbl != null:
 		lp = lbl.global_position
 	print("ROOMCHECK pistol_1 label=", lbl != null, " global=", lp)
+	for id in ["shop", "garage", "cafe"]:
+		var oo: Vector3 = (places.places[id] as Dictionary)["origin"]
+		for c in places.get_children():
+			if c is Node3D and (c as Node3D).position.distance_to(oo) < 0.01:
+				var nd: Node3D = c
+				print("ROOMX ", id, " pos=", nd.global_position, " basis_x=", nd.global_transform.basis.x, " basis_z=", nd.global_transform.basis.z)
+				break
+	for d in places.doors:
+		if String(d.get("place", "")) in ["shop", "garage", "cafe"]:
+			print("DOORX ", d.get("place", "?"), " pos=", d.get("pos", Vector3.ZERO), " inside=", d.get("inside", false))
 	var so: Vector3 = (places.places["shop"] as Dictionary)["origin"]
 	for c in places.get_children():
 		if c is Node3D and (c as Node3D).position.distance_to(so) < 0.01:
