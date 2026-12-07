@@ -302,10 +302,16 @@ func _roads() -> void :
 func _markings() -> void :
 	var z: = - half + 20.0
 	while z < half - 20.0:
+		var at_junction: = false
 		for k in range(GRID + 1):
-			var x: = road_x(k)
-			add_box("paint", Vector3(x, 0.07, z), Vector3(0.16, 0.02, 4.0), 1.0, true)
-			add_box("paint", Vector3(z, 0.07, x), Vector3(4.0, 0.02, 0.16), 1.0, true)
+			if absf(z - road_x(k)) < 14.0:
+				at_junction = true
+				break
+		if not at_junction:
+			for k in range(GRID + 1):
+				var x: = road_x(k)
+				add_box("paint", Vector3(x, 0.07, z), Vector3(0.16, 0.02, 4.0), 1.0, true)
+				add_box("paint", Vector3(z, 0.07, x), Vector3(4.0, 0.02, 0.16), 1.0, true)
 		z += 12.0
 
 	for i in range(GRID + 1):

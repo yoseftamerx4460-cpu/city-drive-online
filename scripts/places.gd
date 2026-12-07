@@ -331,17 +331,16 @@ func _dress_vipers(ext: Node3D, zc: float) -> void :
 	_box(ext, Vector3(0.10, 0.34, 2.2), Vector3(79.35, 4.35, zc), purple, false, 2.2)
 	_box(ext, Vector3(0.14, 0.10, 2.4), Vector3(79.42, 4.55, zc), Color(0.12, 0.1, 0.14), false)
 	# graffiti: this is a gang still fighting for the block, so it is everywhere
-	var gz: = [-6.4, -4.6, -2.2, 1.9, 3.6, 5.8]
+	var gz: = [-6.6, -5.4, 5.4, 6.6]
 	for k in range(gz.size()):
-		var g: = _box(ext, Vector3(0.06, 0.9 + 0.25 * (k % 3), 1.1 + 0.3 * (k % 2)), 
-			Vector3(79.62, 1.6 + 0.35 * (k % 3), zc + float(gz[k])), pale if k % 2 == 0 else purple, false)
-		g.rotation.x = 0.0
+		_box(ext, Vector3(0.06, 0.62 + 0.2 * (k % 2), 1.0 + 0.25 * (k % 2)), 
+			Vector3(79.74, 3.25 + 0.28 * (k % 2), zc + float(gz[k])), pale if k % 2 == 0 else purple, false)
 	# two of their cars, parked at an angle on the road edge, not on the pavement
 	for side in [-1.0, 1.0]:
 		var cz: float = zc + side * 5.6
 		var yaw: float = side * 0.30
 		var rig: = Node3D.new()
-		rig.position = Vector3(71.4, 0.0, cz)
+		rig.position = Vector3(67.6, 0.0, cz)
 		rig.rotation.y = yaw
 		ext.add_child(rig)
 		_box(rig, Vector3(1.86, 0.52, 4.20), Vector3(0, 0.62, 0), purple, true)
@@ -385,6 +384,12 @@ func _dress_vipers(ext: Node3D, zc: float) -> void :
 	_box(ext, Vector3(0.06, 0.7, 0.06), Vector3(78.2, 0.36, zc - 2.4), Color(0.3, 0.3, 0.3), false)
 	_box(ext, Vector3(0.5, 0.08, 0.5), Vector3(78.2, 0.45, zc - 3.1), Color(0.7, 0.7, 0.72), false)
 	_box(ext, Vector3(0.5, 0.5, 0.06), Vector3(78.2, 0.7, zc - 3.35), Color(0.7, 0.7, 0.72), false)
+	# the crew is out front, standing, watching the street
+	for m in [[Vector3(77.0, 0.0, zc - 3.4), - PI * 0.5, Color(0.24, 0.13, 0.36)],
+			[Vector3(76.4, 0.0, zc - 1.2), - PI * 0.5 + 0.5, Color(0.34, 0.2, 0.46)],
+			[Vector3(77.2, 0.0, zc + 2.8), - PI * 0.5 - 0.3, Color(0.18, 0.16, 0.2)],
+			[Vector3(76.2, 0.0, zc + 5.6), - PI * 0.5 + 0.9, Color(0.3, 0.18, 0.4)]]:
+		_gang_member(ext, m[0], float(m[1]), m[2])
 	# a bulb strung between two posts, the place has a face at night too
 	_box(ext, Vector3(0.08, 2.6, 0.08), Vector3(74.6, 1.3, zc - 4.0), Color(0.25, 0.25, 0.26), false)
 	_box(ext, Vector3(0.08, 2.6, 0.08), Vector3(74.6, 1.3, zc + 4.0), Color(0.25, 0.25, 0.26), false)
@@ -586,6 +591,36 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			_box(r, Vector3(0.6, 0.45, 0.5), Vector3(4.1, 0.22, -0.2), Color(0.5, 0.38, 0.24))
 			_box(r, Vector3(0.5, 0.35, 0.45), Vector3(4.2, 0.62, -0.1), Color(0.46, 0.34, 0.2), false)
 			_prop(r, id, "box", Vector3(0.0, 1.05, -3.4), Color(1.0, 0.85, 0.2), 1.0, "prop_box")
+		"vipers":
+			# a shop that stopped being a shop: the counter is a barricade, the
+			# shelves are bare, the safe sits in the back where the street cannot see it
+			_tbox(r, Vector3(6.4, 0.98, 0.9), Vector3(0.0, 0.49, -2.6), "shopfront", 0.7, Color(0.34, 0.18, 0.44))
+			_box(r, Vector3(6.5, 0.07, 1.0), Vector3(0.0, 1.01, -2.6), Color(0.32, 0.31, 0.34))
+			_box(r, Vector3(6.2, 0.08, 0.06), Vector3(0.0, 0.94, -2.14), Color(0.5, 0.42, 0.55), false)
+			for bx in [-2.2, -0.6, 1.0, 2.6]:
+				_box(r, Vector3(0.5, 0.34, 0.42), Vector3(bx, 1.22, -2.6), Color(0.22, 0.2, 0.24), false)
+			# bare shelves on the back wall
+			for sy in [1.15, 1.75, 2.35]:
+				_box(r, Vector3(5.4, 0.06, 0.55), Vector3(-0.6, sy, -4.55), Color(0.42, 0.33, 0.24))
+				_box(r, Vector3(5.4, 0.5, 0.05), Vector3(-0.6, sy + 0.28, -4.8), Color(0.3, 0.26, 0.2), false)
+			# the safe, back left, half behind a stack of crates
+			_box(r, Vector3(0.82, 0.92, 0.72), Vector3(3.5, 0.46, -4.1), Color(0.24, 0.25, 0.27))
+			_box(r, Vector3(0.6, 0.6, 0.05), Vector3(3.5, 0.5, -3.72), Color(0.16, 0.17, 0.19), false)
+			_box(r, Vector3(0.10, 0.34, 0.06), Vector3(3.22, 0.5, -3.70), Color(0.75, 0.7, 0.4), false, 0.4)
+			_box(r, Vector3(0.18, 0.12, 0.05), Vector3(3.62, 0.72, -3.70), Color(0.6, 0.6, 0.62), false)
+			_box(r, Vector3(0.9, 0.9, 0.9), Vector3(2.5, 0.45, -4.0), Color(0.44, 0.32, 0.2))
+			_box(r, Vector3(0.8, 0.8, 0.8), Vector3(2.6, 1.3, -4.1), Color(0.4, 0.29, 0.18))
+			# a table with two chairs, and the crew's colours on the wall
+			_box(r, Vector3(1.3, 0.07, 0.9), Vector3(-2.8, 0.74, -1.2), Color(0.4, 0.3, 0.2), false)
+			for lx in [-3.3, -2.3]:
+				_box(r, Vector3(0.07, 0.72, 0.07), Vector3(lx, 0.36, -1.2), Color(0.28, 0.26, 0.24), false)
+			_box(r, Vector3(0.5, 0.5, 0.5), Vector3(-3.6, 0.25, -1.6), Color(0.72, 0.72, 0.74), false)
+			_box(r, Vector3(0.5, 0.5, 0.5), Vector3(-2.0, 0.25, -0.7), Color(0.72, 0.72, 0.74), false)
+			_box(r, Vector3(1.5, 0.9, 0.05), Vector3(-3.5, 2.1, -4.86), Color(0.5, 0.26, 0.62), false)
+			_box(r, Vector3(1.2, 0.7, 0.05), Vector3(2.0, 2.2, -4.86), Color(0.42, 0.2, 0.56), false)
+			for pz in [-3.0, -0.5, 2.0, 3.8]:
+				_box(r, Vector3(0.05, 0.85, 0.6), Vector3(4.86, 1.85, pz), Color(0.5, 0.26, 0.62), false)
+			_box(r, Vector3(0.05, 0.55, 0.75), Vector3(-4.86, 1.9, -2.2), Color(0.42, 0.2, 0.56), false)
 		"shop":
 			# counter: panelled front, metal top, a lip and a till
 			_tbox(r, Vector3(6.0, 0.92, 0.85), Vector3(0.0, 0.46, -2.8), "shopfront", 0.7, Color(0.85, 0.86, 0.92))
@@ -649,6 +684,17 @@ func _prop(parent: Node3D, place: String, id: String, local: Vector3, _col: Colo
 	var gem: = _box(parent, Vector3(0.18, 0.18, 0.18), local + Vector3(0, 0.55, 0), Color(1.0, 0.85, 0.2), false, 2.0)
 	gem.rotation = Vector3(0.6, 0.0, 0.6)
 	props.append({"id": id, "place": place, "pos": parent.to_global(local), "label": key, "gem": gem})
+
+func _gang_member(parent: Node3D, local: Vector3, yaw: float, jacket: Color) -> void :
+	var h: = HumanRig.new()
+	h._jacket = jacket
+	h._jeans = Color(0.14, 0.14, 0.17)
+	h._hair = Color(0.08, 0.07, 0.07)
+	h.position = local
+	h.rotation.y = yaw
+	parent.add_child(h)
+	h.build()
+	h.pose_stand()
 
 func _npc(parent: Node3D, place: String, id: String, local: Vector3, jacket: Color, key: String) -> void :
 	var h: = HumanRig.new()

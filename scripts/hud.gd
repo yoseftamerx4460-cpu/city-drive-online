@@ -34,6 +34,8 @@ var _bars: = {}
 var _hint_time: = 0.0
 var _row: HBoxContainer
 var _root: Control
+var _left_col: Control
+var _pad_left: = 0.0
 
 func _ready() -> void :
 	layer = 6
@@ -59,13 +61,13 @@ func _ready() -> void :
 
 	_stamina_bg = ColorRect.new()
 	_stamina_bg.color = Color(0, 0, 0, 0.35)
-	_stamina_bg.size = Vector2(160, 7)
-	_stamina_bg.position = Vector2(44, 170)
+	_stamina_bg.size = Vector2(150, 7)
+	_stamina_bg.position = Vector2(176, 182)
 	root.add_child(_stamina_bg)
 	_stamina_fill = ColorRect.new()
 	_stamina_fill.color = Color(0.35, 0.85, 1.0, 0.85)
-	_stamina_fill.size = Vector2(160, 7)
-	_stamina_fill.position = Vector2(44, 170)
+	_stamina_fill.size = Vector2(150, 7)
+	_stamina_fill.position = Vector2(176, 182)
 	root.add_child(_stamina_fill)
 
 	var panel: = ColorRect.new()
@@ -100,6 +102,16 @@ func _ready() -> void :
 	_money = _label(root, 19, Color(1.0, 0.88, 0.4, 0.95), Vector2(44, 194))
 	_money.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_money.size = Vector2(300, _money.size.y)
+	# The left column is painted directly at explicit pixels instead of being laid
+	# out by Control: those five labels kept drawing outside their own rect on the
+	# phone-shaped canvas, and the pixels are the only thing the player sees.
+	for l in [_speed, _unit, _mode, _stage, _money]:
+		(l as Label).visible = false
+	_left_col = Control.new()
+	_left_col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_left_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_left_col)
+	_left_col.draw.connect(_draw_left_col)
 	_hint = _label(root, 20, Color(1, 1, 1, 0.9), Vector2(40, 20))
 	_hint.custom_minimum_size = Vector2(780, 30)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -174,6 +186,8 @@ func _ready() -> void :
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast.visible = false
 
+	_hint.visible = false
+	_obj.visible = false
 	_apply_safe_area()
 	get_viewport().size_changed.connect(_apply_safe_area)
 	Story.stage_changed.connect(_on_stage_changed)
@@ -225,6 +239,44 @@ func _refresh() -> void :
 	for k in _bars.keys():
 		(_bars[k]["label"] as Label).text_direction = dir
 
+func _draw_left_col() -> void :
+	if _font == null or _left_col == null:
+		return
+	var ci: = _left_col.get_canvas_item()
+	var x: = 26.0 + _pad_left
+	var w: = 300.0
+	var rows: = [
+		[_speed.text, 78.0, 64, Color(1, 1, 1, 0.95)],
+		[_unit.text, 116.0, 20, Color(1, 1, 1, 0.8)],
+		[_mode.text, 144.0, 17, Color(0.75, 0.9, 1.0, 0.85)],
+		[_stage.text, 168.0, 14, Color(1, 1, 1, 0.55)],
+		[_money.text, 208.0, 19, Color(1.0, 0.88, 0.4, 0.95)],
+	]
+	var centred: = [
+		[_hint.text, 34.0, 20, Color(1, 1, 1, 0.9)],
+		[_obj.text, 88.0, 22, Color(1.0, 0.88, 0.4, 0.96)],
+	]
+	var mid: = _left_col.size.x * 0.5
+	for r in centred:
+		var txt: = String(r[0])
+		if txt == "":
+			continue
+		var fs: = int(r[2])
+		var col: Color = r[3]
+		var tw: = _font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var px: = mid - tw * 0.5
+		_font.draw_string(ci, Vector2(px + 2, float(r[1]) + 2), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.6))
+		_font.draw_string(ci, Vector2(px, float(r[1])), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+	for r in rows:
+		var txt: = String(r[0])
+		if txt == "":
+			continue
+		var base: = Vector2(x, float(r[1]))
+		var fs: = int(r[2])
+		var col: Color = r[3]
+		_font.draw_string(ci, base + Vector2(2, 2), txt, HORIZONTAL_ALIGNMENT_RIGHT, w, fs, Color(0, 0, 0, 0.6))
+		_font.draw_string(ci, base, txt, HORIZONTAL_ALIGNMENT_RIGHT, w, fs, col)
+
 func _apply_safe_area() -> void :
 	# Android cutouts and rounded corners eat into the edges of the screen. Inset
 	# the whole HUD by whatever the system says is unsafe, converted to canvas units.
@@ -238,11 +290,14 @@ func _apply_safe_area() -> void :
 	var sx: = canvas.x / float(scr.x)
 	var sy: = canvas.y / float(scr.y)
 	_root.offset_left = maxf(float(safe.position.x) * sx, 0.0)
+	_pad_left = _root.offset_left
 	_root.offset_top = maxf(float(safe.position.y) * sy, 0.0)
 	_root.offset_right = -maxf(float(scr.x - safe.position.x - safe.size.x) * sx, 0.0)
 	_root.offset_bottom = -maxf(float(scr.y - safe.position.y - safe.size.y) * sy, 0.0)
 
 func _process(delta: float) -> void :
+	if _left_col != null:
+		_left_col.queue_redraw()
 	if show_fps and _fps_lbl != null:
 		_fps_acc += delta
 		_fps_n += 1
