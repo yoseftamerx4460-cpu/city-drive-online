@@ -2690,11 +2690,13 @@ func _run_walkin() -> void :
 		await _frames(25)
 		var p1: Vector3 = player.global_position
 		print("WALKIN id=", id, " start=", p0, " inside_frame=", inside_at, " end=", p1, " inside=", places.inside(), " current=", places.current)
+		# known-good interior camera: (82.2, 1.78, zc + 3.4) inside every room;
+		# only the aim changes per place, so the rack wall / counter / bed show
 		var cams: Dictionary = {
-			"apartment": [Vector3(82.0, 1.70, zc + 4.6), Vector3(85.2, 1.00, zc - 4.0)],
-			"garage": [Vector3(82.7, 1.72, zc + 1.6), Vector3(89.6, 1.10, zc - 2.4)],
-			"shop": [Vector3(82.7, 1.72, zc + 1.6), Vector3(89.6, 1.10, zc - 2.4)],
-			"cafe": [Vector3(82.7, 1.72, zc + 1.6), Vector3(89.6, 1.10, zc - 2.4)],
+			"apartment": [Vector3(82.2, 1.78, zc + 3.4), Vector3(87.5, 1.05, zc + 0.8)],
+			"garage": [Vector3(82.2, 1.78, zc + 3.4), Vector3(89.9, 1.30, zc - 2.4)],
+			"shop": [Vector3(82.2, 1.78, zc + 3.4), Vector3(89.9, 1.50, zc - 2.0)],
+			"cafe": [Vector3(82.2, 1.78, zc + 3.4), Vector3(89.8, 1.30, zc + 2.8)],
 		}
 		var cp: Array = cams[id]
 		var c0: Vector3 = cp[0]
