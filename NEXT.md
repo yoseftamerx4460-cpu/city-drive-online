@@ -26,3 +26,21 @@ ceiling, no shared yellow interior sign, floating kerb slab deleted.
 
 Shot rig: `--marchettishot` writes /tmp/shots4/mar_*.png; the camera pose is
 re-asserted before each capture because the player can drift after a teleport.
+
+## Merge pass notes (Dec 7, night)
+
+- `places.merge_static_boxes()` bakes every static flat-coloured box into one
+  vertex-coloured mesh per 50 m cell (emissive boxes get their own mesh per
+  cell). Source meshes are set to null; their StaticBody3D collision children
+  stay on the nodes, so collision is untouched.
+- TRAP: anything that resizes a mesh at runtime breaks when its mesh is nulled
+  by the merge. `_update_marker()` writes `(marker.mesh as BoxMesh).size` every
+  time a room is entered or left, which threw "Invalid assignment of property
+  'size' on a null instance" five times a run until the marker was excluded.
+  Any new code that mutates a mesh (size, surface, material) after build must
+  either be added to the skip list in `merge_static_boxes()` or be excluded by
+  name, or it will crash only when a player does the thing that triggers it.
+- Frame time from the headless/xvfb harness is a software renderer. Use it for
+  same-scene before/after deltas only. It is not evidence about the user's
+  phone. Draw calls, triangles, material instances and texture memory are the
+  defensible numbers.

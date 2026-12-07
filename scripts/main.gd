@@ -984,6 +984,43 @@ func _run_drawaudit() -> void :
 	for k in by_vis.keys():
 		var kk: String = str(k).split(":")[0]
 		alb[kk] = int(alb.get(kk, 0)) + int(by_vis[k])
+	var cat: = {}
+	for n in find_children("*", "MeshInstance3D", true, false):
+		var mi2: = n as MeshInstance3D
+		if mi2.mesh == null:
+			continue
+		if not cam.is_position_in_frustum(mi2.global_position):
+			continue
+		var c: String = "other"
+		if String(mi2.name).begins_with("MergedCell"):
+			c = "merged_cell"
+		elif mi2 == places.marker:
+			c = "marker"
+		else:
+			var mo2: = mi2.material_override
+			var mat2: Material = mo2 if mo2 != null else (mi2.mesh.surface_get_material(0) if mi2.mesh.get_surface_count() > 0 else null)
+			var textured: = false
+			if mat2 is StandardMaterial3D:
+				textured = (mat2 as StandardMaterial3D).albedo_texture != null
+			var dyn: = false
+			var q: = mi2.get_parent()
+			while q != null and q != self:
+				if q is CharacterBody3D or q is VehicleBody3D or q is RigidBody3D or String(q.name).to_lower().contains("rig"):
+					dyn = true
+					break
+				q = q.get_parent()
+			if not (mi2.mesh is BoxMesh):
+				c = "nonbox_mesh"
+			elif textured:
+				c = "textured"
+			elif dyn:
+				c = "dynamic"
+			elif mat2 is StandardMaterial3D and (mat2 as StandardMaterial3D).emission_enabled:
+				c = "emissive_unmerged"
+			else:
+				c = "box_unmerged"
+		cat[c] = int(cat.get(c, 0)) + 1
+	print("AUDIT CATEGORIES ", cat)
 	print("AUDIT meshes_total=", total, " vis=", _sum_dict(by_vis), " mats=", by_mat.size(), " unique_colour_buckets_visible=", alb.size())
 	var arr: = []
 	for k in by_vis.keys():
