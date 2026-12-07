@@ -200,6 +200,8 @@ func _ready() -> void :
 		await _run_camtest()
 	elif "--walkin" in args:
 		await _run_walkin()
+	elif "--interiors" in args:
+		await _run_interiors()
 	elif "--probe" in args:
 		await _run_probe()
 	elif "--roomcheck" in args:
@@ -2595,9 +2597,19 @@ func _run_roomcheck() -> void :
 				var nd: Node3D = c
 				print("ROOMX ", id, " pos=", nd.global_position, " basis_x=", nd.global_transform.basis.x, " basis_z=", nd.global_transform.basis.z)
 				break
-	for d in places.doors:
-		if String(d.get("place", "")) in ["shop", "garage", "cafe"]:
-			print("DOORX ", d.get("place", "?"), " pos=", d.get("pos", Vector3.ZERO), " inside=", d.get("inside", false))
+	for id in places.places.keys():
+		var oo: Vector3 = (places.places[id] as Dictionary)["origin"]
+		for c in places.get_children():
+			if c is Node3D and (c as Node3D).position.distance_to(oo) < 0.01:
+				var lo: = Vector3(9999, 9999, 9999)
+				var hi: = Vector3( - 9999, - 9999, - 9999)
+				for ch in (c as Node3D).get_children():
+					if ch is MeshInstance3D:
+						var p: Vector3 = (ch as MeshInstance3D).global_position
+						lo = Vector3(minf(lo.x, p.x), minf(lo.y, p.y), minf(lo.z, p.z))
+						hi = Vector3(maxf(hi.x, p.x), maxf(hi.y, p.y), maxf(hi.z, p.z))
+				print("BOUNDS ", id, " origin=", oo, " min=", lo, " max=", hi)
+				break
 	var so: Vector3 = (places.places["shop"] as Dictionary)["origin"]
 	for c in places.get_children():
 		if c is Node3D and (c as Node3D).position.distance_to(so) < 0.01:
@@ -2615,6 +2627,50 @@ func _run_roomcheck() -> void :
 		if nn.contains("hassan") or nn.contains("npc") or nn.contains("waiter"):
 			print("NPCNODE ", (n as Node3D).name, " g=", (n as Node3D).global_position, " scale=", (n as Node3D).scale, " vis=", (n as Node3D).visible)
 	print("ROOMCHECK done")
+	get_tree().quit()
+
+func _run_interiors() -> void :
+	game_active = true
+	hud.visible = false
+	var pad: Node = get_node_or_null("/root/Pad")
+	pad.ui_enabled = false
+	await _frames(10)
+	var fcam: = Camera3D.new()
+	fcam.far = 600.0
+	fcam.fov = 66.0
+	add_child(fcam)
+	fcam.current = true
+	var cams: Dictionary = {
+		"apartment": [Vector3(81.5, 1.72, -390.8), Vector3(86.6, 1.05, -396.2)],
+		"garage": [Vector3(81.5, 1.72, -375.8), Vector3(89.6, 1.20, -371.0)],
+		"shop": [Vector3(81.5, 1.72, -344.2), Vector3(89.6, 1.40, -349.8)],
+		"cafe": [Vector3(81.5, 1.72, -321.2), Vector3(89.6, 1.30, -323.6)],
+	}
+	for id in cams.keys():
+		var cp: Array = cams[id]
+		fcam.global_position = cp[0]
+		fcam.look_at(cp[1], Vector3.UP)
+		await _frames(12)
+		RenderingServer.force_draw(false)
+		await _frames(2)
+		RenderingServer.force_draw(false)
+		print("SHOT id=", id, " at=", fcam.global_position, " cur=", fcam.current, " vp=", get_viewport().get_camera_3d().name if get_viewport().get_camera_3d() != null else "none")
+		get_viewport().get_texture().get_image().save_png("/tmp/in_%s.png" % id)
+		var pzc: float = float((places.places[id] as Dictionary)["origin"].z)
+		player.global_position = Vector3(79.3, 0.3, pzc + 1.15)
+		player.velocity = Vector3.ZERO
+		for dl in places.door_leaves:
+			if absf(float((dl["pos"] as Vector3).z) - pzc) < 0.2:
+				(dl["leaf"] as Node3D).rotation.y = deg_to_rad(104.0)
+		await _frames(30)
+		fcam.global_position = Vector3(75.0, 1.75, pzc + 1.05)
+		fcam.look_at(Vector3(82.5, 1.15, pzc + 0.05), Vector3.UP)
+		await _frames(12)
+		RenderingServer.force_draw(false)
+		await _frames(2)
+		RenderingServer.force_draw(false)
+		get_viewport().get_texture().get_image().save_png("/tmp/door_%s.png" % id)
+	print("INTERIORS done")
 	get_tree().quit()
 
 func _run_probe() -> void :
@@ -2690,20 +2746,22 @@ func _run_walkin() -> void :
 		await _frames(25)
 		var p1: Vector3 = player.global_position
 		print("WALKIN id=", id, " start=", p0, " inside_frame=", inside_at, " end=", p1, " inside=", places.inside(), " current=", places.current)
-		# known-good interior camera: (82.2, 1.78, zc + 3.4) inside every room;
-		# only the aim changes per place, so the rack wall / counter / bed show
+		# interior camera: just inside the doorway, in the far corner, looking
+		# across the room so the room fills the frame instead of one blank wall
 		var cams: Dictionary = {
-			"apartment": [Vector3(82.2, 1.78, zc + 3.4), Vector3(87.5, 1.05, zc + 0.8)],
-			"garage": [Vector3(82.2, 1.78, zc + 3.4), Vector3(89.9, 1.30, zc - 2.4)],
-			"shop": [Vector3(82.2, 1.78, zc + 3.4), Vector3(89.9, 1.50, zc - 2.0)],
-			"cafe": [Vector3(82.2, 1.78, zc + 3.4), Vector3(89.8, 1.30, zc + 2.8)],
+			"apartment": [Vector3(81.5, 1.72, zc + 4.2), Vector3(86.6, 1.05, zc - 1.2)],
+			"garage": [Vector3(81.5, 1.72, zc + 3.8), Vector3(89.6, 1.20, zc - 2.2)],
+			"shop": [Vector3(81.5, 1.72, zc + 3.8), Vector3(89.6, 1.40, zc - 1.8)],
+			"cafe": [Vector3(81.5, 1.72, zc + 3.8), Vector3(89.6, 1.30, zc + 1.4)],
 		}
 		var cp: Array = cams[id]
 		var c0: Vector3 = cp[0]
 		var c1: Vector3 = cp[1]
 		fcam.global_position = c0
 		fcam.look_at(c1, Vector3.UP)
-		await _frames(4)
+		await _frames(12)
+		RenderingServer.force_draw(false)
+		await _frames(2)
 		RenderingServer.force_draw(false)
 		print("SHOT id=", id, " fcam=", fcam.global_position, " target=", c1, " cur=", fcam.current, " vp_cam=", get_viewport().get_camera_3d().name if get_viewport().get_camera_3d() != null else "none")
 		get_viewport().get_texture().get_image().save_png("/tmp/walk_%s_inside.png" % id)

@@ -106,7 +106,7 @@ func build(font_in: Font) -> void :
 		_box(ext, Vector3(0.4, 7, 16), Vector3(99.8, 3.5, zc), col)
 		_box(ext, Vector3(21, 0.5, 17), Vector3(90, 7.25, zc), Color(0.18, 0.18, 0.2))
 
-		_box(ext, Vector3(20.6, 0.7, 16.6), Vector3(90, 0.35, zc), Color(0.25, 0.24, 0.26), false)
+		_box(ext, Vector3(20.6, 0.7, 16.6), Vector3(90, -0.44, zc), Color(0.25, 0.24, 0.26), false)
 		_box(ext, Vector3(20.5, 0.35, 16.5), Vector3(90, 6.62, zc), cream, false)
 
 		_box(ext, Vector3(6.0, 0.14, 17.0), Vector3(77.2, 0.07, zc), Color(0.62, 0.6, 0.57), false)
@@ -135,7 +135,6 @@ func build(font_in: Font) -> void :
 		for side in [-1.0, 1.0]:
 			_box(ext, Vector3(0.35, 2.3, 0.85), Vector3(79.85, 1.15, zc + side * 1.02), frame_col, true)
 			_box(ext, Vector3(0.75, 2.35, 0.10), Vector3(79.75, 1.18, zc + side * 0.72), Color(0.32, 0.30, 0.28), true)
-		_box(ext, Vector3(1.40, 2.36, 1.56), Vector3(80.90, 1.18, zc), Color(0.07, 0.07, 0.08), false)
 		_box(ext, Vector3(0.75, 0.05, 1.5), Vector3(79.75, 0.02, zc), Color(0.42, 0.40, 0.38), false)
 		_box(ext, Vector3(0.75, 0.06, 1.5), Vector3(79.75, 2.33, zc), Color(0.42, 0.40, 0.38), false)
 		for side in [-1.0, 1.0]:
@@ -194,6 +193,92 @@ func _relabel() -> void :
 	for t in texts:
 		(t["node"] as Label3D).text = Locale.t(String(t["key"]))
 
+
+var _texcache: = {}
+
+func _loadtex(key: String) -> Texture2D:
+	if not _texcache.has(key):
+		var path: = "res://assets/tex/%s.png" % key
+		if key.begins_with("mg:"):
+			path = "res://assets/megakit/T_%s_BaseColor.png" % key.substr(3)
+		_texcache[key] = load(path)
+	return _texcache[key]
+
+func _texmat(key: String, uv: float, tint: Color) -> StandardMaterial3D:
+	var k: = "t_%s_%s_%s" % [key, uv, tint.to_html()]
+	if _mats.has(k):
+		return _mats[k]
+	var m: = StandardMaterial3D.new()
+	m.albedo_texture = _loadtex(key)
+	m.albedo_color = tint
+	m.roughness = 0.88
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3(uv, uv, uv)
+	_mats[k] = m
+	return m
+
+func _tbox(parent: Node3D, size: Vector3, pos: Vector3, key: String, uv: float, tint: Color, solid: = true) -> MeshInstance3D:
+	var mi: = MeshInstance3D.new()
+	var bm: = BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.material_override = _texmat(key, uv, tint)
+	mi.position = pos
+	parent.add_child(mi)
+	if solid:
+		var sb: = StaticBody3D.new()
+		var cs: = CollisionShape3D.new()
+		var sh: = BoxShape3D.new()
+		sh.size = size
+		cs.shape = sh
+		sb.add_child(cs)
+		mi.add_child(sb)
+	return mi
+
+func _disc(parent: Node3D, radius: float, height: float, pos: Vector3, col: Color, top_r: = - 1.0) -> MeshInstance3D:
+	var mi: = MeshInstance3D.new()
+	var cm: = CylinderMesh.new()
+	cm.top_radius = radius if top_r < 0.0 else top_r
+	cm.bottom_radius = radius
+	cm.height = height
+	cm.radial_segments = 16
+	mi.mesh = cm
+	mi.material_override = _m(col)
+	mi.position = pos
+	parent.add_child(mi)
+	return mi
+
+func _pendant(r: Node3D, pos: Vector3, energy: float) -> void :
+	_box(r, Vector3(0.035, 0.55, 0.035), pos + Vector3(0, 0.42, 0), Color(0.12, 0.12, 0.13), false)
+	_disc(r, 0.26, 0.22, pos + Vector3(0, 0.12, 0), Color(0.14, 0.15, 0.16), 0.07)
+	_disc(r, 0.075, 0.1, pos + Vector3(0, 0.0, 0), Color(1.0, 0.9, 0.68), 0.075)
+	var b: = _box(r, Vector3(0.1, 0.08, 0.1), pos + Vector3(0, 0.0, 0), Color(1.0, 0.92, 0.72), false, 2.4)
+	b.visible = true
+	var ol: = OmniLight3D.new()
+	ol.position = pos - Vector3(0, 0.25, 0)
+	ol.light_color = Color(1.0, 0.87, 0.68)
+	ol.light_energy = energy
+	ol.omni_range = 6.5
+	r.add_child(ol)
+
+func _board(r: Node3D, pos: Vector3, size: Vector3, key: String, uv: float, tint: Color, yaw: float, lines: int) -> void :
+	_box(r, size, pos, Color(0.2, 0.16, 0.12), false)
+	var face: = _tbox(r, Vector3(size.x - 0.06, size.y - 0.06, 0.03), pos + Vector3(0, 0, 0.03), key, uv, tint, false)
+	face.rotation.y = yaw
+	for i in range(lines):
+		var ly: float = pos.y + size.y * 0.5 - 0.22 - float(i) * 0.2
+		var w: float = size.x * (0.55 - 0.06 * float(i % 3))
+		var ln: = _box(r, Vector3(w, 0.035, 0.02), Vector3(pos.x, ly, pos.z + 0.06), Color(0.95, 0.93, 0.86), false)
+		ln.rotation.y = yaw
+
+func _clock(r: Node3D, pos: Vector3) -> void :
+	var c1: = _disc(r, 0.22, 0.06, pos, Color(0.15, 0.15, 0.16))
+	c1.rotation.x = PI * 0.5
+	var c2: = _disc(r, 0.19, 0.03, pos + Vector3(0, 0, 0.04), Color(0.96, 0.95, 0.9))
+	c2.rotation.x = PI * 0.5
+	_box(r, Vector3(0.02, 0.13, 0.01), pos + Vector3(0, 0.05, 0.06), Color(0.1, 0.1, 0.1), false)
+	_box(r, Vector3(0.09, 0.02, 0.01), pos + Vector3(0.04, 0.0, 0.06), Color(0.1, 0.1, 0.1), false)
+
 func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 	var r: = Node3D.new()
 	r.position = o
@@ -201,39 +286,82 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 	add_child(r)
 	var hx: = ROOM_X * 0.5
 	var hz: = ROOM_Z * 0.5
-	var wall: = Color(0.86, 0.83, 0.78).lerp(tint, 0.18)
-	_box(r, Vector3(ROOM_X + 0.6, 0.3, ROOM_Z + 0.6), Vector3(0, -0.15, 0), Color(0.45, 0.35, 0.28).lerp(tint, 0.1))
-	_box(r, Vector3(ROOM_X + 0.6, 0.3, ROOM_Z + 0.6), Vector3(0, ROOM_H + 0.15, 0), Color(0.92, 0.92, 0.9))
-	_box(r, Vector3(ROOM_X + 0.6, ROOM_H, 0.3), Vector3(0, ROOM_H * 0.5, - hz - 0.15), wall)
+	# surfaces per room: floor and wall textures come from the project's own sets
+	var floor_tex: = "paving"
+	var floor_uv: = 0.5
+	var floor_tint: = Color(0.95, 0.93, 0.9)
+	var wall_tex: = "paint"
+	var wall_uv: = 0.3
+	var wall_tint: = Color(0.88, 0.85, 0.8).lerp(tint, 0.14)
+	var wains: = ""
+	var wains_tint: = Color(1, 1, 1)
+	match id:
+		"apartment":
+			floor_tex = "mg:MarbleFloor"
+			floor_uv = 0.42
+			floor_tint = Color(0.95, 0.9, 0.82)
+			wall_tint = Color(0.94, 0.91, 0.85)
+			wains = "mg:Trim"
+		"garage":
+			floor_tex = "mg:Concrete_Asphalt"
+			floor_uv = 0.3
+			wall_tex = "mg:Concrete"
+			wall_uv = 0.28
+			wall_tint = Color(0.82, 0.82, 0.84)
+		"shop":
+			floor_tex = "paving"
+			floor_uv = 0.5
+			floor_tint = Color(0.92, 0.88, 0.82)
+			wall_tint = Color(0.9, 0.86, 0.78)
+			wains = "mg:RedBrick"
+			wains_tint = Color(0.9, 0.86, 0.84)
+		"cafe":
+			floor_tex = "paving"
+			floor_uv = 0.45
+			floor_tint = Color(0.95, 0.9, 0.84)
+			wall_tint = Color(0.94, 0.9, 0.84)
+			wains = "mg:RedBrick"
+			wains_tint = Color(0.92, 0.88, 0.86)
+	_tbox(r, Vector3(ROOM_X + 0.6, 0.3, ROOM_Z + 0.6), Vector3(0, -0.15, 0), floor_tex, floor_uv, floor_tint)
+	_box(r, Vector3(ROOM_X + 0.6, 0.3, ROOM_Z + 0.6), Vector3(0, ROOM_H + 0.15, 0), Color(0.9, 0.89, 0.86))
+	_tbox(r, Vector3(ROOM_X + 0.6, ROOM_H, 0.3), Vector3(0, ROOM_H * 0.5, - hz - 0.15), wall_tex, wall_uv, wall_tint)
 	# the front wall of the room is the wall the doorway opens through, so it is
 	# built in three pieces round the same 1.56 m gap as the facade
 	var gap: = 0.78
 	var side_w: = hx + 0.3 - gap
-	_box(r, Vector3(side_w, ROOM_H, 0.3), Vector3( - (gap + side_w * 0.5), ROOM_H * 0.5, hz + 0.15), wall)
-	_box(r, Vector3(side_w, ROOM_H, 0.3), Vector3(gap + side_w * 0.5, ROOM_H * 0.5, hz + 0.15), wall)
-	_box(r, Vector3(gap * 2.0, ROOM_H - 2.36, 0.3), Vector3(0, 2.36 + (ROOM_H - 2.36) * 0.5, hz + 0.15), wall)
-	_box(r, Vector3(0.3, ROOM_H, ROOM_Z), Vector3( - hx - 0.15, ROOM_H * 0.5, 0), wall)
-	_box(r, Vector3(0.3, ROOM_H, ROOM_Z), Vector3(hx + 0.15, ROOM_H * 0.5, 0), wall)
+	_tbox(r, Vector3(side_w, ROOM_H, 0.3), Vector3( - (gap + side_w * 0.5), ROOM_H * 0.5, hz + 0.15), wall_tex, wall_uv, wall_tint)
+	_tbox(r, Vector3(side_w, ROOM_H, 0.3), Vector3(gap + side_w * 0.5, ROOM_H * 0.5, hz + 0.15), wall_tex, wall_uv, wall_tint)
+	_tbox(r, Vector3(gap * 2.0, ROOM_H - 2.36, 0.3), Vector3(0, 2.36 + (ROOM_H - 2.36) * 0.5, hz + 0.15), wall_tex, wall_uv, wall_tint)
+	_tbox(r, Vector3(0.3, ROOM_H, ROOM_Z), Vector3( - hx - 0.15, ROOM_H * 0.5, 0), wall_tex, wall_uv, wall_tint)
+	_tbox(r, Vector3(0.3, ROOM_H, ROOM_Z), Vector3(hx + 0.15, ROOM_H * 0.5, 0), wall_tex, wall_uv, wall_tint)
+	# a wainscot band and a skirting give the walls a bottom edge to read against
+	if wains != "":
+		_tbox(r, Vector3(ROOM_X, 0.95, 0.06), Vector3(0, 0.5, - hz + 0.02), wains, 0.6, wains_tint, false)
+		_tbox(r, Vector3(0.06, 0.95, ROOM_Z - 0.1), Vector3( - hx + 0.02, 0.5, 0), wains, 0.6, wains_tint, false)
+		_tbox(r, Vector3(0.06, 0.95, ROOM_Z - 0.1), Vector3(hx - 0.02, 0.5, 0), wains, 0.6, wains_tint, false)
+	_box(r, Vector3(ROOM_X, 0.12, 0.05), Vector3(0, 0.06, - hz + 0.03), Color(0.24, 0.2, 0.17), false)
+	_box(r, Vector3(0.05, 0.12, ROOM_Z - 0.1), Vector3( - hx + 0.03, 0.06, 0), Color(0.24, 0.2, 0.17), false)
+	_box(r, Vector3(0.05, 0.12, ROOM_Z - 0.1), Vector3(hx - 0.03, 0.06, 0), Color(0.24, 0.2, 0.17), false)
 
+	# the sign over the door stays lit; the ceiling fill comes down so the
+	# pendant lamps are what shape the room
 	_box(r, Vector3(1.8, 0.5, 0.1), Vector3(0, 2.78, hz - 0.06), Color(1.0, 0.82, 0.35), false, 0.9)
 	for lx in [-3.6, 0.0, 3.6, 0.0]:
 		var near_door: bool = absf(lx) < 0.01
 		var ol: = OmniLight3D.new()
 		ol.position = Vector3(lx, ROOM_H - 0.35, 3.2 if near_door else 0.0)
-		ol.omni_range = 15.0 if near_door else 13.0
-		ol.light_energy = 3.2 if near_door else 2.0
+		ol.omni_range = 13.0 if near_door else 11.0
+		ol.light_energy = 1.35 if near_door else 0.8
 		ol.light_color = Color(1.0, 0.95, 0.85)
 		r.add_child(ol)
 	match id:
 		"apartment":
-			# a partition splits the flat into a living room at the door and a
-			# bedroom behind it, so the first look through the door reads as a home
 			_box(r, Vector3(7.9, ROOM_H, 0.25), Vector3(-2.2, ROOM_H * 0.5, -1.0), Color(0.84, 0.8, 0.74))
 			_box(r, Vector3(2.9, ROOM_H, 0.25), Vector3(4.7, ROOM_H * 0.5, -1.0), Color(0.84, 0.8, 0.74))
 			_box(r, Vector3(1.5, 1.1, 0.25), Vector3(2.5, ROOM_H - 0.55, -1.0), Color(0.84, 0.8, 0.74))
 			_box(r, Vector3(0.45, 0.42, 1.9), Vector3(-5.7, 0.21, 1.6), Color(0.22, 0.2, 0.19))
 			_box(r, Vector3(0.07, 0.85, 1.5), Vector3(-5.75, 1.06, 1.6), Color(0.06, 0.07, 0.09), false, 0.4)
-			_box(r, Vector3(3.2, 0.02, 2.4), Vector3(0.2, 0.02, 1.6), Color(0.55, 0.24, 0.22), false)
+			_tbox(r, Vector3(3.2, 0.02, 2.4), Vector3(0.2, 0.02, 1.6), "mg:Ornaments", 0.9, Color(0.72, 0.4, 0.36), false)
 			_box(r, Vector3(0.95, 0.42, 2.3), Vector3(2.9, 0.21, 1.6), Color(0.36, 0.42, 0.5))
 			_box(r, Vector3(0.24, 0.66, 2.3), Vector3(3.32, 0.56, 1.6), Color(0.32, 0.38, 0.46))
 			for az in [0.45, 2.75]:
@@ -243,95 +371,126 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			_box(r, Vector3(0.6, 0.08, 1.1), Vector3(0.4, 0.42, 1.6), Color(0.42, 0.3, 0.2))
 			for lg in [Vector2(0.22, 0.45), Vector2(-0.22, 0.45), Vector2(0.22, -0.45), Vector2(-0.22, -0.45)]:
 				_box(r, Vector3(0.06, 0.4, 0.06), Vector3(0.4 + lg.x, 0.2, 1.6 + lg.y), Color(0.3, 0.2, 0.14), false)
-			_box(r, Vector3(0.62, 0.9, 2.6), Vector3(4.7, 0.45, 2.2), Color(0.78, 0.78, 0.75))
-			_box(r, Vector3(0.68, 0.06, 2.62), Vector3(4.7, 0.93, 2.2), Color(0.25, 0.25, 0.26), false)
-			_box(r, Vector3(0.36, 0.7, 2.4), Vector3(4.84, 1.86, 2.2), Color(0.7, 0.7, 0.68))
+			# kitchen: panelled base units, a metal top and wall cabinets
+			_tbox(r, Vector3(0.6, 0.86, 2.6), Vector3(4.72, 0.43, 2.2), "shopfront", 0.8, Color(0.9, 0.9, 0.95))
+			_box(r, Vector3(0.66, 0.07, 2.66), Vector3(4.7, 0.9, 2.2), Color(0.62, 0.63, 0.65))
+			_box(r, Vector3(0.36, 0.7, 2.4), Vector3(4.84, 1.9, 2.2), Color(0.78, 0.76, 0.7))
+			_box(r, Vector3(0.4, 0.04, 2.44), Vector3(4.84, 1.53, 2.2), Color(0.4, 0.36, 0.3), false)
 			_box(r, Vector3(0.75, 1.9, 0.85), Vector3(4.6, 0.95, 4.0), Color(0.86, 0.87, 0.89))
 			_box(r, Vector3(0.78, 0.05, 0.87), Vector3(4.6, 1.92, 4.0), Color(0.2, 0.2, 0.22), false)
-			_box(r, Vector3(0.5, 0.35, 0.4), Vector3(4.7, 1.12, 1.2), Color(0.5, 0.52, 0.55), false)
+			_box(r, Vector3(0.02, 1.2, 0.03), Vector3(4.22, 1.0, 3.75), Color(0.35, 0.35, 0.37), false)
+			_box(r, Vector3(0.5, 0.35, 0.4), Vector3(4.7, 1.14, 1.2), Color(0.5, 0.52, 0.55), false)
 			_box(r, Vector3(1.7, 0.08, 1.05), Vector3(-3.6, 0.74, 2.4), Color(0.5, 0.33, 0.2))
 			for lg2 in [Vector2(0.75, 0.42), Vector2(-0.75, 0.42), Vector2(0.75, -0.42), Vector2(-0.75, -0.42)]:
 				_box(r, Vector3(0.08, 0.72, 0.08), Vector3(-3.6 + lg2.x, 0.36, 2.4 + lg2.y), Color(0.35, 0.22, 0.14), false)
 			for cs in [Vector3(-3.6, 0.0, 1.35), Vector3(-3.6, 0.0, 3.45), Vector3(-4.7, 0.0, 2.4), Vector3(-2.5, 0.0, 2.4)]:
 				_box(r, Vector3(0.46, 0.06, 0.46), Vector3(cs.x, 0.45, cs.z), Color(0.42, 0.3, 0.2), false)
 				_box(r, Vector3(0.46, 0.5, 0.06), Vector3(cs.x, 0.72, cs.z + (0.2 if cs.z > 2.4 else -0.2)), Color(0.42, 0.3, 0.2), false)
-			_box(r, Vector3(1.2, 0.8, 0.05), Vector3(-5.9, 1.85, 3.6), Color(0.75, 0.55, 0.25), false)
+				for lgc2 in [Vector2(0.19, 0.19), Vector2(-0.19, 0.19), Vector2(0.19, -0.19), Vector2(-0.19, -0.19)]:
+					_box(r, Vector3(0.05, 0.42, 0.05), Vector3(cs.x + lgc2.x, 0.21, cs.z + lgc2.y), Color(0.36, 0.26, 0.17), false)
+			# pictures and a clock on the walls
+			_box(r, Vector3(0.9, 0.66, 0.05), Vector3(-5.9, 1.9, 3.2), Color(0.28, 0.22, 0.16), false)
+			_tbox(r, Vector3(0.76, 0.52, 0.02), Vector3(-5.87, 1.9, 3.2), "mg:Ornaments", 1.4, Color(0.9, 0.8, 0.6), false)
+			_box(r, Vector3(0.9, 0.66, 0.05), Vector3(-5.9, 1.9, 0.2), Color(0.28, 0.22, 0.16), false)
+			_tbox(r, Vector3(0.76, 0.52, 0.02), Vector3(-5.87, 1.9, 0.2), "mg:RedBrick", 1.6, Color(0.85, 0.8, 0.78), false)
+			_clock(r, Vector3(2.2, 2.3, -0.86))
+			# bedroom: bed with an overhanging duvet and a folded throw
 			_box(r, Vector3(2.0, 0.45, 1.7), Vector3(3.4, 0.22, -3.6), Color(0.32, 0.24, 0.18))
 			_box(r, Vector3(1.9, 0.22, 1.6), Vector3(3.4, 0.55, -3.6), Color(0.92, 0.92, 0.9), false)
-			_box(r, Vector3(1.5, 0.14, 1.6), Vector3(3.65, 0.7, -3.6), Color(0.35, 0.45, 0.62), false)
+			_box(r, Vector3(1.98, 0.1, 1.72), Vector3(3.4, 0.68, -3.58), Color(0.35, 0.45, 0.62), false)
+			_box(r, Vector3(1.98, 0.34, 0.22), Vector3(3.4, 0.5, -2.78), Color(0.35, 0.45, 0.62), false)
 			for pz2 in [-0.42, 0.42]:
-				_box(r, Vector3(0.5, 0.14, 0.7), Vector3(2.8, 0.73, -3.6 + pz2), Color(0.96, 0.96, 0.94), false)
+				_box(r, Vector3(0.5, 0.14, 0.7), Vector3(2.8, 0.78, -3.6 + pz2), Color(0.96, 0.96, 0.94), false)
 			_box(r, Vector3(2.0, 0.95, 0.1), Vector3(3.4, 0.5, -4.5), Color(0.28, 0.2, 0.15))
-			_box(r, Vector3(2.6, 0.02, 1.8), Vector3(3.4, 0.02, -2.5), Color(0.4, 0.28, 0.3), false)
+			_tbox(r, Vector3(2.6, 0.02, 1.8), Vector3(3.4, 0.02, -2.5), "mg:Ornaments", 0.9, Color(0.55, 0.45, 0.5), false)
 			_box(r, Vector3(0.5, 0.5, 0.45), Vector3(1.9, 0.25, -4.6), Color(0.3, 0.22, 0.16))
 			_box(r, Vector3(0.2, 0.3, 0.2), Vector3(1.9, 0.65, -4.6), Color(0.95, 0.9, 0.7), false, 0.8)
 			_box(r, Vector3(0.6, 2.0, 1.8), Vector3(-5.75, 1.0, -3.2), Color(0.4, 0.3, 0.22))
 			_box(r, Vector3(0.62, 0.04, 1.82), Vector3(-5.75, 2.02, -3.2), Color(0.22, 0.18, 0.14), false)
-			for fx in [-2.6, 2.2]:
-				_box(r, Vector3(0.75, 0.1, 0.75), Vector3(fx, ROOM_H - 0.06, 1.4), Color(0.96, 0.95, 0.9), false, 1.2)
-			_box(r, Vector3(0.5, 0.08, 0.5), Vector3(-3.6, ROOM_H - 0.06, 2.4), Color(0.96, 0.95, 0.9), false, 1.2)
-			_box(r, Vector3(0.6, 0.08, 0.6), Vector3(3.4, ROOM_H - 0.06, -3.5), Color(0.96, 0.95, 0.9), false, 1.2)
+			_box(r, Vector3(0.03, 1.2, 0.03), Vector3(-5.44, 1.0, -3.2), Color(0.6, 0.58, 0.54), false)
+			_pendant(r, Vector3(-3.6, ROOM_H - 0.62, 2.4), 2.1)
+			_pendant(r, Vector3(0.2, ROOM_H - 0.62, 1.6), 2.4)
+			_pendant(r, Vector3(3.4, ROOM_H - 0.62, -3.5), 1.8)
 			_prop(r, id, "note", Vector3(-3.6, 0.78, 2.4), Color(1, 1, 1), 0.7, "prop_note")
 		"garage":
-			_box(r, Vector3(3.4, 0.92, 0.85), Vector3(-2.6, 0.46, -4.3), Color(0.3, 0.3, 0.33))
-			_box(r, Vector3(3.4, 0.06, 0.9), Vector3(-2.6, 0.94, -4.3), Color(0.22, 0.22, 0.24), false)
-			_box(r, Vector3(2.6, 1.3, 0.06), Vector3(-2.6, 1.75, -4.85), Color(0.55, 0.4, 0.2), false)
+			_tbox(r, Vector3(3.4, 0.06, 0.9), Vector3(-2.6, 0.94, -4.3), "metal", 1.2, Color(0.8, 0.82, 0.85), false)
+			_box(r, Vector3(3.4, 0.9, 0.85), Vector3(-2.6, 0.45, -4.3), Color(0.3, 0.3, 0.33))
+			_box(r, Vector3(3.4, 0.06, 0.9), Vector3(-2.6, 0.02, -4.3), Color(0.22, 0.22, 0.24), false)
+			_tbox(r, Vector3(2.6, 1.3, 0.06), Vector3(-2.6, 1.75, -4.85), "shopfront", 0.8, Color(0.7, 0.7, 0.72), false)
 			for tx in [-3.6, -3.0, -2.4, -1.8]:
-				_box(r, Vector3(0.08, 0.5, 0.08), Vector3(tx, 1.9, -4.8), Color(0.75, 0.76, 0.78), false)
+				_box(r, Vector3(0.07, 0.44, 0.07), Vector3(tx, 1.9, -4.8), Color(0.75, 0.76, 0.78), false)
 			for ty in range(4):
-				var cyl2: = MeshInstance3D.new()
-				var cm2: = CylinderMesh.new()
-				cm2.top_radius = 0.34
-				cm2.bottom_radius = 0.34
-				cm2.height = 0.22
-				cyl2.mesh = cm2
-				cyl2.material_override = _m(Color(0.12, 0.12, 0.13))
-				cyl2.position = Vector3(3.6, 0.12 + ty * 0.23, -3.6)
-				r.add_child(cyl2)
+				_disc(r, 0.34, 0.22, Vector3(3.6, 0.12 + ty * 0.23, -3.6), Color(0.12, 0.12, 0.13))
 			_box(r, Vector3(0.7, 2.0, 2.6), Vector3(4.7, 1.0, -0.6), Color(0.35, 0.36, 0.38))
 			for sy in [0.6, 1.2, 1.8]:
 				_box(r, Vector3(0.62, 0.05, 2.4), Vector3(4.7, sy, -0.6), Color(0.5, 0.5, 0.52), false)
 			for bx in [0.75, 1.35, 1.65]:
 				_box(r, Vector3(0.4, 0.35, 0.5), Vector3(4.65, bx + 0.2, -1.2), Color(0.55, 0.42, 0.26), false)
-			var drum: = MeshInstance3D.new()
-			var dm: = CylinderMesh.new()
-			dm.top_radius = 0.28
-			dm.bottom_radius = 0.28
-			dm.height = 0.88
-			drum.mesh = dm
-			drum.material_override = _m(Color(0.55, 0.18, 0.14))
-			drum.position = Vector3(-4.4, 0.44, 0.9)
-			r.add_child(drum)
-			for fx in [-3.5, 0.0, 3.5]:
-				_box(r, Vector3(0.9, 0.08, 0.3), Vector3(fx, ROOM_H - 0.05, 0), Color(0.9, 0.9, 0.88), false, 1.1)
+			_disc(r, 0.28, 0.88, Vector3(-4.4, 0.44, 0.9), Color(0.55, 0.18, 0.14))
+			_disc(r, 0.28, 0.03, Vector3(-4.4, 0.89, 0.9), Color(0.3, 0.1, 0.08))
+			_board(r, Vector3(0.0, 2.1, -4.9), Vector3(1.3, 0.9, 0.06), "paint", 1.0, Color(0.9, 0.88, 0.8), 0.0, 3)
+			_clock(r, Vector3(4.0, 2.4, -4.9))
+			for px2 in [-3.5, 0.6]:
+				_box(r, Vector3(1.4, 0.06, 0.3), Vector3(px2, ROOM_H - 0.1, 0.6), Color(0.9, 0.9, 0.88), false, 1.0)
+				var gol: = OmniLight3D.new()
+				gol.position = Vector3(px2, ROOM_H - 0.4, 0.6)
+				gol.light_color = Color(0.95, 0.96, 1.0)
+				gol.light_energy = 2.0
+				gol.omni_range = 7.0
+				r.add_child(gol)
+			# crates, a toolbox, a jack, an oil stain, a poster and a lamp over the bench
+			_box(r, Vector3(0.6, 0.5, 0.6), Vector3(2.0, 0.25, -2.0), Color(0.52, 0.4, 0.26))
+			_box(r, Vector3(0.5, 0.4, 0.5), Vector3(2.3, 0.7, -1.85), Color(0.46, 0.35, 0.22), false)
+			_box(r, Vector3(0.5, 0.25, 0.3), Vector3(-1.5, 1.06, -4.2), Color(0.6, 0.16, 0.14), false)
+			_box(r, Vector3(0.18, 0.22, 0.16), Vector3(-3.6, 1.08, -4.2), Color(0.35, 0.36, 0.4), false)
+			_box(r, Vector3(0.06, 0.06, 0.7), Vector3(-0.9, 0.1, -2.8), Color(0.3, 0.3, 0.32), false)
+			_box(r, Vector3(0.4, 0.12, 0.24), Vector3(-1.15, 0.12, -2.8), Color(0.35, 0.35, 0.38), false)
+			_disc(r, 0.7, 0.02, Vector3(1.1, 0.02, -3.0), Color(0.09, 0.09, 0.1))
+			_board(r, Vector3(-3.6, 2.2, -4.9), Vector3(1.0, 0.7, 0.06), "mg:RedBrick", 1.2, Color(0.9, 0.86, 0.8), 0.0, 2)
+			_pendant(r, Vector3(-2.6, ROOM_H - 0.85, -3.5), 2.3)
+			_box(r, Vector3(0.6, 0.45, 0.5), Vector3(4.1, 0.22, -0.2), Color(0.5, 0.38, 0.24))
+			_box(r, Vector3(0.5, 0.35, 0.45), Vector3(4.2, 0.62, -0.1), Color(0.46, 0.34, 0.2), false)
 			_prop(r, id, "box", Vector3(0.0, 1.05, -3.4), Color(1.0, 0.85, 0.2), 1.0, "prop_box")
 		"shop":
-			_box(r, Vector3(6.0, 1.0, 0.9), Vector3(0.0, 0.5, -2.8), Color(0.45, 0.3, 0.2))
-			_box(r, Vector3(5.0, 2.0, 0.5), Vector3(0.0, 1.2, -4.7), Color(0.4, 0.28, 0.2))
+			# counter: panelled front, metal top, a lip and a till
+			_tbox(r, Vector3(6.0, 0.92, 0.85), Vector3(0.0, 0.46, -2.8), "shopfront", 0.7, Color(0.85, 0.86, 0.92))
+			_box(r, Vector3(6.1, 0.07, 0.95), Vector3(0.0, 0.95, -2.8), Color(0.55, 0.56, 0.58))
+			_box(r, Vector3(5.9, 0.06, 0.05), Vector3(0.0, 0.88, -2.37), Color(0.3, 0.3, 0.32), false)
+			_box(r, Vector3(0.5, 0.3, 0.4), Vector3(1.6, 1.14, -2.8), Color(0.25, 0.26, 0.28), false)
+			_tbox(r, Vector3(5.0, 2.0, 0.5), Vector3(0.0, 1.2, -4.7), "shopfront", 0.6, Color(0.75, 0.75, 0.78))
+			_board(r, Vector3(-3.2, 2.2, -4.9), Vector3(1.2, 0.8, 0.06), "paint", 1.0, Color(0.95, 0.93, 0.85), 0.0, 3)
+			_clock(r, Vector3(3.0, 2.3, -4.9))
 			_npc(r, id, "hassan", Vector3(0.0, 0.0, -3.9), Color(0.55, 0.28, 0.12), "prop_hassan")
 			_build_gun_racks(r, o)
+			for px3 in [-2.4, 2.4]:
+				_pendant(r, Vector3(px3, ROOM_H - 0.75, -2.6), 2.2)
 		"cafe":
-			_box(r, Vector3(5.0, 1.0, 0.8), Vector3(3.0, 0.5, -4.2), Color(0.3, 0.22, 0.15))
+			# counter with a panelled front and a metal top
+			_tbox(r, Vector3(5.0, 0.95, 0.8), Vector3(3.0, 0.48, -4.2), "shopfront", 0.7, Color(0.9, 0.9, 0.95))
+			_box(r, Vector3(5.1, 0.07, 0.9), Vector3(3.0, 0.98, -4.2), Color(0.5, 0.42, 0.34))
+			_box(r, Vector3(4.9, 0.06, 0.05), Vector3(3.0, 0.9, -3.78), Color(0.28, 0.24, 0.2), false)
+			# espresso machine: body, group head, steam wand, cup rail
+			_box(r, Vector3(0.85, 0.55, 0.5), Vector3(2.1, 1.29, -4.2), Color(0.55, 0.57, 0.6))
+			_box(r, Vector3(0.85, 0.06, 0.5), Vector3(2.1, 1.58, -4.2), Color(0.35, 0.36, 0.38), false)
+			_disc(r, 0.09, 0.14, Vector3(1.9, 1.0, -3.95), Color(0.3, 0.3, 0.32))
+			_disc(r, 0.09, 0.14, Vector3(2.3, 1.0, -3.95), Color(0.3, 0.3, 0.32))
+			_box(r, Vector3(0.04, 0.3, 0.04), Vector3(2.52, 1.15, -3.98), Color(0.7, 0.7, 0.72), false)
+			for tz in range(4):
+				_disc(r, 0.05, 0.08, Vector3(3.4 + float(tz) * 0.14, 1.05, -4.2), Color(0.95, 0.94, 0.9))
+			# tables: top, column, base
 			for tp in [Vector2(-3.5, -1.5), Vector2(-3.5, 1.0), Vector2(0.5, 1.0)]:
-				var cyl: = MeshInstance3D.new()
-				var cm: = CylinderMesh.new()
-				cm.top_radius = 0.5
-				cm.bottom_radius = 0.5
-				cm.height = 0.75
-				cyl.mesh = cm
-				cyl.material_override = _m(Color(0.5, 0.35, 0.22))
-				cyl.position = Vector3(tp.x, 0.375, tp.y)
-				r.add_child(cyl)
+				_disc(r, 0.52, 0.06, Vector3(tp.x, 0.74, tp.y), Color(0.55, 0.38, 0.24))
+				_disc(r, 0.07, 0.7, Vector3(tp.x, 0.36, tp.y), Color(0.3, 0.3, 0.32))
+				_disc(r, 0.3, 0.05, Vector3(tp.x, 0.03, tp.y), Color(0.3, 0.3, 0.32))
 				var sb: = StaticBody3D.new()
 				var cs: = CollisionShape3D.new()
 				var sh: = CylinderShape3D.new()
-				sh.radius = 0.5
-				sh.height = 0.75
+				sh.radius = 0.52
+				sh.height = 0.8
 				cs.shape = sh
+				cs.position = Vector3(tp.x, 0.4, tp.y)
 				sb.add_child(cs)
-				cyl.add_child(sb)
-			# a chair at each table, a menu board, a machine on the counter,
-			# pendant lamps over it and two plants by the wall
+				r.add_child(sb)
 			for tp2 in [Vector2(-3.5, -1.5), Vector2(-3.5, 1.0), Vector2(0.5, 1.0)]:
 				for off in [Vector2(0.78, 0.0), Vector2(-0.78, 0.0), Vector2(0.0, 0.78), Vector2(0.0, -0.78)]:
 					var cx2: float = tp2.x + off.x
@@ -340,14 +499,15 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 					for lgc in [Vector2(0.17, 0.17), Vector2(-0.17, 0.17), Vector2(0.17, -0.17), Vector2(-0.17, -0.17)]:
 						_box(r, Vector3(0.05, 0.42, 0.05), Vector3(cx2 + lgc.x, 0.22, cz2 + lgc.y), Color(0.4, 0.27, 0.18), false)
 					_box(r, Vector3(0.42, 0.5, 0.06), Vector3(cx2 + off.x * 0.46, 0.7, cz2 + off.y * 0.46), Color(0.45, 0.3, 0.2), false)
-			_box(r, Vector3(2.2, 0.9, 0.06), Vector3(3.0, 2.1, -4.62), Color(0.18, 0.16, 0.14), false, 0.5)
-			_box(r, Vector3(0.7, 0.45, 0.5), Vector3(2.2, 1.22, -4.2), Color(0.7, 0.72, 0.75), false)
-			for px in [1.4, 3.0, 4.6]:
-				_box(r, Vector3(0.42, 0.12, 0.42), Vector3(px, 2.45, -3.9), Color(0.95, 0.9, 0.7), false, 1.3)
-				_box(r, Vector3(0.04, 0.6, 0.04), Vector3(px, 2.8, -3.9), Color(0.25, 0.25, 0.25), false)
+			# menu board with lines of text, a clock, a poster
+			_board(r, Vector3(3.0, 2.35, -4.9), Vector3(2.2, 0.95, 0.06), "paint", 1.0, Color(0.16, 0.14, 0.13), 0.0, 4)
+			_clock(r, Vector3(-1.4, 2.5, -4.9))
+			_board(r, Vector3(-3.6, 2.1, -4.9), Vector3(1.0, 0.7, 0.06), "mg:RedBrick", 1.4, Color(0.9, 0.85, 0.8), 0.0, 2)
 			for pl in [Vector2(-5.3, -4.4), Vector2(-5.3, 4.2)]:
 				_box(r, Vector3(0.5, 0.5, 0.5), Vector3(pl.x, 0.25, pl.y), Color(0.45, 0.3, 0.2), false)
 				_box(r, Vector3(0.9, 0.9, 0.9), Vector3(pl.x, 0.95, pl.y), Color(0.28, 0.5, 0.26), false)
+			for px4 in [1.4, 3.0, 4.6]:
+				_pendant(r, Vector3(px4, ROOM_H - 0.7, -3.7), 2.3)
 			_npc(r, id, "waiter", Vector3(3.0, 0.0, -3.4), Color(0.92, 0.92, 0.9), "prop_waiter")
 
 func _prop(parent: Node3D, place: String, id: String, local: Vector3, _col: Color, _glow: float, key: String) -> void :
@@ -601,7 +761,7 @@ func _build_gun_racks(r: Node3D, origin: Vector3) -> void :
 		l2.text = "%s  %d ج" % [String(g2["name_ar"]), int(g2["price"])]
 		r.add_child(l2)
 		gun_labels.append({"id": String(g2["id"]), "node": l2})
-		gun_spots.append({"id": "gun:" + String(g2["id"]), "place": "shop", "pos": origin + Vector3(cx, 1.0, cz + 1.0)})
+		gun_spots.append({"id": "gun:" + String(g2["id"]), "place": "shop", "pos": r.to_global(Vector3(cx, 1.0, cz + 1.0))})
 
 # one run of wall: two rows of guns, a price tag under each, and a buyable spot
 # on the floor in front of it
@@ -614,13 +774,15 @@ func _rack_run(r: Node3D, origin: Vector3, guns: Array, wall: String) -> void :
 	if wall == "back":
 		panel_pos = Vector3(0.0, 1.66, -4.40)
 		panel_size = Vector3(5.6, 2.0, 0.06)
-		_box(r, panel_size, panel_pos, Color(0.68, 0.64, 0.58), false)
+		_box(r, Vector3(panel_size.x + 0.14, panel_size.y + 0.14, 0.05), panel_pos + Vector3(0, 0, -0.03), Color(0.22, 0.2, 0.18), false)
+		_tbox(r, panel_size, panel_pos, "shopfront", 0.9, Color(0.6, 0.6, 0.65), false)
 		_box(r, Vector3(5.3, 0.05, 0.05), Vector3(0.0, 2.32, -4.36), Color(0.22, 0.22, 0.24), false)
 		_box(r, Vector3(5.3, 0.05, 0.05), Vector3(0.0, 1.74, -4.36), Color(0.22, 0.22, 0.24), false)
 	else:
 		var sx: float = -5.94 if wall == "left" else 5.94
 		yaw = 90.0 if wall == "left" else -90.0
-		_box(r, Vector3(0.06, 2.0, 9.4), Vector3(sx, 1.66, 0.0), Color(0.68, 0.64, 0.58), false)
+		_box(r, Vector3(0.05, 2.14, 9.54), Vector3(sx + (0.02 if wall == "left" else -0.02), 1.66, 0.0), Color(0.22, 0.2, 0.18), false)
+		_tbox(r, Vector3(0.06, 2.0, 9.4), Vector3(sx, 1.66, 0.0), "shopfront", 0.9, Color(0.6, 0.6, 0.65), false)
 		for ry in [2.32, 1.74]:
 			_box(r, Vector3(0.05, 0.05, 9.2), Vector3(sx + (0.04 if wall == "left" else -0.04), ry, 0.0), Color(0.22, 0.22, 0.24), false)
 	for i in range(n):
