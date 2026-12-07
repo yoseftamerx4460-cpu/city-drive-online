@@ -77,18 +77,31 @@ func _label(parent: Node3D, key: String, pos: Vector3, yaw_deg: float, size: int
 	texts.append({"node": l, "key": key})
 	l.text = Locale.t(key)
 
+var city: Node3D
+
 func build(font_in: Font) -> void :
 	font = font_in
 	var defs: = [
 		{"id": "apartment", "z": -395.0, "col": Color(0.74, 0.62, 0.48), "key": "place_apartment", "fac": "facade_res1"}, 
-		{"id": "garage", "z": -372.0, "col": Color(0.42, 0.45, 0.5), "key": "place_garage", "fac": "facade_com1"}, 
-		{"id": "shop", "z": -348.0, "col": Color(0.78, 0.35, 0.28), "key": "place_shop", "fac": "facade_res2"}, 
-		{"id": "cafe", "z": -325.0, "col": Color(0.3, 0.5, 0.45), "key": "place_cafe", "fac": "facade_old1"}, 
+		{"id": "garage", "z": -372.0, "col": Color(0.42, 0.45, 0.5), "key": "place_garage", "fac": "facade_res3", "lot": "garage"}, 
+		{"id": "shop", "z": -348.0, "col": Color(0.78, 0.35, 0.28), "key": "place_shop", "fac": "facade_com1", "lot": "shop"}, 
+		{"id": "cafe", "z": -325.0, "col": Color(0.3, 0.5, 0.45), "key": "place_cafe", "fac": "facade_old1", "lot": "cafe"}, 
 	]
 	var idx: = 0
 	for d in defs:
 		var zc: float = d["z"]
+		# every place can be moved to any lot: the whole exterior hangs off this
+		# node, and the room, the outside door and the door leaf are offset to match
+		var ox: = 0.0
+		var oz: = 0.0
+		if city != null and d.has("lot"):
+			var lot: Dictionary = city.lot_of(String(d["lot"]))
+			if not lot.is_empty():
+				var lc: Vector3 = city.lot_center(int(lot["i"]), int(lot["j"]))
+				ox = (lc.x - 52.0 + 4.0) - 80.2
+				oz = lc.z - zc
 		var ext: = Node3D.new()
+		ext.position = Vector3(ox, 0.0, oz)
 		add_child(ext)
 
 		var col: Color = d["col"]
@@ -169,9 +182,9 @@ func build(font_in: Font) -> void :
 			_box(ext, Vector3(0.9, 0.55, 1.3), Vector3(78.7, 0.35, pz), Color(0.42, 0.3, 0.22), false)
 			_box(ext, Vector3(0.78, 0.3, 1.15), Vector3(78.7, 0.72, pz), Color(0.25, 0.5, 0.26), false)
 		# the room lives inside this building, its front wall right behind the doorway
-		var origin: = Vector3(85.6, 0.14, zc)
-		places[d["id"]] = {"origin": origin, "label": d["key"], "ext_door": Vector3(78.2, 0.2, zc)}
-		door_leaves.append({"leaf": leaf_pivot, "pos": Vector3(79.6, 1.2, zc), "open": false})
+		var origin: = Vector3(85.6 + ox, 0.14, zc + oz)
+		places[d["id"]] = {"origin": origin, "label": d["key"], "ext_door": Vector3(78.2 + ox, 0.2, zc + oz)}
+		door_leaves.append({"leaf": leaf_pivot, "pos": Vector3(79.6 + ox, 1.2, zc + oz), "open": false})
 		_build_room(d["id"], origin, d["col"], - PI * 0.5)
 		idx += 1
 

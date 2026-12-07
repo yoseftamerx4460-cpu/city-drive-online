@@ -51,6 +51,7 @@ func _ready() -> void :
 	_place_showroom()
 	var font: Font = load("res://assets/fonts/NotoSansArabic-Regular.ttf")
 	places = PlacesScript.new()
+	places.city = city
 	add_child(places)
 	places.build(font)
 	props = PropsScript.new()
@@ -2648,15 +2649,16 @@ func _run_interiors() -> void :
 	add_child(fcam)
 	fcam.current = true
 	var cams: Dictionary = {
-		"apartment": [Vector3(81.5, 1.72, -390.8), Vector3(86.6, 1.05, -396.2)],
-		"garage": [Vector3(81.5, 1.72, -375.8), Vector3(89.6, 1.20, -371.0)],
-		"shop": [Vector3(81.5, 1.72, -344.2), Vector3(89.6, 1.40, -349.8)],
-		"cafe": [Vector3(81.5, 1.72, -321.2), Vector3(89.6, 1.30, -323.6)],
+		"apartment": [Vector3(-4.1, 1.72, 4.2), Vector3(1.0, 1.05, -1.2)],
+		"garage": [Vector3(-4.1, 1.72, -3.8), Vector3(4.0, 1.20, 1.0)],
+		"shop": [Vector3(-4.1, 1.72, 3.8), Vector3(4.0, 1.40, -1.8)],
+		"cafe": [Vector3(-4.1, 1.72, 3.8), Vector3(4.0, 1.30, 1.4)],
 	}
 	for id in cams.keys():
 		var cp: Array = cams[id]
-		fcam.global_position = cp[0]
-		fcam.look_at(cp[1], Vector3.UP)
+		var o: Vector3 = (places.places[id] as Dictionary)["origin"]
+		fcam.global_position = o + (cp[0] as Vector3)
+		fcam.look_at(o + (cp[1] as Vector3), Vector3.UP)
 		await _frames(12)
 		RenderingServer.force_draw(false)
 		await _frames(2)
@@ -2664,14 +2666,15 @@ func _run_interiors() -> void :
 		print("SHOT id=", id, " at=", fcam.global_position, " cur=", fcam.current, " vp=", get_viewport().get_camera_3d().name if get_viewport().get_camera_3d() != null else "none")
 		get_viewport().get_texture().get_image().save_png("/tmp/in_%s.png" % id)
 		var pzc: float = float((places.places[id] as Dictionary)["origin"].z)
-		player.global_position = Vector3(79.3, 0.3, pzc + 1.15)
+		var door: Vector3 = (places.places[id] as Dictionary)["ext_door"]
+		player.global_position = Vector3(door.x + 1.1, 0.3, pzc + 1.15)
 		player.velocity = Vector3.ZERO
 		for dl in places.door_leaves:
 			if absf(float((dl["pos"] as Vector3).z) - pzc) < 0.2:
 				(dl["leaf"] as Node3D).rotation.y = deg_to_rad(104.0)
 		await _frames(30)
-		fcam.global_position = Vector3(75.0, 1.75, pzc + 1.05)
-		fcam.look_at(Vector3(82.5, 1.15, pzc + 0.05), Vector3.UP)
+		fcam.global_position = Vector3(door.x - 5.2, 1.75, pzc + 1.05)
+		fcam.look_at(Vector3(door.x + 2.5, 1.15, pzc + 0.05), Vector3.UP)
 		await _frames(12)
 		RenderingServer.force_draw(false)
 		await _frames(2)

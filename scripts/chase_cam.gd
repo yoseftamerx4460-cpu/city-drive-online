@@ -15,7 +15,8 @@ var room_center: = Vector3.ZERO
 
 var _yaw: = 0.0
 var pitch_deg: = 14.0
-var look_sens: = 0.22
+var look_sens: = 0.45
+var _anchor: = Vector3.ZERO
 var _pad: Node = null
 var _ready_done: = false
 
@@ -94,8 +95,15 @@ func _physics_process(delta: float) -> void :
 		# camera keeps a constant distance and never snaps back to his facing
 		var pr: float = deg_to_rad(pitch_deg)
 		var off: = Vector3(sin(_yaw) * cos(pr), sin(pr), cos(_yaw) * cos(pr)) * follow_dist
-		desired = target.global_position + off + Vector3.UP * look_height
-		look = target.global_position + Vector3.UP * look_height
+		# the orbit is rigid: a look drag moves the camera on the same frame, it
+		# does not ease into place. Only the point he orbits is smoothed, and fast,
+		# so walking does not jitter but a swipe answers immediately.
+		if snap:
+			_anchor = target.global_position
+		else:
+			_anchor = _anchor.lerp(target.global_position, clamp(delta * 25.0, 0.0, 1.0))
+		desired = _anchor + off + Vector3.UP * look_height
+		look = _anchor + Vector3.UP * look_height
 		fov = lerp(fov, fov_max if moving else fov_min, clamp(delta * 2.0, 0.0, 1.0))
 	else:
 		var b: = target.global_transform.basis
@@ -110,7 +118,7 @@ func _physics_process(delta: float) -> void :
 		desired.x = clampf(desired.x, room_center.x - 5.4, room_center.x + 5.4)
 		desired.z = clampf(desired.z, room_center.z - 4.3, room_center.z + 4.3)
 		desired.y = clampf(desired.y, room_center.y + 0.4, room_center.y + 2.9)
-	if snap:
+	if snap or is_foot:
 		global_position = desired
 		snap = false
 	else:

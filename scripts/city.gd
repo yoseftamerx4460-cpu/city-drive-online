@@ -11,6 +11,14 @@ const RIVER_W: = 150.0
 const MEDIAN_W: = 2.0
 const SHOWROOM_I: = 6
 const SHOWROOM_J: = 1
+# One table of reserved lots. The city generator leaves these blocks clear and
+# the place builder puts its building on them, so adding a lot later is a row.
+const RESERVED_LOTS: = [
+	{"i": 6, "j": 1, "who": "showroom"}, 
+	{"i": 2, "j": 1, "who": "shop"}, 
+	{"i": 7, "j": 6, "who": "cafe"}, 
+	{"i": 1, "j": 4, "who": "garage"}, 
+]
 
 
 const D_RES: = "res"
@@ -348,8 +356,8 @@ func _build_block(i: int, j: int) -> void :
 	_add_collision(Vector3(cx, 0.06, cz), Vector3(sw, 0.24, sw))
 	if dist_name == D_PLAZA or dist_name == D_PARK:
 		return
-	if i == SHOWROOM_I and j == SHOWROOM_J:
-		# reserved for the showroom: the site has to be clear, not built over
+	if is_reserved_lot(i, j):
+		# reserved lot: the site has to be clear, not built over
 		return
 	match dist_name:
 		D_DOWN:
@@ -869,13 +877,29 @@ func _recolor_tree(mesh: Mesh, leaf: Color) -> Mesh:
 		m.surface_set_material(si, nmat)
 	return m
 
-## The showroom site has to stay clear: a tree planted inside the hall or on the
+func lot_center(i: int, j: int) -> Vector3:
+	return Vector3(road_x(i) + ROAD_W * 0.5 + BLOCK * 0.5, 0.0, road_x(j) + ROAD_W * 0.5 + BLOCK * 0.5)
+
+func lot_of(who: String) -> Dictionary:
+	for r in RESERVED_LOTS:
+		if String(r["who"]) == who:
+			return r
+	return {}
+
+func is_reserved_lot(i: int, j: int) -> bool:
+	for r in RESERVED_LOTS:
+		if int(r["i"]) == i and int(r["j"]) == j:
+			return true
+	return false
+
+## A reserved lot has to stay clear: a tree planted inside a hall or on its
 ## forecourt reads as a bug, and one from the neighbouring block landed in the hall.
 func in_showroom_site(p: Vector3) -> bool:
-	var scx: = road_x(SHOWROOM_I) + ROAD_W * 0.5 + BLOCK * 0.5
-	var scz: = road_x(SHOWROOM_J) + ROAD_W * 0.5 + BLOCK * 0.5
-	var front: = scz - BLOCK * 0.5 + 14.0
-	return absf(p.x - scx) < 26.0 and p.z > front - 24.0 and p.z < front + 18.0
+	for r in RESERVED_LOTS:
+		var c: = lot_center(int(r["i"]), int(r["j"]))
+		if absf(p.x - c.x) < 40.0 and absf(p.z - c.z) < 40.0:
+			return true
+	return false
 
 func _trees() -> void :
 	var leaf_mesh: Mesh = _recolor_tree(_glb_first_mesh("res://assets/models/tree_default.glb"), Color(0.17, 0.36, 0.13))
