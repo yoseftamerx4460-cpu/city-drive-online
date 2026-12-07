@@ -264,6 +264,8 @@ func _ready() -> void :
 		await _run_looktest()
 	elif "--vipersshot" in args:
 		await _run_vipersshot()
+	elif "--redprobe" in args:
+		await _run_redprobe()
 	elif "--drawaudit" in args:
 		await _run_drawaudit()
 	elif "--marchettishot" in args:
@@ -945,6 +947,120 @@ func _run_vipersshot() -> void :
 		await _frames(3)
 		RenderingServer.force_draw(false)
 		get_viewport().get_texture().get_image().save_png("/tmp/shots4/" + String(shot[2]))
+	get_tree().quit()
+
+func _ray_aabb(o: Vector3, d: Vector3, ab: AABB) -> Variant :
+	var tmin: = -1e9
+	var tmax: = 1e9
+	for i in 3:
+		var dd: float = d[i]
+		var oo: float = o[i]
+		if absf(dd) < 1e-6:
+			if oo < ab.position[i] or oo > ab.position[i] + ab.size[i]:
+				return null
+		else:
+			var t1: float = (ab.position[i] - oo) / dd
+			var t2: float = (ab.position[i] + ab.size[i] - oo) / dd
+			if t1 > t2:
+				var tt: = t1
+				t1 = t2
+				t2 = tt
+			tmin = maxf(tmin, t1)
+			tmax = minf(tmax, t2)
+	if tmax < maxf(tmin, 0.0):
+		return null
+	return maxf(tmin, 0.0)
+
+func _run_redprobe() -> void :
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var tries: = 0
+	while not _boot_closed and tries < 3000:
+		await _frames(1)
+		tries += 1
+	await _frames(10)
+	var eye: = Vector3(307.0, 1.7, 345.0)
+	var dir: = Vector3(0.0, 0.0, 1.0)
+	print("PROBE boot_frames=", tries, " boot_closed=", _boot_closed, " eye=", eye)
+	var space: = get_world_3d().direct_space_state
+	var q: = PhysicsRayQueryParameters3D.create(eye, eye + dir * 200.0)
+	var ph: Dictionary = space.intersect_ray(q)
+	if ph.is_empty():
+		print("PROBE physics no_hit")
+	else:
+		var c: Variant = ph.get("collider")
+		var pth: String = str((c as Node).get_path()) if c is Node else str(c)
+		print("PROBE physics at=", ph.get("position"), " path=", pth)
+	var hits: = []
+	for n in find_children("*", "MeshInstance3D", true, false):
+		var mi: = n as MeshInstance3D
+		if mi.mesh == null or not mi.is_visible_in_tree():
+			continue
+		var inv: Transform3D = mi.global_transform.affine_inverse()
+		var t: Variant = _ray_aabb(inv * eye, inv.basis * dir, mi.get_aabb())
+		if t != null:
+			hits.append([float(t), mi])
+	hits.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
+	print("PROBE meshes_hit=", hits.size())
+	for i2 in range(min(8, hits.size())):
+		var mi2: = hits[i2][1] as MeshInstance3D
+		var matn: = "-"
+		if mi2.material_override != null:
+			matn = mi2.material_override.get_class() + ":" + mi2.material_override.resource_path
+		elif mi2.mesh.get_surface_count() > 0 and mi2.mesh.surface_get_material(0) != null:
+			matn = mi2.mesh.surface_get_material(0).resource_path
+		print("PROBE hit", i2, " t=", snappedf(float(hits[i2][0]), 0.1), " name=", mi2.name, " path=", str(mi2.get_path()), " mat=", matn, " scale=", mi2.global_transform.basis.get_scale(), " size=", mi2.get_aabb().size)
+		var d2: Dictionary = {"surfaces": mi2.mesh.get_surface_count(), "aabb": mi2.get_aabb()}
+		if mi2.material_override is StandardMaterial3D:
+			var sm3: = mi2.material_override as StandardMaterial3D
+			d2["albedo"] = sm3.albedo_color
+			d2["tex"] = sm3.albedo_texture.resource_path if sm3.albedo_texture != null else "-"
+			d2["cull"] = sm3.cull_mode
+		if mi2.mesh.get_surface_count() > 0 and mi2.mesh.surface_get_material(0) is StandardMaterial3D:
+			var sm4: = mi2.mesh.surface_get_material(0) as StandardMaterial3D
+			d2["surf_albedo"] = sm4.albedo_color
+			d2["surf_tex"] = sm4.albedo_texture.resource_path if sm4.albedo_texture != null else "-"
+			d2["surf_cull"] = sm4.cull_mode
+			d2["surf_vcol"] = sm4.vertex_color_use_as_albedo
+			d2["surf_shade"] = sm4.shading_mode
+			d2["surf_emit"] = sm4.emission_enabled
+		var ch: = []
+		var pp: = mi2.get_parent()
+		while pp != null and ch.size() < 5:
+			ch.append(String(pp.name) + ("[" + str(pp.get_script().resource_path) + "]" if pp.get_script() != null else ""))
+			pp = pp.get_parent()
+		d2["parents"] = ch
+		var tris: = 0
+		for si2 in mi2.mesh.get_surface_count():
+			tris += int(mi2.mesh.surface_get_array_len(si2) / 3)
+		d2["tris"] = tris
+		print("PROBE detail", i2, " ", d2)
+	var big: = []
+	for n in find_children("*", "MeshInstance3D", true, false):
+		var mi3: = n as MeshInstance3D
+		if mi3.mesh == null or not mi3.is_visible_in_tree():
+			continue
+		var ab3: AABB = mi3.global_transform * mi3.get_aabb()
+		var v: float = ab3.size.x * ab3.size.y * ab3.size.z
+		big.append([v, mi3.name, str(mi3.get_path()), ab3.size, ab3.get_center()])
+	big.sort_custom(func(a, b): return float(a[0]) > float(b[0]))
+	var eye2: = Vector3(307.0, 1.7, 345.0)
+	var cont: = []
+	for n in find_children("*", "MeshInstance3D", true, false):
+		var mc: = n as MeshInstance3D
+		if mc.mesh == null or not mc.is_visible_in_tree():
+			continue
+		var abc: AABB = mc.global_transform * mc.get_aabb()
+		if abc.has_point(eye2):
+			cont.append([abc.size.x * abc.size.y * abc.size.z, mc.name, str(mc.get_path()), abc.size])
+	cont.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
+	print("PROBE contains_eye n=", cont.size())
+	for i4 in range(min(10, cont.size())):
+		print("PROBE cont", i4, " vol=", snappedf(float(cont[i4][0]), 0.0), " name=", cont[i4][1], " path=", cont[i4][2], " size=", cont[i4][3])
+	print("PROBE biggest:")
+	for i3 in range(min(10, big.size())):
+		print("PROBE big", i3, " vol=", snappedf(float(big[i3][0]), 0.0), " name=", big[i3][1], " path=", big[i3][2], " size=", big[i3][3], " ctr=", big[i3][4])
+	print("PROBE done")
 	get_tree().quit()
 
 func _run_drawaudit() -> void :
@@ -1740,6 +1856,36 @@ func _run_perfcheck() -> void :
 			var bb: = bn as MeshInstance3D
 			if bb.mesh != null and (bb.mesh is BoxMesh or String(bb.name).begins_with("MergedCell")):
 				bb.visible = false
+	if "hidebig" in args2:
+		var hb: = 0
+		for nn2 in find_children("*", "MeshInstance3D", true, false):
+			var mi9: = nn2 as MeshInstance3D
+			if mi9.mesh == null:
+				continue
+			var ab9: AABB = mi9.global_transform * mi9.get_aabb()
+			if maxf(ab9.size.x, maxf(ab9.size.y, ab9.size.z)) > 100.0:
+				mi9.visible = false
+				hb += 1
+		print("HIDEMESH big hid=", hb)
+	if "hideall" in args2:
+		var hn2: = 0
+		for nn in find_children("*", "MeshInstance3D", true, false):
+			(nn as MeshInstance3D).visible = false
+			hn2 += 1
+		print("HIDEMESH all hid=", hn2)
+	for a4 in args2:
+		if a4.begins_with("hide="):
+			var want: String = a4.substr(5)
+			var prefix: = want.begins_with("prefix:")
+			if prefix:
+				want = want.substr(7)
+			var hid: = 0
+			for hn in find_children("*", "MeshInstance3D", true, false):
+				var hname: String = String((hn as MeshInstance3D).name)
+				if (prefix and hname.begins_with(want)) or (not prefix and hname == want):
+					(hn as MeshInstance3D).visible = false
+					hid += 1
+			print("HIDEMESH ", want, " hid=", hid)
 	if "nohud" in args2:
 		for cn in find_children("*", "CanvasLayer", true, false):
 			(cn as CanvasLayer).visible = false
@@ -3317,6 +3463,31 @@ func _run_probe() -> void :
 					var ab: AABB = (ch as Node3D).get_aabb()
 					print("PROBE rig ", (ch as Node3D).name, " g=", (ch as Node3D).global_position, " aabb=", ab)
 			break
+	var big: = []
+	for n in find_children("*", "MeshInstance3D", true, false):
+		var mi3: = n as MeshInstance3D
+		if mi3.mesh == null or not mi3.is_visible_in_tree():
+			continue
+		var ab3: AABB = mi3.global_transform * mi3.get_aabb()
+		var v: float = ab3.size.x * ab3.size.y * ab3.size.z
+		big.append([v, mi3.name, str(mi3.get_path()), ab3.size, ab3.get_center()])
+	big.sort_custom(func(a, b): return float(a[0]) > float(b[0]))
+	var eye2: = Vector3(307.0, 1.7, 345.0)
+	var cont: = []
+	for n in find_children("*", "MeshInstance3D", true, false):
+		var mc: = n as MeshInstance3D
+		if mc.mesh == null or not mc.is_visible_in_tree():
+			continue
+		var abc: AABB = mc.global_transform * mc.get_aabb()
+		if abc.has_point(eye2):
+			cont.append([abc.size.x * abc.size.y * abc.size.z, mc.name, str(mc.get_path()), abc.size])
+	cont.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
+	print("PROBE contains_eye n=", cont.size())
+	for i4 in range(min(10, cont.size())):
+		print("PROBE cont", i4, " vol=", snappedf(float(cont[i4][0]), 0.0), " name=", cont[i4][1], " path=", cont[i4][2], " size=", cont[i4][3])
+	print("PROBE biggest:")
+	for i3 in range(min(10, big.size())):
+		print("PROBE big", i3, " vol=", snappedf(float(big[i3][0]), 0.0), " name=", big[i3][1], " path=", big[i3][2], " size=", big[i3][3], " ctr=", big[i3][4])
 	print("PROBE done")
 	get_tree().quit()
 
