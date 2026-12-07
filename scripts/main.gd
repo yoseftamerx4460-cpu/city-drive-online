@@ -518,6 +518,9 @@ func _notification(what: int) -> void :
 		save_game(false)
 
 func _process(_d: float) -> void :
+	if Engine.get_process_frames() % 30 == 0 and places != null and places.has_method("cull_lights"):
+		var _cc: Camera3D = get_viewport().get_camera_3d()
+		places.cull_lights(_cc.global_position if _cc != null else player.global_position)
 	if player_anim != null and player != null:
 		var sp: float = player.speed_now
 		var want: String = "Run" if sp > 4.2 else ("Walk" if sp > 0.25 else "Walk")
@@ -1705,6 +1708,12 @@ func _run_looktest() -> void :
 	get_tree().quit()
 
 func _run_perfcheck() -> void :
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var tries: = 0
+	while not _boot_closed and tries < 1200:
+		await _frames(1)
+		tries += 1
 	var args2: = OS.get_cmdline_user_args()
 	if "noaa" in args2:
 		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
@@ -1774,6 +1783,9 @@ func _run_perfcheck() -> void :
 	print("PERF primitives=", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 	print("PERF vram_used=", Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED))
 	print("PERF texture_mem=", Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED))
+	if "shot" in args2:
+		RenderingServer.force_draw(false)
+		get_viewport().get_texture().get_image().save_png("/tmp/shots4/perf_spawn.png")
 	var vp: = get_viewport()
 	print("PERF msaa_3d=", vp.msaa_3d, " scaling_3d_scale=", vp.scaling_3d_scale, " screen=", vp.get_visible_rect().size)
 	print("PERF nodes=", get_tree().get_node_count())

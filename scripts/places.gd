@@ -1633,6 +1633,23 @@ func _add_merged(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArr
 # a pile of small ArrayMesh chunks, each with one surface and its own material,
 # and at spawn they are the largest single owner of draw calls. Merge them per
 # material per cell, keeping UVs so the asphalt does not smear.
+# Only the nearest few lamps stay real lights. The heads keep their emissive
+# material, so the street still reads lit, but a city of 54 pixel lights is not
+# paid for at a camera where none of them is near.
+const LIGHT_BUDGET: = 8
+
+func cull_lights(eye: Vector3) -> void :
+	var ls: = []
+	for n in find_children("*", "OmniLight3D", true, false):
+		var ol: = n as OmniLight3D
+		ls.append([ol.global_position.distance_to(eye), ol])
+	ls.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
+	for i in range(ls.size()):
+		var l2: = ls[i][1] as OmniLight3D
+		var want: bool = i < LIGHT_BUDGET
+		if l2.visible != want:
+			l2.visible = want
+
 func merge_static_surfaces() -> void :
 	var inv: Transform3D = global_transform.affine_inverse()
 	var groups: = {}
