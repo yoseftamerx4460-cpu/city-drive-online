@@ -131,13 +131,13 @@ func build(font_in: Font) -> void :
 		_box(ext, Vector3(0.2, 1.15, 11.6), Vector3(79.68, 5.55, zc), cream, false, 0.35)
 		_label(ext, d["key"], Vector3(79.5, 5.55, zc), -90.0, 92, dark)
 
-		for seg in range(6):
+		for seg in range(6 if String(d["id"]) != "vipers" else 0):
 			var scol: Color = col if seg % 2 == 0 else cream
 			var awn: = _box(ext, Vector3(2.4, 0.1, 2.0), Vector3(79.1, 4.15, zc - 5.0 + seg * 2.0), scol, false)
 			awn.rotation.z = 0.42
 			_box(ext, Vector3(0.08, 0.42, 2.0), Vector3(78.15, 3.7, zc - 5.0 + seg * 2.0), scol, false)
 
-		for side in [-1.0, 1.0]:
+		for side in ([-1.0, 1.0] if String(d["id"]) != "vipers" else []):
 			var wz: float = zc + side * 4.9
 			_box(ext, Vector3(0.32, 2.2, 4.4), Vector3(79.85, 1.9, wz), Color(0.16, 0.15, 0.17), false)
 			_box(ext, Vector3(0.18, 1.9, 4.0), Vector3(79.72, 1.9, wz), Color(0.5, 0.68, 0.85), false, 0.45)
@@ -317,11 +317,12 @@ func _dress_vipers(ext: Node3D, zc: float) -> void :
 	var purple: = Color(0.44, 0.16, 0.58)
 	var deep: = Color(0.24, 0.08, 0.32)
 	var pale: = Color(0.72, 0.55, 0.82)
-	# closed shutter over the doorway
-	_box(ext, Vector3(0.12, 2.5, 1.92), Vector3(79.5, 1.25, zc), purple, true)
-	for i in range(9):
-		_box(ext, Vector3(0.15, 0.05, 1.92), Vector3(79.46, 0.16 + i * 0.28, zc), deep, false)
-	_box(ext, Vector3(0.16, 0.10, 1.98), Vector3(79.44, 2.52, zc), deep, false)
+	# the whole frontage is shut: one roller shutter, wall to wall, no glass
+	_box(ext, Vector3(0.12, 2.62, 13.0), Vector3(79.5, 1.31, zc), purple, true)
+	for i in range(10):
+		_box(ext, Vector3(0.15, 0.05, 13.0), Vector3(79.46, 0.14 + i * 0.26, zc), deep, false)
+	_box(ext, Vector3(0.18, 0.16, 13.2), Vector3(79.42, 2.70, zc), deep, false)
+	_box(ext, Vector3(0.16, 0.22, 13.2), Vector3(79.40, 0.11, zc), Color(0.3, 0.28, 0.3), false)
 	# name on the wall, and the rival's name struck out next to it
 	_text3d(ext, "VIPERS", Vector3(79.3, 3.35, zc - 1.1), -90.0, 150, pale)
 	_text3d(ext, "MARABOUT", Vector3(79.3, 3.35, zc + 2.2), -90.0, 96, Color(0.42, 0.42, 0.46))
@@ -347,8 +348,10 @@ func _dress_vipers(ext: Node3D, zc: float) -> void :
 		_box(rig, Vector3(1.72, 0.10, 4.10), Vector3(0, 0.90, 0), deep, false)
 		_box(rig, Vector3(1.62, 0.50, 2.00), Vector3(0, 1.10, 0.10), deep, true)
 		_box(rig, Vector3(1.54, 0.34, 1.86), Vector3(0, 1.13, 0.10), Color(0.10, 0.12, 0.16), false)
-		_box(rig, Vector3(1.90, 0.14, 0.24), Vector3(0, 0.62, -2.10), Color(0.9, 0.85, 0.7), false, 0.6)
-		_box(rig, Vector3(1.90, 0.12, 0.20), Vector3(0, 0.62, 2.10), Color(0.8, 0.2, 0.2), false, 0.6)
+		_box(rig, Vector3(0.52, 0.16, 0.06), Vector3(0, 0.50, -2.12), Color(0.9, 0.88, 0.8), false, 0.5)
+		_box(rig, Vector3(0.52, 0.16, 0.06), Vector3(0, 0.50, 2.12), Color(0.9, 0.88, 0.8), false, 0.5)
+		for s in [-1.0, 1.0]:
+			_box(rig, Vector3(0.34, 0.16, 0.06), Vector3(s * 0.62, 0.66, -2.12), Color(1.0, 0.95, 0.8), false, 1.2)
 		for w in [[-0.94, -1.42], [0.94, -1.42], [-0.94, 1.42], [0.94, 1.42]]:
 			var tyre: = CylinderMesh.new()
 			tyre.top_radius = 0.34
