@@ -997,6 +997,9 @@ func _run_startprobe() -> void :
 	for i2 in range(min(8, cont.size())):
 		print("START cont", i2, " vol=", snappedf(float(cont[i2][0]), 0.0), " name=", cont[i2][1], " path=", cont[i2][2], " size=", cont[i2][3])
 	await _frames(8)
+	if "nocity" in OS.get_cmdline_user_args():
+		city.visible = false
+		print("NOCITY city hidden, children=", city.get_child_count())
 	if "nosh" in OS.get_cmdline_user_args() and showroom != null:
 		showroom.visible = false
 		print("NOSH hid showroom")
