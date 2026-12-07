@@ -1500,9 +1500,12 @@ func gun_label_for(gun_id: String) -> Label3D:
 # vertex-coloured mesh per spatial cell (50 m) so frustum culling still works,
 # and drop the source meshes. Collision bodies are children of those nodes, so
 # they stay exactly where they are.
-const MERGE_CELL: = 50.0
+var MERGE_CELL: = 50.0
 
 func merge_static_boxes() -> void :
+	for a3 in OS.get_cmdline_user_args():
+		if a3.begins_with("cell="):
+			MERGE_CELL = float(a3.substr(5))
 	var inv: Transform3D = global_transform.affine_inverse()
 	var bad: = ["door", "rig", "player", "car", "ped", "npc", "dyn", "wheel", "prop"]
 	var cells: = {}
@@ -1594,7 +1597,13 @@ func _add_merged(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArr
 	var am: = ArrayMesh.new()
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	var mat: = StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
+	var ua: = OS.get_cmdline_user_args()
+	if "--mergeflat" in ua:
+		mat.albedo_color = Color(0.62, 0.6, 0.56)
+	else:
+		mat.vertex_color_use_as_albedo = true
+	if "--mergepv" in ua:
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
 	mat.roughness = 0.9
 	if glow:
 		mat.emission_enabled = true
