@@ -41,8 +41,12 @@ var _perf_t: = 0.0
 var _perf_worst: = 0.0
 var _perf_slow: = 0
 var _perf_done: = false
+var _control_frame: = -1
+var _boot_closed: = false
 
 func _ready() -> void :
+	if OS.get_name() == "Android":
+		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_SENSOR_LANDSCAPE)
 	var t_start: = Time.get_ticks_msec()
 	var args: = OS.get_cmdline_args() + OS.get_cmdline_user_args()
 	capturing = "--capture" in args
@@ -141,11 +145,25 @@ func _ready() -> void :
 		get_tree().quit()
 		return
 	if "--texshot" in args:
-		boot.done()
+		get_window().size = Vector2i(1600, 720)
+		get_window().content_scale_size = Vector2i(1600, 720)
+		_quality = "low"
+		_apply_quality()
 		game_active = true
 		player.global_position = Vector3(75.5, 0.25, -310.0)
 		player.rotation.y = - PI * 0.5
 		cam.set_target(player)
+		cam.snap_now()
+		_control_frame = Engine.get_process_frames()
+		var guard: = 0
+		while not _boot_closed and guard < 900:
+			await _frames(1)
+			guard += 1
+		for _l in find_children("*", "DirectionalLight3D", true, false):
+			print("SHOTSTATE light shadow=", (_l as DirectionalLight3D).shadow_enabled, " msaa=", get_viewport().msaa_3d, " scale=", get_viewport().scaling_3d_scale)
+		get_viewport().get_texture().get_image().save_png("/tmp/first_frame.png")
+		await _frames(1)
+		get_viewport().get_texture().get_image().save_png("/tmp/after1.png")
 		await _frames(12)
 		get_viewport().get_texture().get_image().save_png("/tmp/texshot.png")
 		player.global_position = Vector3(60.0, 0.25, -348.0)
@@ -164,8 +182,11 @@ func _ready() -> void :
 	player.exited_car.connect(_on_exited)
 	hud.save_requested.connect( func() -> void : save_game(true))
 	hud.quality_requested.connect(_toggle_quality)
-	_quality = str(Story.saved.get("quality", "high"))
+	_quality = str(Story.saved.get("quality", "low" if OS.get_name() == "Android" else "high"))
 	_apply_quality()
+	if "--lowq" in args:
+		_quality = "low"
+		_apply_quality()
 	_look_ui = LookScript.new()
 	add_child(_look_ui)
 	_look_ui.player = player
@@ -313,12 +334,14 @@ func _ready() -> void :
 		player.frozen = true
 		await intro.play()
 		player.frozen = false
-		boot.done()
+		cam.snap_now()
+		_control_frame = Engine.get_process_frames()
 		print("BOOT t=%d control granted (after intro)" % [Time.get_ticks_msec() - t_start])
 	else:
 		game_active = true
 		_restore()
-		boot.done()
+		cam.snap_now()
+		_control_frame = Engine.get_process_frames()
 		print("BOOT t=%d control granted (restored save)" % [Time.get_ticks_msec() - t_start])
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -422,6 +445,11 @@ func _process(_d: float) -> void :
 				Story.advance()
 	if _warm_cam != null and game_active:
 		_warm_step()
+	if not _boot_closed and _control_frame >= 0 and _warm_cam == null \
+	and Engine.get_process_frames() - _control_frame >= 3:
+		_boot_closed = true
+		boot.done()
+		print("BOOT t=%d loading screen down (scene complete)" % Time.get_ticks_msec())
 	if game_active and _perf_t < 1.2:
 		print("FRAME ms=", int(_d * 1000.0))
 	if game_active and not _perf_done:
@@ -783,9 +811,22 @@ var _look_ui: CanvasLayer
 func _apply_quality() -> void :
 	var high: = _quality == "high"
 	get_viewport().msaa_3d = Viewport.MSAA_2X if high else Viewport.MSAA_DISABLED
-	get_viewport().scaling_3d_scale = 1.0 if high else 0.85
+	get_viewport().scaling_3d_scale = 1.0 if high else 0.8
 	for n in find_children("*", "DirectionalLight3D", true, false):
-		(n as DirectionalLight3D).shadow_enabled = high
+		var dl: = n as DirectionalLight3D
+		dl.shadow_enabled = high
+		dl.directional_shadow_max_distance = 120.0 if high else 60.0
+	for w in find_children("*", "WorldEnvironment", true, false):
+		var e: Environment = (w as WorldEnvironment).environment
+		if e != null:
+			e.fog_density = 0.0009 if high else 0.0024
+			e.fog_sky_affect = 0.35 if high else 0.55
+	if cam != null:
+		cam.far = 1600.0 if high else 700.0
+	var _lights: = find_children("*", "DirectionalLight3D", true, false)
+	print("QUALITY ", _quality, " lights=", _lights.size(), " msaa=", get_viewport().msaa_3d, " scale=", get_viewport().scaling_3d_scale, " camfar=", cam.far if cam != null else -1)
+	for _l in _lights:
+		print("  light ", _l.name, " shadow=", (_l as DirectionalLight3D).shadow_enabled)
 
 func _toggle_quality() -> void :
 	_quality = "low" if _quality == "high" else "high"

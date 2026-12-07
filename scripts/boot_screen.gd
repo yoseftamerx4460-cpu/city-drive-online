@@ -23,7 +23,7 @@ func _read_last_ms() -> int:
 
 func _ready() -> void :
 	layer = 20
-	_t0 = Time.get_ticks_msec()
+	_t0 = 0
 	_font = load("res://assets/fonts/NotoSansArabic-Regular.ttf")
 	var bg: = ColorRect.new()
 	bg.color = Color(0.04, 0.05, 0.07)
@@ -61,6 +61,9 @@ func _ready() -> void :
 	prev.text = "" if _last <= 0 else "Last start: %d.%d s" % [_last / 1000, (_last % 1000) / 100]
 	bg.add_child(prev)
 	_log = FileAccess.open("user://boot.log", FileAccess.WRITE)
+	if _log != null:
+		_log.store_line("renderer=%s adapter=%s" % [ProjectSettings.get_setting("rendering/renderer/rendering_method", "?"), RenderingServer.get_video_adapter_name()])
+		_log.flush()
 
 func step(name: String) -> void :
 	var ms: = Time.get_ticks_msec() - _t0

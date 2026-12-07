@@ -78,6 +78,10 @@ func set_target(t: Node3D) -> void :
 		fov_max = 80.0
 	snap = true
 
+func snap_now() -> void :
+	snap = true
+	_physics_process(0.0)
+
 func _physics_process(delta: float) -> void :
 	if target == null or not is_instance_valid(target):
 		return

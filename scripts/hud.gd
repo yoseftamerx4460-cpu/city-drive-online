@@ -19,6 +19,11 @@ var _money: Label
 var _save_btn: Button
 var _quality_btn: Button
 var _look_btn: Button
+var _fps_btn: Button
+var _fps_lbl: Label
+var show_fps: = true
+var _fps_acc: = 0.0
+var _fps_n: = 0
 var _toast: Label
 var _banner: Label
 var _toast_t: = 0.0
@@ -116,6 +121,23 @@ func _ready() -> void :
 	_look_btn.pressed.connect( func() -> void : look_requested.emit())
 	root.add_child(_look_btn)
 
+	_fps_btn = Button.new()
+	_fps_btn.add_theme_font_override("font", _font)
+	_fps_btn.add_theme_font_size_override("font_size", 22)
+	_fps_btn.custom_minimum_size = Vector2(72, 52)
+	_fps_btn.position = Vector2(770, 24)
+	_fps_btn.text = "FPS"
+	_fps_btn.pressed.connect( func() -> void :
+		show_fps = not show_fps
+		_fps_lbl.visible = show_fps)
+	root.add_child(_fps_btn)
+
+	_fps_lbl = _label(root, 18, Color(1, 1, 1, 0.8), Vector2(560, 690))
+	_fps_lbl.custom_minimum_size = Vector2(160, 24)
+	_fps_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_fps_lbl.text = "-- fps"
+	_fps_lbl.visible = show_fps
+
 	_banner = _label(root, 20, Color(1.0, 0.95, 0.7, 0.98), Vector2(240, 100))
 	_banner.custom_minimum_size = Vector2(800, 30)
 	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -174,6 +196,14 @@ func _refresh() -> void :
 		(_bars[k]["label"] as Label).text_direction = dir
 
 func _process(delta: float) -> void :
+	if show_fps and _fps_lbl != null:
+		_fps_acc += delta
+		_fps_n += 1
+		if _fps_acc >= 0.25:
+			var avg: float = _fps_acc / maxf(float(_fps_n), 1.0)
+			_fps_lbl.text = "%d fps  %.1f ms" % [int(Engine.get_frames_per_second()), avg * 1000.0]
+			_fps_acc = 0.0
+			_fps_n = 0
 	var on_foot: bool = player != null and not player.in_car
 	if on_foot:
 		_speed.text = str(int(round(player.speed_now * 3.6)))
