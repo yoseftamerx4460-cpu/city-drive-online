@@ -1088,7 +1088,12 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			for fx in [-5.75, -5.15, -3.65, -3.05]:
 				_box(r, Vector3(0.10, 2.5, 0.13), Vector3(fx, 1.25, -2.1), Color(0.24, 0.08, 0.10), false)
 			_box(r, Vector3(2.8, 0.08, 0.08), Vector3(-4.4, 2.55, -2.1), Color(0.3, 0.24, 0.14), false)
-			_tbox(r, Vector3(2.4, 0.09, 1.2), Vector3(-4.4, 0.77, -4.0), "shopfront", 1.2, Color(0.34, 0.22, 0.13))
+			_tbox(r, Vector3(2.4, 0.09, 1.2), Vector3(-4.4, 0.77, -4.0), "shopfront", 1.2, Color(0.52, 0.34, 0.18))
+			# an apron under the edge and plank seams on top, so the biggest
+			# object in the room has thickness and grain instead of reading flat
+			_box(r, Vector3(2.28, 0.15, 1.08), Vector3(-4.4, 0.655, -4.0), Color(0.24, 0.15, 0.08), false)
+			for gz in [-0.34, 0.0, 0.34]:
+				_box(r, Vector3(2.36, 0.006, 0.022), Vector3(-4.4, 0.818, -4.0 + float(gz)), Color(0.34, 0.21, 0.11), false)
 			for lx2 in [-5.4, -3.4]:
 				_box(r, Vector3(0.08, 0.74, 0.08), Vector3(lx2, 0.38, -3.4), Color(0.26, 0.18, 0.11), false)
 				_box(r, Vector3(0.08, 0.74, 0.08), Vector3(lx2, 0.38, -4.6), Color(0.26, 0.18, 0.11), false)
@@ -1096,12 +1101,12 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			_box(r, Vector3(2.02, 1.37, 0.03), Vector3(-4.4, 1.95, -4.9), Color(0.2, 0.15, 0.1), false)
 			# the neighbourhood on the wall: streets crossing, blocks between, one red pin
 			for gy in [-0.36, -0.12, 0.12, 0.36]:
-				_box(r, Vector3(1.62, 0.022, 0.035), Vector3(-4.4, 1.95 + float(gy), -4.83), Color(0.42, 0.36, 0.26), false)
+				_box(r, Vector3(1.62, 0.022, 0.035), Vector3(-4.4, 1.95 + float(gy), -4.83), Color(0.62, 0.57, 0.46), false)
 			for gx in [-0.62, -0.2, 0.22, 0.62]:
-				_box(r, Vector3(0.035, 1.08, 0.022), Vector3(-4.4 + float(gx), 1.95, -4.83), Color(0.42, 0.36, 0.26), false)
+				_box(r, Vector3(0.035, 1.08, 0.022), Vector3(-4.4 + float(gx), 1.95, -4.83), Color(0.62, 0.57, 0.46), false)
 			for blk in [Vector2(-0.41, 0.0), Vector2(0.01, -0.24), Vector2(0.42, 0.24), Vector2(-0.41, 0.24), Vector2(0.01, 0.24)]:
 				var bp: Vector2 = blk
-				_box(r, Vector3(0.34, 0.34, 0.02), Vector3(-4.4 + bp.x, 1.95 + bp.y, -4.82), Color(0.56, 0.5, 0.4), false)
+				_box(r, Vector3(0.34, 0.34, 0.02), Vector3(-4.4 + bp.x, 1.95 + bp.y, -4.82), Color(0.3, 0.26, 0.2), false)
 			_box(r, Vector3(0.1, 0.1, 0.05), Vector3(-4.72, 1.83, -4.8), Color(0.62, 0.13, 0.12), false)
 			_tbox(r, Vector3(0.66, 0.78, 0.6), Vector3(-5.5, 0.39, -4.5), "metal", 1.2, Color(0.4, 0.42, 0.45))
 			_box(r, Vector3(0.56, 0.62, 0.03), Vector3(-5.5, 0.4, -4.19), Color(0.3, 0.3, 0.32), false)
@@ -1142,6 +1147,8 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 				if absf(fp.x) > 5.9:
 					_box(r, Vector3(0.04, 0.62, 0.5), Vector3(-5.86, fp.y, fp.z), Color(0.2, 0.15, 0.1), false)
 					_tbox(r, Vector3(0.05, 0.5, 0.4), Vector3(-5.9, fp.y, fp.z), "paint", 1.4, fr[1], false)
+					_box(r, Vector3(0.02, 0.2, 0.32), Vector3(-5.87, fp.y + 0.1, fp.z), Color(0.45, 0.56, 0.64), false)
+					_box(r, Vector3(0.02, 0.14, 0.32), Vector3(-5.87, fp.y - 0.11, fp.z), Color(0.3, 0.38, 0.22), false)
 				else:
 					_box(r, Vector3(0.62, 0.5, 0.04), Vector3(fp.x, fp.y, -4.88), Color(0.2, 0.15, 0.1), false)
 					_tbox(r, Vector3(0.5, 0.4, 0.05), Vector3(fp.x, fp.y, -4.9), "paint", 1.4, fr[1], false)
