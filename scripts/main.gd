@@ -49,6 +49,8 @@ func _ready() -> void :
 		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_SENSOR_LANDSCAPE)
 	var t_start: = Time.get_ticks_msec()
 	var args: = OS.get_cmdline_args() + OS.get_cmdline_user_args()
+	if "--phone" in args:
+		get_window().size = Vector2i(1600, 720)
 	capturing = "--capture" in args
 	measuring = "--measure" in args
 	if capturing or measuring or "--fresh" in args:
@@ -140,6 +142,23 @@ func _ready() -> void :
 	_warm_begin()
 	_warm_step()
 	boot.step("rooms")
+	if "--hudinfo" in args:
+		var w: = get_window()
+		print("HUDINFO window=", w.size, " visible_rect=", get_viewport().get_visible_rect().size,
+			" content_scale_size=", w.content_scale_size, " mode=", w.content_scale_mode,
+			" aspect=", w.content_scale_aspect, " factor=", w.content_scale_factor,
+			" safe=", DisplayServer.get_display_safe_area())
+		for nm in ["_speed", "_hint", "_obj", "_fps_lbl", "_fps_btn", "_lang_btn", "_money"]:
+			var n = hud.get(nm)
+			if n != null:
+				print("HUDINFO ", nm, " pos=", n.position, " size=", n.size, " global=", (n as Control).get_global_rect())
+		var padn: = get_node_or_null("/root/Pad")
+		if padn != null and padn.has_method("_layout"):
+			print("HUDINFO pad ok")
+		if map != null:
+			print("HUDINFO map children=", map.get_child_count())
+		get_tree().quit()
+		return
 	if "--matinfo" in args:
 		_mat_info()
 		get_tree().quit()

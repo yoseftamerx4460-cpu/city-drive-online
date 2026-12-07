@@ -32,11 +32,14 @@ var _stamina_bg: ColorRect
 var _stamina_fill: ColorRect
 var _bars: = {}
 var _hint_time: = 0.0
+var _row: HBoxContainer
+var _root: Control
 
 func _ready() -> void :
 	layer = 6
 	var root: = Control.new()
 	add_child(root)
+	_root = root
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_font = load("res://assets/fonts/NotoSansArabic-Regular.ttf")
@@ -60,20 +63,29 @@ func _ready() -> void :
 	_stamina_fill.position = Vector2(44, 170)
 	root.add_child(_stamina_fill)
 
+	var panel: = ColorRect.new()
+	panel.color = Color(0, 0, 0, 0.34)
+	panel.size = Vector2(236, 128)
+	panel.position = Vector2(28, 224)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(panel)
 	var names: = ["stamina", "strength", "driving", "stealth"]
 	for i in range(names.size()):
-		var y: = 0.42 * 720.0 + i * 30.0
-		var lab: = _label(root, 15, Color(1, 1, 1, 0.75), Vector2(32, y))
+		var y: = 234.0 + i * 29.0
+		var lab: = _label(root, 15, Color(1, 1, 1, 0.85), Vector2(38, y))
 		lab.name = "lab_" + names[i]
+		lab.size = Vector2(120, 22)
 		var bg: = ColorRect.new()
-		bg.color = Color(0, 0, 0, 0.35)
-		bg.size = Vector2(96, 6)
-		bg.position = Vector2(32, y + 22)
+		bg.color = Color(1, 1, 1, 0.16)
+		bg.size = Vector2(86, 6)
+		bg.position = Vector2(160, y + 8)
+		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		root.add_child(bg)
 		var fill: = ColorRect.new()
-		fill.color = Color(0.95, 0.82, 0.35, 0.9)
-		fill.size = Vector2(96, 6)
-		fill.position = Vector2(32, y + 22)
+		fill.color = Color(0.95, 0.82, 0.35, 0.95)
+		fill.size = Vector2(86, 6)
+		fill.position = Vector2(160, y + 8)
+		fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		root.add_child(fill)
 		_bars[names[i]] = {"label": lab, "fill": fill}
 
@@ -89,51 +101,59 @@ func _ready() -> void :
 	_prompt.custom_minimum_size = Vector2(600, 40)
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
+	_row = HBoxContainer.new()
+	_row.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_row.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_row.offset_right = -22
+	_row.offset_top = 20
+	_row.add_theme_constant_override("separation", 10)
+	_row.mouse_filter = Control.MOUSE_FILTER_PASS
+	root.add_child(_row)
+
 	_lang_btn = Button.new()
 	_lang_btn.add_theme_font_override("font", _font)
 	_lang_btn.add_theme_font_size_override("font_size", 22)
 	_lang_btn.custom_minimum_size = Vector2(72, 52)
-	_lang_btn.position = Vector2(1190, 24)
 	_lang_btn.pressed.connect(_on_lang)
-	root.add_child(_lang_btn)
+	_row.add_child(_lang_btn)
 
 	_save_btn = Button.new()
 	_save_btn.add_theme_font_override("font", _font)
 	_save_btn.add_theme_font_size_override("font_size", 22)
 	_save_btn.custom_minimum_size = Vector2(72, 52)
-	_save_btn.position = Vector2(1106, 24)
 	_save_btn.pressed.connect( func() -> void : save_requested.emit())
-	root.add_child(_save_btn)
+	_row.add_child(_save_btn)
 
 	_quality_btn = Button.new()
 	_quality_btn.add_theme_font_override("font", _font)
 	_quality_btn.add_theme_font_size_override("font_size", 22)
 	_quality_btn.custom_minimum_size = Vector2(72, 52)
-	_quality_btn.position = Vector2(1022, 24)
 	_quality_btn.pressed.connect( func() -> void : quality_requested.emit())
-	root.add_child(_quality_btn)
+	_row.add_child(_quality_btn)
 
 	_look_btn = Button.new()
 	_look_btn.add_theme_font_override("font", _font)
 	_look_btn.add_theme_font_size_override("font_size", 22)
 	_look_btn.custom_minimum_size = Vector2(72, 52)
-	_look_btn.position = Vector2(938, 24)
 	_look_btn.pressed.connect( func() -> void : look_requested.emit())
-	root.add_child(_look_btn)
+	_row.add_child(_look_btn)
 
 	_fps_btn = Button.new()
 	_fps_btn.add_theme_font_override("font", _font)
 	_fps_btn.add_theme_font_size_override("font_size", 22)
 	_fps_btn.custom_minimum_size = Vector2(72, 52)
-	_fps_btn.position = Vector2(854, 24)
 	_fps_btn.text = "FPS"
 	_fps_btn.pressed.connect( func() -> void :
 		show_fps = not show_fps
 		_fps_lbl.visible = show_fps)
-	root.add_child(_fps_btn)
+	_row.add_child(_fps_btn)
 
 	_fps_lbl = _label(root, 18, Color(1, 1, 1, 0.8), Vector2(560, 668))
-	_fps_lbl.custom_minimum_size = Vector2(160, 24)
+	_fps_lbl.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_fps_lbl.offset_left = -110
+	_fps_lbl.offset_right = 110
+	_fps_lbl.offset_top = -52
+	_fps_lbl.offset_bottom = -22
 	_fps_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_fps_lbl.text = "-- fps"
 	_fps_lbl.visible = show_fps
@@ -147,6 +167,8 @@ func _ready() -> void :
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast.visible = false
 
+	_apply_safe_area()
+	get_viewport().size_changed.connect(_apply_safe_area)
 	Story.stage_changed.connect(_on_stage_changed)
 	Locale.changed.connect(_refresh)
 	_refresh()
@@ -160,6 +182,7 @@ func _label(root: Control, size: int, col: Color, pos: Vector2) -> Label:
 	l.add_theme_constant_override("shadow_offset_x", 2)
 	l.add_theme_constant_override("shadow_offset_y", 2)
 	l.position = pos
+	l.size = Vector2(520, float(size) + 14)
 	root.add_child(l)
 	return l
 
@@ -195,6 +218,23 @@ func _refresh() -> void :
 	for k in _bars.keys():
 		(_bars[k]["label"] as Label).text_direction = dir
 
+func _apply_safe_area() -> void :
+	# Android cutouts and rounded corners eat into the edges of the screen. Inset
+	# the whole HUD by whatever the system says is unsafe, converted to canvas units.
+	if _root == null:
+		return
+	var scr: = DisplayServer.screen_get_size()
+	var safe: = DisplayServer.get_display_safe_area()
+	if scr.x <= 0 or scr.y <= 0 or safe.size.x <= 0 or safe.size.y <= 0:
+		return
+	var canvas: = get_viewport().get_visible_rect().size
+	var sx: = canvas.x / float(scr.x)
+	var sy: = canvas.y / float(scr.y)
+	_root.offset_left = maxf(float(safe.position.x) * sx, 0.0)
+	_root.offset_top = maxf(float(safe.position.y) * sy, 0.0)
+	_root.offset_right = -maxf(float(scr.x - safe.position.x - safe.size.x) * sx, 0.0)
+	_root.offset_bottom = -maxf(float(scr.y - safe.position.y - safe.size.y) * sy, 0.0)
+
 func _process(delta: float) -> void :
 	if show_fps and _fps_lbl != null:
 		_fps_acc += delta
@@ -220,7 +260,7 @@ func _process(delta: float) -> void :
 	if stats != null:
 		for k in _bars.keys():
 			var v: float = stats.percent(String(k))
-			(_bars[k]["fill"] as ColorRect).size.x = 96.0 * clamp(v / 100.0, 0.0, 1.0)
+			(_bars[k]["fill"] as ColorRect).size.x = 86.0 * clamp(v / 100.0, 0.0, 1.0)
 			(_bars[k]["label"] as Label).text = "%s %d" % [Locale.t("stat_" + String(k)), int(round(v))]
 	if on_foot:
 		var near: bool = player._near_car or player.near_label != "" or player.near_dyn != ""
