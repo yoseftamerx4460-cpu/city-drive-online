@@ -1004,7 +1004,7 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			for pj in [Vector2(-3.2, -2.0), Vector2(1.4, 0.6), Vector2(3.8, 2.6), Vector2(-1.2, 3.4), Vector2(-4.4, 1.2)]:
 				_box(r, Vector3(0.035, 0.008, 0.9), Vector3(pj.x, 0.073, pj.y), Color(0.19, 0.12, 0.07), false)
 			# a dark ceiling: the pendants shape this room, the slab does not
-			_tbox(r, Vector3(ROOM_X - 0.1, 0.09, ROOM_Z - 0.1), Vector3(0, ROOM_H - 0.07, 0), "mg:Concrete", 0.2, Color(0.28, 0.21, 0.15))
+			_tbox(r, Vector3(ROOM_X - 0.1, 0.09, ROOM_Z - 0.1), Vector3(0, ROOM_H - 0.07, 0), "mg:Concrete", 0.2, Color(0.52, 0.46, 0.40))
 			var cloth: = Color(0.9, 0.88, 0.82)
 			var wood: = Color(0.4, 0.26, 0.15)
 			var tps: = [Vector2(-2.6, 2.4), Vector2(1.9, 2.4), Vector2(-2.6, -0.4), Vector2(1.9, -0.4)]
@@ -1097,17 +1097,19 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			for lx2 in [-5.4, -3.4]:
 				_box(r, Vector3(0.08, 0.74, 0.08), Vector3(lx2, 0.38, -3.4), Color(0.26, 0.18, 0.11), false)
 				_box(r, Vector3(0.08, 0.74, 0.08), Vector3(lx2, 0.38, -4.6), Color(0.26, 0.18, 0.11), false)
-			_tbox(r, Vector3(1.9, 1.25, 0.05), Vector3(-4.4, 1.95, -4.86), "paint", 0.8, Color(0.72, 0.68, 0.54), false)
-			_box(r, Vector3(2.02, 1.37, 0.03), Vector3(-4.4, 1.95, -4.9), Color(0.2, 0.15, 0.1), false)
-			# the neighbourhood on the wall: streets crossing, blocks between, one red pin
+			# the neighbourhood on the wall: pale ground, dark streets, tan blocks,
+			# the pin on the corner the family holds
+			_tbox(r, Vector3(1.9, 1.25, 0.05), Vector3(-4.4, 1.95, -4.86), "paint", 0.8, Color(0.85, 0.82, 0.73), false)
+			_box(r, Vector3(2.04, 1.39, 0.03), Vector3(-4.4, 1.95, -4.9), Color(0.18, 0.13, 0.09), false)
 			for gy in [-0.36, -0.12, 0.12, 0.36]:
-				_box(r, Vector3(1.62, 0.022, 0.035), Vector3(-4.4, 1.95 + float(gy), -4.83), Color(0.62, 0.57, 0.46), false)
+				_box(r, Vector3(1.66, 0.06, 0.02), Vector3(-4.4, 1.95 + float(gy), -4.826), Color(0.34, 0.32, 0.29), false)
 			for gx in [-0.62, -0.2, 0.22, 0.62]:
-				_box(r, Vector3(0.035, 1.08, 0.022), Vector3(-4.4 + float(gx), 1.95, -4.83), Color(0.62, 0.57, 0.46), false)
-			for blk in [Vector2(-0.41, 0.0), Vector2(0.01, -0.24), Vector2(0.42, 0.24), Vector2(-0.41, 0.24), Vector2(0.01, 0.24)]:
+				_box(r, Vector3(0.06, 1.12, 0.02), Vector3(-4.4 + float(gx), 1.95, -4.826), Color(0.34, 0.32, 0.29), false)
+			for blk in [Vector2(-0.41, 0.24), Vector2(0.01, 0.24), Vector2(0.42, 0.24), Vector2(-0.41, -0.24), Vector2(0.01, -0.24), Vector2(0.42, -0.24)]:
 				var bp: Vector2 = blk
-				_box(r, Vector3(0.34, 0.34, 0.02), Vector3(-4.4 + bp.x, 1.95 + bp.y, -4.82), Color(0.3, 0.26, 0.2), false)
-			_box(r, Vector3(0.1, 0.1, 0.05), Vector3(-4.72, 1.83, -4.8), Color(0.62, 0.13, 0.12), false)
+				_box(r, Vector3(0.26, 0.26, 0.02), Vector3(-4.4 + bp.x, 1.95 + bp.y, -4.834), Color(0.46, 0.41, 0.33), false)
+				_box(r, Vector3(0.22, 0.22, 0.02), Vector3(-4.4 + bp.x, 1.95 + bp.y, -4.824), Color(0.68, 0.62, 0.50), false)
+			_box(r, Vector3(0.11, 0.11, 0.04), Vector3(-4.52, 2.09, -4.81), Color(0.84, 0.12, 0.09), false)
 			_tbox(r, Vector3(0.66, 0.78, 0.6), Vector3(-5.5, 0.39, -4.5), "metal", 1.2, Color(0.4, 0.42, 0.45))
 			_box(r, Vector3(0.56, 0.62, 0.03), Vector3(-5.5, 0.4, -4.19), Color(0.3, 0.3, 0.32), false)
 			_disc(r, 0.11, 0.05, Vector3(-5.5, 0.52, -4.16), Color(0.72, 0.74, 0.78))
@@ -1146,12 +1148,17 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 				var fp: Vector3 = fr[0]
 				if absf(fp.x) > 5.9:
 					_box(r, Vector3(0.04, 0.62, 0.5), Vector3(-5.86, fp.y, fp.z), Color(0.2, 0.15, 0.1), false)
-					_tbox(r, Vector3(0.05, 0.5, 0.4), Vector3(-5.9, fp.y, fp.z), "paint", 1.4, fr[1], false)
-					_box(r, Vector3(0.02, 0.2, 0.32), Vector3(-5.87, fp.y + 0.1, fp.z), Color(0.45, 0.56, 0.64), false)
-					_box(r, Vector3(0.02, 0.14, 0.32), Vector3(-5.87, fp.y - 0.11, fp.z), Color(0.3, 0.38, 0.22), false)
+					_tbox(r, Vector3(0.03, 0.5, 0.4), Vector3(-5.835, fp.y, fp.z), "paint", 1.4, fr[1], false)
+					_box(r, Vector3(0.02, 0.2, 0.32), Vector3(-5.828, fp.y + 0.1, fp.z), Color(0.45, 0.56, 0.64), false)
+					_box(r, Vector3(0.02, 0.14, 0.32), Vector3(-5.828, fp.y - 0.11, fp.z), Color(0.3, 0.38, 0.22), false)
 				else:
 					_box(r, Vector3(0.62, 0.5, 0.04), Vector3(fp.x, fp.y, -4.88), Color(0.2, 0.15, 0.1), false)
-					_tbox(r, Vector3(0.5, 0.4, 0.05), Vector3(fp.x, fp.y, -4.9), "paint", 1.4, fr[1], false)
+					_tbox(r, Vector3(0.5, 0.4, 0.03), Vector3(fp.x, fp.y, -4.855), "paint", 1.4, fr[1], false)
+					_box(r, Vector3(0.34, 0.13, 0.02), Vector3(fp.x - 0.02, fp.y - 0.07, -4.848), Color(0.34, 0.40, 0.30), false)
+					_box(r, Vector3(0.22, 0.12, 0.02), Vector3(fp.x + 0.03, fp.y + 0.08, -4.848), Color(0.52, 0.47, 0.38), false)
+			# skirting so the wall meets the floor on a line instead of a flat band
+			_box(r, Vector3(3.0, 0.15, 0.05), Vector3(-4.4, 0.075, -4.845), Color(0.22, 0.15, 0.10), false)
+			_box(r, Vector3(0.05, 0.15, 2.8), Vector3(-5.845, 0.075, -3.45), Color(0.22, 0.15, 0.10), false)
 			for px5 in [-2.6, 1.9]:
 				_pendant(r, Vector3(px5, ROOM_H - 0.7, 1.0), 2.4)
 			_pendant(r, Vector3(3.6, ROOM_H - 0.7, -3.3), 2.2)

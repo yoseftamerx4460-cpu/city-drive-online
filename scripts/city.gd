@@ -866,6 +866,12 @@ func _pole(p: Vector3, dir: int) -> void :
 func _glb_first_mesh(path: String) -> Mesh:
 	var scene: PackedScene = load(path)
 	if scene == null:
+		# the source .glb was lost with the Dec 6 wipe; the salvaged scene
+		# under models/_scn is the same mesh, so fall back to it
+		var alt: String = path.get_base_dir() + "/_scn/" + path.get_file().get_basename() + ".scn"
+		if ResourceLoader.exists(alt):
+			scene = load(alt)
+	if scene == null:
 		return null
 	var inst: Node = scene.instantiate()
 	var stack: Array[Node] = [inst]
