@@ -81,3 +81,16 @@ draw count (or Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME against a single
 forced draw with a manual flush) instead of inferring from hidden nodes, and
 list the ArrayMesh nodes by name with their triangle counts - the 4 ArrayMesh
 instances are the only city-surface candidates that are not a primitive.
+
+### Where the draw-call work stands (end of this run)
+
+- spawn: 1399 unmerged -> 885 (primitives merged) -> 781 (ground ArrayMesh merged)
+- triangles identical at 356,848 in every case
+- merged: 1508 primitives into 23 cell meshes, 20 ground surfaces into 10
+- lights: no effect on calls (781 with and without); they only cost frame time
+- OPEN: 781 calls vs ~453 accounted (254 visible meshes + 52 labels + 80
+  MultiMeshInstance3D + 67 HUD). Next: read RenderingServer's per-viewport
+  draw count and compare with Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME
+  before touching anything else.
+- Next after that: label distance cull (nearest 1-2), collapse MultiMesh nodes
+  sharing mesh+material, then the office pass, then the APK.
