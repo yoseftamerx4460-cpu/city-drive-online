@@ -503,8 +503,8 @@ func _dress_marchetti(ext: Node3D, zc: float) -> void :
 		_text3d(ext, "MARCHETTI", Vector3(76.0, 3.10, sz2 + sz * 0.12), 0.0 if sz > 0.0 else 180.0, 60, Color(0.84, 0.70, 0.32))
 	# the street under the frontage: a granite kerb at the road edge and joint
 	# lines across the paving, so the ground is a street and not a grey plane
-	_box(ext, Vector3(0.44, 0.22, 15.0), Vector3(68.95, 0.11, zc), Color(0.40, 0.39, 0.37), false)
-	_box(ext, Vector3(0.48, 0.05, 15.0), Vector3(68.95, 0.225, zc), Color(0.58, 0.57, 0.54), false)
+	_box(ext, Vector3(0.44, 0.20, 13.0), Vector3(68.95, 0.09, zc), Color(0.40, 0.39, 0.37), false)
+	_box(ext, Vector3(0.46, 0.04, 13.0), Vector3(68.95, 0.19, zc), Color(0.56, 0.55, 0.52), false)
 	for jz in range(-7, 8):
 		_box(ext, Vector3(9.8, 0.02, 0.05), Vector3(73.9, 0.215, zc + float(jz) * 1.0), Color(0.36, 0.35, 0.33), false)
 	_box(ext, Vector3(0.05, 0.02, 15.0), Vector3(74.6, 0.215, zc), Color(0.36, 0.35, 0.33), false)
@@ -597,9 +597,7 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 
 	# the sign over the door stays lit; the ceiling fill comes down so the
 	# pendant lamps are what shape the room
-	if String(id) == "vipers":
-		pass
-	else:
+	if String(id) != "vipers" and String(id) != "marchetti":
 		_box(r, Vector3(1.8, 0.5, 0.1), Vector3(0, 2.78, hz - 0.06), Color(1.0, 0.82, 0.35), false, 0.9)
 	for lx in [-3.6, 0.0, 3.6, 0.0]:
 		var near_door: bool = absf(lx) < 0.01
@@ -992,11 +990,11 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			# the leader at the back, and an office behind a curtain
 			# a boarded floor: the project's floor textures fall back to grey
 			# tile in this render path, so the boards are laid as geometry
-			_box(r, Vector3(ROOM_X - 0.06, 0.02, ROOM_Z - 0.06), Vector3(0, 0.005, 0), Color(0.30, 0.20, 0.13), false)
+			_box(r, Vector3(ROOM_X - 0.06, 0.06, ROOM_Z - 0.06), Vector3(0, 0.04, 0), Color(0.31, 0.20, 0.13), false)
 			for pz2 in range(-4, 5):
-				_box(r, Vector3(ROOM_X - 0.06, 0.006, 0.035), Vector3(0, 0.020, float(pz2) + 0.4), Color(0.19, 0.12, 0.07), false)
+				_box(r, Vector3(ROOM_X - 0.06, 0.008, 0.035), Vector3(0, 0.073, float(pz2) + 0.4), Color(0.19, 0.12, 0.07), false)
 			for pj in [Vector2(-3.2, -2.0), Vector2(1.4, 0.6), Vector2(3.8, 2.6), Vector2(-1.2, 3.4), Vector2(-4.4, 1.2)]:
-				_box(r, Vector3(0.035, 0.006, 0.9), Vector3(pj.x, 0.020, pj.y), Color(0.19, 0.12, 0.07), false)
+				_box(r, Vector3(0.035, 0.008, 0.9), Vector3(pj.x, 0.073, pj.y), Color(0.19, 0.12, 0.07), false)
 			# a dark ceiling: the pendants shape this room, the slab does not
 			_tbox(r, Vector3(ROOM_X - 0.1, 0.09, ROOM_Z - 0.1), Vector3(0, ROOM_H - 0.07, 0), "mg:Concrete", 0.2, Color(0.28, 0.21, 0.15))
 			var cloth: = Color(0.9, 0.88, 0.82)
@@ -1058,8 +1056,8 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			_disc(r, 0.06, 0.3, Vector3(3.6, 0.95, -3.45), Color(0.14, 0.2, 0.14))
 			for gp2 in [Vector2(3.2, -3.1), Vector2(4.0, -3.1), Vector2(3.6, -3.6)]:
 				_disc(r, 0.045, 0.13, Vector3(gp2.x, 0.87, gp2.y), Color(0.86, 0.86, 0.8))
-			_gang_member(r, Vector3(3.6, 0.0, -4.2), 0.0, Color(0.1, 0.11, 0.1))
-			_gang_member(r, Vector3(2.75, 0.0, -2.35), PI * 0.85, Color(0.13, 0.13, 0.15))
+			_gang_member(r, Vector3(3.6, 0.0, -3.45), 0.0, Color(0.1, 0.11, 0.1), true)
+			_gang_member(r, Vector3(2.62, 0.0, -3.05), PI * 0.9, Color(0.13, 0.13, 0.15))
 			# framed photographs down the long wall, gold frames, dark mats
 			for fz2 in [3.5, 2.5, 1.5, 0.5]:
 				_box(r, Vector3(0.04, 0.86, 1.08), Vector3( - hx + 0.05, 1.98, fz2), Color(0.52, 0.40, 0.15), false)
@@ -1072,7 +1070,9 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 					bd.rotation.z = PI * 0.5
 			# a mirror on the other wall, and the specials on a chalkboard
 			_box(r, Vector3(0.04, 1.36, 1.06), Vector3(hx - 0.05, 1.85, 2.4), Color(0.52, 0.40, 0.15), false)
-			_tbox(r, Vector3(0.05, 1.18, 0.88), Vector3(hx - 0.08, 1.85, 2.4), "paint", 1.2, Color(0.52, 0.56, 0.58), false)
+			_box(r, Vector3(0.05, 1.18, 0.88), Vector3(hx - 0.08, 1.85, 2.4), Color(0.20, 0.24, 0.23), false)
+			_box(r, Vector3(0.03, 1.18, 0.20), Vector3(hx - 0.10, 1.85, 2.16), Color(0.44, 0.50, 0.48), false)
+			_box(r, Vector3(0.03, 0.16, 0.62), Vector3(hx - 0.10, 2.28, 2.52), Color(0.36, 0.41, 0.40), false)
 			_board(r, Vector3(hx - 0.10, 1.75, -0.6), Vector3(1.5, 0.9, 0.06), "paint", 1.0, Color(0.13, 0.16, 0.13), 90.0, 4)
 			# the office behind a curtain: big table, the neighbourhood on the wall, the safe
 			for fx in [-5.6, -5.2, -3.6, -3.2]:
@@ -1092,9 +1092,9 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			_box(r, Vector3(0.56, 0.62, 0.03), Vector3(-5.5, 0.4, -4.19), Color(0.3, 0.3, 0.32), false)
 			_disc(r, 0.07, 0.05, Vector3(-5.5, 0.5, -4.16), Color(0.66, 0.68, 0.72))
 			# a coat stand by the door and framed photographs along the wall
-			_box(r, Vector3(0.08, 1.9, 0.08), Vector3(1.5, 0.95, 4.2), Color(0.24, 0.18, 0.12), false)
+			_box(r, Vector3(0.08, 1.9, 0.08), Vector3(1.35, 0.95, 4.55), Color(0.24, 0.18, 0.12), false)
 			for hy2 in [1.72, 1.55]:
-				_box(r, Vector3(0.42, 0.05, 0.05), Vector3(1.5, hy2, 4.2), Color(0.3, 0.24, 0.16), false)
+				_box(r, Vector3(0.42, 0.05, 0.05), Vector3(1.35, hy2, 4.55), Color(0.3, 0.24, 0.16), false)
 			for fr in [[Vector3(-1.2, 2.2, -4.86), Color(0.6, 0.54, 0.4)], [Vector3(0.4, 2.2, -4.86), Color(0.52, 0.46, 0.36)], [Vector3(-6 + 0.14, 2.2, -3.2), Color(0.58, 0.5, 0.38)]]:
 				var fp: Vector3 = fr[0]
 				if absf(fp.x) > 5.9:
@@ -1113,7 +1113,7 @@ func _prop(parent: Node3D, place: String, id: String, local: Vector3, _col: Colo
 	gem.rotation = Vector3(0.6, 0.0, 0.6)
 	props.append({"id": id, "place": place, "pos": parent.to_global(local), "label": key, "gem": gem})
 
-func _gang_member(parent: Node3D, local: Vector3, yaw: float, jacket: Color) -> void :
+func _gang_member(parent: Node3D, local: Vector3, yaw: float, jacket: Color, seated: = false) -> void :
 	var h: = HumanRig.new()
 	h._jacket = jacket
 	h._jeans = Color(0.14, 0.14, 0.17)
@@ -1122,7 +1122,10 @@ func _gang_member(parent: Node3D, local: Vector3, yaw: float, jacket: Color) -> 
 	h.rotation.y = yaw
 	parent.add_child(h)
 	h.build()
-	h.pose_stand()
+	if seated:
+		h.pose_seated()
+	else:
+		h.pose_stand()
 
 func _npc(parent: Node3D, place: String, id: String, local: Vector3, jacket: Color, key: String) -> void :
 	var h: = HumanRig.new()
