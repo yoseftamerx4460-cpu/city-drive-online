@@ -864,13 +864,15 @@ func _pole(p: Vector3, dir: int) -> void :
 		add_box("metal", Vector3(p.x + float(dir) * 1.7, 6.55, p.z), Vector3(0.7, 0.18, 0.3), 2.0, true)
 
 func _glb_first_mesh(path: String) -> Mesh:
-	var scene: PackedScene = load(path)
+	# the source .glb files were lost with the Dec 6 wipe; the salvaged scenes
+	# under models/_scn are the same meshes, so they are tried first and the
+	# raw path is only a fallback for anything still shipping its source
+	var alt: String = path.get_base_dir() + "/_scn/" + path.get_file().get_basename() + ".scn"
+	var scene: PackedScene = null
+	if ResourceLoader.exists(alt):
+		scene = load(alt)
 	if scene == null:
-		# the source .glb was lost with the Dec 6 wipe; the salvaged scene
-		# under models/_scn is the same mesh, so fall back to it
-		var alt: String = path.get_base_dir() + "/_scn/" + path.get_file().get_basename() + ".scn"
-		if ResourceLoader.exists(alt):
-			scene = load(alt)
+		scene = load(path)
 	if scene == null:
 		return null
 	var inst: Node = scene.instantiate()

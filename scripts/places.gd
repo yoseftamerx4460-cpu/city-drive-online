@@ -998,7 +998,11 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			# the leader at the back, and an office behind a curtain
 			# a boarded floor: the project's floor textures fall back to grey
 			# tile in this render path, so the boards are laid as geometry
-			_box(r, Vector3(ROOM_X - 0.06, 0.06, ROOM_Z - 0.06), Vector3(0, 0.04, 0), Color(0.31, 0.20, 0.13), false)
+			var fw: = (ROOM_X - 0.06) / 9.0
+			for bi in range(9):
+				var bx: = - (ROOM_X - 0.06) * 0.5 + fw * (float(bi) + 0.5)
+				var btx: = 0.295 + float(bi % 3) * 0.028 + float(bi % 2) * 0.012
+				_box(r, Vector3(fw - 0.014, 0.06, ROOM_Z - 0.06), Vector3(bx, 0.04, 0), Color(btx, btx * 0.63, btx * 0.40), false)
 			for pz2 in range(-4, 5):
 				_box(r, Vector3(ROOM_X - 0.06, 0.008, 0.035), Vector3(0, 0.073, float(pz2) + 0.4), Color(0.19, 0.12, 0.07), false)
 			for pj in [Vector2(-3.2, -2.0), Vector2(1.4, 0.6), Vector2(3.8, 2.6), Vector2(-1.2, 3.4), Vector2(-4.4, 1.2)]:
