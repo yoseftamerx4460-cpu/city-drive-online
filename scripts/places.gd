@@ -94,7 +94,12 @@ func build(font_in: Font) -> void :
 		var dark: = col.darkened(0.5)
 		var cream: = Color(0.93, 0.9, 0.84)
 
-		_box(ext, Vector3(20, 7, 16), Vector3(90, 3.5, zc), col)
+		# facade carved around the doorway, so the opening is a real hole in the
+		# wall rather than a dark panel stuck on a solid face
+		var dw: = 0.78
+		_box(ext, Vector3(20, 7, 8.0 - dw), Vector3(90, 3.5, zc - (8.0 + dw) * 0.5), col)
+		_box(ext, Vector3(20, 7, 8.0 - dw), Vector3(90, 3.5, zc + (8.0 + dw) * 0.5), col)
+		_box(ext, Vector3(20, 7.0 - 2.36, dw * 2.0), Vector3(90, 2.36 + (7.0 - 2.36) * 0.5, zc), col)
 		_box(ext, Vector3(21, 0.5, 17), Vector3(90, 7.25, zc), Color(0.18, 0.18, 0.2))
 
 		_box(ext, Vector3(20.6, 0.7, 16.6), Vector3(90, 0.35, zc), Color(0.25, 0.24, 0.26), false)
@@ -121,12 +126,12 @@ func build(font_in: Font) -> void :
 
 		# a real doorway: a hole in the facade with jambs and a lintel round it,
 		# a frame, a dark recess behind so it reads as depth, and a hinged leaf
-		var frame_col: = Color(0.16, 0.15, 0.17)
+		var frame_col: = col.darkened(0.10)
 		_box(ext, Vector3(0.35, 0.9, 2.9), Vector3(79.85, 2.75, zc), frame_col, true)
 		for side in [-1.0, 1.0]:
 			_box(ext, Vector3(0.35, 2.3, 0.85), Vector3(79.85, 1.15, zc + side * 1.02), frame_col, true)
 			_box(ext, Vector3(0.75, 2.35, 0.10), Vector3(79.75, 1.18, zc + side * 0.72), Color(0.32, 0.30, 0.28), true)
-		_box(ext, Vector3(0.06, 2.35, 1.5), Vector3(80.02, 1.18, zc), Color(0.07, 0.07, 0.08), false)
+		_box(ext, Vector3(1.40, 2.36, 1.56), Vector3(80.90, 1.18, zc), Color(0.07, 0.07, 0.08), false)
 		_box(ext, Vector3(0.75, 0.05, 1.5), Vector3(79.75, 0.02, zc), Color(0.42, 0.40, 0.38), false)
 		_box(ext, Vector3(0.75, 0.06, 1.5), Vector3(79.75, 2.33, zc), Color(0.42, 0.40, 0.38), false)
 		for side in [-1.0, 1.0]:
