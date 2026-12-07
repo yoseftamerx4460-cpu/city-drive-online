@@ -133,7 +133,7 @@ func build(font_in: Font) -> void :
 		if String(d["id"]) != "marchetti":
 			_label(ext, d["key"], Vector3(79.5, 5.55, zc), -90.0, 92, dark)
 
-		for seg in range(6 if String(d["id"]) != "vipers" else 0):
+		for seg in range(6 if String(d["id"]) != "vipers" and String(d["id"]) != "marchetti" else 0):
 			var scol: Color = col if seg % 2 == 0 else cream
 			var awn: = _box(ext, Vector3(2.4, 0.1, 2.0), Vector3(79.1, 4.15, zc - 5.0 + seg * 2.0), scol, false)
 			awn.rotation.z = 0.42
