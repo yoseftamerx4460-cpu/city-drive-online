@@ -1,5 +1,8 @@
 extends CharacterBody3D
 
+const Blob = preload("res://scripts/blob.gd")
+var _blob: MeshInstance3D = null
+
 
 const Spec = preload("res://scripts/spec.gd")
 const HumanRig = preload("res://scripts/human.gd")
@@ -34,7 +37,12 @@ var _exhausted: = false
 var _jump_latch: = false
 var _near_car: = false
 
+func _process(_delta: float) -> void :
+	Blob.pin_ground(_blob, global_position, 0.0, get_rid())
+
 func _ready() -> void :
+	_blob = Blob.ground_disc(0.95, 0.62, 0.42)
+	add_child(_blob)
 	var shape: = CollisionShape3D.new()
 	var cap: = CapsuleShape3D.new()
 	cap.radius = Spec.PED_RADIUS

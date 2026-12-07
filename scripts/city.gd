@@ -1,5 +1,7 @@
 extends Node3D
 
+const Blob = preload("res://scripts/blob.gd")
+
 const PITCH: = 120.0
 const ROAD_W: = 16.0
 const BLOCK: = 104.0
@@ -870,7 +872,7 @@ func _tree_multimesh(mesh: Mesh, spots: Array, base_scale: float) -> void :
 		add_child(mmi)
 		var bmm: = MultiMesh.new()
 		bmm.transform_format = MultiMesh.TRANSFORM_3D
-		bmm.mesh = blob_quad(3.4)
+		bmm.mesh = Blob.mesh(2.0, 2.0, 0.4)
 		bmm.instance_count = chunk.size()
 		for bi in range(chunk.size()):
 			var bp: Vector3 = chunk[bi]
@@ -883,39 +885,6 @@ func _tree_multimesh(mesh: Mesh, spots: Array, base_scale: float) -> void :
 		add_child(bmi)
 		if foliage_mm == null:
 			foliage_mm = mmi
-
-static var _blob_tex: ImageTexture = null
-
-## A soft round shadow: the low preset has no directional shadows, so without
-## this everything looks pasted onto the pavement.
-func blob_texture() -> ImageTexture :
-	if _blob_tex != null:
-		return _blob_tex
-	var img: = Image.create(64, 64, false, Image.FORMAT_RGBA8)
-	for y in 64:
-		for x in 64:
-			var dx: float = (float(x) - 31.5) / 31.5
-			var dy: float = (float(y) - 31.5) / 31.5
-			var a: float = clampf(1.0 - sqrt(dx * dx + dy * dy), 0.0, 1.0)
-			a = a * a
-			img.set_pixel(x, y, Color(1, 1, 1, a))
-	_blob_tex = ImageTexture.create_from_image(img)
-	return _blob_tex
-
-func blob_material() -> StandardMaterial3D :
-	var m: = StandardMaterial3D.new()
-	m.albedo_texture = blob_texture()
-	m.albedo_color = Color(0.0, 0.0, 0.0, 0.5)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	return m
-
-func blob_quad(size: float) -> PlaneMesh :
-	var q: = PlaneMesh.new()
-	q.size = Vector2(size, size)
-	q.material = blob_material()
-	return q
 
 ## The imported trees are a cone on a stick, which reads as a green triangle in
 ## the first frame the player ever sees. Build a trunk and overlapping spheres
@@ -962,8 +931,8 @@ func _combine_parts(parts: Array) -> ArrayMesh :
 func _gen_tree(h: float, spread: float, leaf: Color, leaf2: Color) -> ArrayMesh :
 	var parts: Array = []
 	var trunk: = CylinderMesh.new()
-	trunk.top_radius = 0.07 * h
-	trunk.bottom_radius = 0.11 * h
+	trunk.top_radius = 0.035 * h
+	trunk.bottom_radius = 0.055 * h
 	trunk.height = h * 0.55
 	trunk.radial_segments = 6
 	parts.append([trunk, Transform3D(Basis(), Vector3(0, h * 0.275, 0)), Color(0.29, 0.2, 0.13)])
