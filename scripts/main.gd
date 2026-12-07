@@ -133,7 +133,8 @@ func _ready() -> void :
 	intro = IntroScript.new()
 	add_child(intro)
 
-	_warm_rooms()
+	_warm_begin()
+	_warm_step()
 	boot.step("rooms")
 	if "--matinfo" in args:
 		_mat_info()
@@ -419,6 +420,10 @@ func _process(_d: float) -> void :
 			var need_car: = Story.need_car()
 			if flat < (10.0 if need_car else 6.0) and ( not need_car or player.in_car):
 				Story.advance()
+	if _warm_cam != null and game_active:
+		_warm_step()
+	if game_active and _perf_t < 1.2:
+		print("FRAME ms=", int(_d * 1000.0))
 	if game_active and not _perf_done:
 		_perf_t += _d
 		if _d > 0.1:
@@ -3557,24 +3562,37 @@ func _run_movecheck() -> void :
 	get_tree().quit()
 
 
-func _warm_rooms() -> void :
-	# Draw every interior once before he has control, so the shader compile and
-	# the mesh upload for each room happen behind the loading screen and not on
-	# the frame where he first opens a door.
+var _warm_cam: Camera3D = null
+var _warm_queue: Array = []
+var _warm_prev: Camera3D = null
+var _warm_t: = 0
+
+func _warm_begin() -> void :
 	if places == null or places.places.is_empty():
 		return
-	var wc: = Camera3D.new()
-	wc.far = 80.0
-	wc.fov = 70.0
-	add_child(wc)
-	var prev: = get_viewport().get_camera_3d()
-	wc.current = true
-	for id in places.places.keys():
-		var o: Vector3 = (places.places[id] as Dictionary)["origin"]
-		wc.global_position = Vector3(o.x - 3.0, o.y + 1.7, o.z)
-		wc.look_at(Vector3(o.x + 3.0, o.y + 1.2, o.z), Vector3.UP)
-		RenderingServer.force_draw(false)
-	wc.queue_free()
-	if prev != null and is_instance_valid(prev):
-		prev.current = true
-	print("WARM rooms drawn=", places.places.size())
+	_warm_queue = places.places.keys()
+	_warm_prev = get_viewport().get_camera_3d()
+	_warm_cam = Camera3D.new()
+	_warm_cam.far = 80.0
+	_warm_cam.fov = 70.0
+	add_child(_warm_cam)
+	_warm_cam.current = true
+	_warm_t = Time.get_ticks_msec()
+
+func _warm_step() -> bool:
+	if _warm_cam == null:
+		return true
+	if _warm_queue.is_empty():
+		_warm_cam.queue_free()
+		_warm_cam = null
+		if _warm_prev != null and is_instance_valid(_warm_prev):
+			_warm_prev.current = true
+		print("WARM done total_ms=", Time.get_ticks_msec() - _warm_t)
+		return true
+	var id: = String(_warm_queue.pop_front())
+	var o: Vector3 = (places.places[id] as Dictionary)["origin"]
+	_warm_cam.global_position = Vector3(o.x - 3.0, o.y + 1.7, o.z)
+	_warm_cam.look_at(Vector3(o.x + 3.0, o.y + 1.2, o.z), Vector3.UP)
+	RenderingServer.force_draw(false)
+	print("WARM ", id, " at_ms=", Time.get_ticks_msec() - _warm_t)
+	return false
