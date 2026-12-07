@@ -832,8 +832,8 @@ func _street_props() -> void :
 	var metal: = Color(0.32, 0.34, 0.36)
 	var dark: = Color(0.17, 0.18, 0.19)
 	var bz: float = sp.z + 9.0
-	add_box("detail", Vector3(x + 0.4, g + 0.48, bz), Vector3(0.56, 0.96, 0.56), 1.0, true, Color(0.16, 0.28, 0.19))
-	add_box("detail", Vector3(x + 0.4, g + 1.0, bz), Vector3(0.62, 0.08, 0.62), 1.0, true, dark)
+	add_box("detail", Vector3(x + 0.4, g + 0.41, bz), Vector3(0.54, 0.82, 0.54), 1.0, true, Color(0.16, 0.28, 0.19))
+	add_box("detail", Vector3(x + 0.4, g + 0.86, bz), Vector3(0.6, 0.07, 0.6), 1.0, true, dark)
 	Blob.register_static(Vector3(x + 0.4, g, bz), 0.6, 0.6)
 	for k in range(3):
 		var pz: float = sp.z + 16.0 + float(k) * 2.4
