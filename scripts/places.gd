@@ -1529,7 +1529,7 @@ func merge_static_boxes() -> void :
 		var mi: = n as MeshInstance3D
 		if mi == marker:
 			continue
-		if mi.mesh == null or not (mi.mesh is BoxMesh):
+		if mi.mesh == null or not (mi.mesh is PrimitiveMesh):
 			continue
 		var mo: = mi.material_override
 		if mo == null or not (mo is StandardMaterial3D):
@@ -1551,7 +1551,7 @@ func merge_static_boxes() -> void :
 			p = p.get_parent()
 		if skip:
 			continue
-		var a: Array = (mi.mesh as BoxMesh).surface_get_arrays(0)
+		var a: Array = (mi.mesh as PrimitiveMesh).surface_get_arrays(0)
 		if a.size() < Mesh.ARRAY_MAX or a[Mesh.ARRAY_VERTEX] == null:
 			continue
 		var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
