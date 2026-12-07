@@ -74,6 +74,7 @@ func _ready() -> void :
 	places.build(font)
 	if not ("--nomerge" in OS.get_cmdline_user_args()):
 		places.merge_static_boxes()
+		places.merge_static_surfaces()
 	print("LOAD places ms=", Time.get_ticks_msec() - t_env)
 	boot.step("places")
 	props = PropsScript.new()
@@ -1082,6 +1083,14 @@ func _run_drawaudit() -> void :
 	var mm3: = 0
 	for n in find_children("*", "MultiMeshInstance3D", true, false):
 		mm3 += 1
+	for n in find_children("*", "MeshInstance3D", true, false):
+		var am2: = n as MeshInstance3D
+		if am2.mesh == null or not (am2.mesh is ArrayMesh):
+			continue
+		var tri: = 0
+		for si in am2.mesh.get_surface_count():
+			tri += int(am2.mesh.surface_get_array_len(si) / 3)
+		print("AUDIT ARRAYMESH ", am2.name, " surf=", am2.mesh.get_surface_count(), " tris=", tri, " in_frustum=", cam.is_position_in_frustum(am2.global_position), " pos=", am2.global_position)
 	print("AUDIT labels total=", l3, " visible=", l3v, " sprites3d=", sp3, " multimesh=", mm3)
 	print("AUDIT CLASSES (built-in meshes, no file path):")
 	for k in cls.keys():
@@ -1707,6 +1716,11 @@ func _run_perfcheck() -> void :
 			var l: = n as DirectionalLight3D
 			l.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 			l.directional_shadow_max_distance = 100.0
+	if "nolights" in args2:
+		for ln in find_children("*", "OmniLight3D", true, false):
+			(ln as OmniLight3D).visible = false
+		for ln2 in find_children("*", "SpotLight3D", true, false):
+			(ln2 as SpotLight3D).visible = false
 	if "nomodels" in args2:
 		for mn in find_children("*", "MeshInstance3D", true, false):
 			var mm: = mn as MeshInstance3D

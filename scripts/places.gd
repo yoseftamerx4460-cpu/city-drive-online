@@ -1628,3 +1628,58 @@ func _add_merged(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArr
 	out.name = "MergedCellGlow" if glow else "MergedCell"
 	out.mesh = am
 	add_child(out)
+
+# The city surface (roads, pavement, kerbs, markings) is not a primitive: it is
+# a pile of small ArrayMesh chunks, each with one surface and its own material,
+# and at spawn they are the largest single owner of draw calls. Merge them per
+# material per cell, keeping UVs so the asphalt does not smear.
+func merge_static_surfaces() -> void :
+	var inv: Transform3D = global_transform.affine_inverse()
+	var groups: = {}
+	var src: = []
+	for n in find_children("*", "MeshInstance3D", true, false):
+		var mi: = n as MeshInstance3D
+		if mi.mesh == null or not (mi.mesh is ArrayMesh):
+			continue
+		if String(mi.name).begins_with("Merged"):
+			continue
+		if mi.mesh.get_surface_count() != 1:
+			continue
+		var mat: Material = mi.material_override
+		if mat == null:
+			mat = mi.mesh.surface_get_material(0)
+		if mat == null:
+			continue
+		var ctr: Vector3 = inv * (mi.global_transform * mi.get_aabb().get_center())
+		var msig: String = mat.resource_path
+		if msig == "" and mat is StandardMaterial3D:
+			var sm2: = mat as StandardMaterial3D
+			msig = "tex:" + (sm2.albedo_texture.resource_path if sm2.albedo_texture != null else "-") + "|col:" + sm2.albedo_color.to_html(false) + "|uv:" + str(sm2.uv1_scale)
+		var key: String = "%s_%d_%d" % [msig, floori(ctr.x / MERGE_CELL), floori(ctr.z / MERGE_CELL)]
+		if not groups.has(key):
+			groups[key] = {"mat": mat, "items": []}
+		(groups[key]["items"] as Array).append(mi)
+	var made: = 0
+	for k in groups.keys():
+		var g: Dictionary = groups[k]
+		var items: Array = g["items"]
+		if items.size() < 2:
+			continue
+		var st: = SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for it in items:
+			var m2: = it as MeshInstance3D
+			st.append_from(m2.mesh, 0, inv * m2.global_transform)
+			src.append(m2)
+		var am: = st.commit()
+		if am == null or am.get_surface_count() == 0:
+			continue
+		am.surface_set_material(0, g["mat"] as Material)
+		var out: = MeshInstance3D.new()
+		out.name = "MergedGround"
+		out.mesh = am
+		add_child(out)
+		made += 1
+	for m3 in src:
+		(m3 as MeshInstance3D).mesh = null
+	print("MERGED ground_sources=", src.size(), " ground_meshes=", made, " groups=", groups.size())
