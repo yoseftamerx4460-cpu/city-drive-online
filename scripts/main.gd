@@ -261,6 +261,8 @@ func _ready() -> void :
 		await _run_looktest()
 	elif "--vipersshot" in args:
 		await _run_vipersshot()
+	elif "--drawaudit" in args:
+		await _run_drawaudit()
 	elif "--marchettishot" in args:
 		await _run_marchettishot()
 	elif "--shopshot" in args:
@@ -938,6 +940,70 @@ func _run_vipersshot() -> void :
 		RenderingServer.force_draw(false)
 		get_viewport().get_texture().get_image().save_png("/tmp/shots4/" + String(shot[2]))
 	get_tree().quit()
+
+func _run_drawaudit() -> void :
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var tries: = 0
+	while not _boot_closed and tries < 1200:
+		await _frames(1)
+		tries += 1
+	player.frozen = true
+	var cam: = Camera3D.new()
+	cam.fov = 70.0
+	cam.far = 900.0
+	add_child(cam)
+	cam.global_position = Vector3(0.0, 1.7, 0.0)
+	cam.rotation = Vector3.ZERO
+	cam.current = true
+	await _frames(6)
+	var by_mat: = {}
+	var by_vis: = {}
+	var total: = 0
+	for n in find_children("*", "MeshInstance3D", true, false):
+		var mi: = n as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		total += 1
+		var mname: String = "none"
+		var mo: = mi.material_override
+		if mo != null:
+			mname = "ovr#" + str(mo.get_instance_id()) + ":" + mo.get_class()
+			if mo is StandardMaterial3D:
+				var sm: = mo as StandardMaterial3D
+				mname = "ovr#" + str(sm.albedo_color.to_html(false)) + (":E" if sm.emission_enabled else ":")
+		elif mi.mesh.get_surface_count() > 0:
+			var m: = mi.mesh.surface_get_material(0)
+			if m != null:
+				mname = m.resource_path if m.resource_path != "" else m.get_class()
+		by_mat[mname] = int(by_mat.get(mname, 0)) + 1
+		if cam.is_position_in_frustum(mi.global_position):
+			by_vis[mname] = int(by_vis.get(mname, 0)) + 1
+	var alb: = {}
+	for k in by_vis.keys():
+		var kk: String = str(k).split(":")[0]
+		alb[kk] = int(alb.get(kk, 0)) + int(by_vis[k])
+	print("AUDIT meshes_total=", total, " vis=", _sum_dict(by_vis), " mats=", by_mat.size(), " unique_colour_buckets_visible=", alb.size())
+	var arr: = []
+	for k in by_vis.keys():
+		arr.append([by_vis[k], k])
+	arr.sort_custom(func(a, b): return int(a[0]) > int(b[0]))
+	for i in range(min(16, arr.size())):
+		print("AUDIT vis n=", arr[i][0], " ", arr[i][1])
+	var arr2: = []
+	for k in by_mat.keys():
+		arr2.append([by_mat[k], k])
+	arr2.sort_custom(func(a, b): return int(a[0]) > int(b[0]))
+	for i in range(min(8, arr2.size())):
+		print("AUDIT all n=", arr2[i][0], " ", arr2[i][1])
+	print("AUDIT done")
+	get_tree().quit()
+
+func _sum_dict(d: Dictionary) -> int:
+	var t: = 0
+	for v in d.values():
+		t += int(v)
+	return t
 
 func _run_marchettishot() -> void :
 	game_active = true
