@@ -66,3 +66,18 @@ material instances and texture memory only.
 Branch state: clean, no half-applied change. Next up is MultiMesh for the four
 repeated car designs (vaquero 28, hyper-turbo 22, bmw 16, tesla 6 copies) and
 crowd_man, then re-measure spawn draw calls.
+
+### Inventory of the 638 (everything hidden except city surface)
+
+Visible in frustum at spawn, after models, boxes and HUD are hidden:
+- built-in meshes: BoxMesh 114 (these were hidden in that test), CylinderMesh 31,
+  CapsuleMesh 60, SphereMesh 19, TorusMesh 3, ArrayMesh 4
+- Label3D: 58 in the city, 52 inside the frustum (each label is its own draw)
+- MultiMeshInstance3D: 80 nodes already exist in the city
+- no SubViewport anywhere; the minimap is 2D (map.gd)
+These account for roughly 250 calls, not 638, so the counter still has an
+unexplained remainder. Next diagnostic: read RenderingServer's per-viewport
+draw count (or Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME against a single
+forced draw with a manual flush) instead of inferring from hidden nodes, and
+list the ArrayMesh nodes by name with their triangle counts - the 4 ArrayMesh
+instances are the only city-surface candidates that are not a primitive.

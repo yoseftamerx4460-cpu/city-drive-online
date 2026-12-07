@@ -1058,6 +1058,34 @@ func _run_drawaudit() -> void :
 	for k in vmod.keys():
 		vl.append([vmod[k]["s"], vmod[k]["n"], k])
 	vl.sort_custom(func(a, b): return int(a[0]) > int(b[0]))
+	var cls: = {}
+	for n in find_children("*", "MeshInstance3D", true, false):
+		var mi5: = n as MeshInstance3D
+		if mi5.mesh == null or not cam.is_position_in_frustum(mi5.global_position):
+			continue
+		if mi5.mesh.resource_path != "":
+			continue
+		var k5: String = mi5.mesh.get_class()
+		var d5: Dictionary = cls.get(k5, {"n": 0, "s": 0})
+		d5["n"] = int(d5["n"]) + 1
+		d5["s"] = int(d5["s"]) + mi5.mesh.get_surface_count()
+		cls[k5] = d5
+	var l3: = 0
+	var l3v: = 0
+	var sp3: = 0
+	for n in find_children("*", "Label3D", true, false):
+		l3 += 1
+		if cam.is_position_in_frustum((n as Label3D).global_position):
+			l3v += 1
+	for n in find_children("*", "Sprite3D", true, false):
+		sp3 += 1
+	var mm3: = 0
+	for n in find_children("*", "MultiMeshInstance3D", true, false):
+		mm3 += 1
+	print("AUDIT labels total=", l3, " visible=", l3v, " sprites3d=", sp3, " multimesh=", mm3)
+	print("AUDIT CLASSES (built-in meshes, no file path):")
+	for k in cls.keys():
+		print("AUDIT class ", k, " inst=", cls[k]["n"], " surfaces=", cls[k]["s"])
 	print("AUDIT VISIBLE surfaces_total=", vsurf)
 	for i in range(min(8, vl.size())):
 		print("AUDIT vmodel surfaces=", vl[i][0], " inst=", vl[i][1], " ", vl[i][2])
