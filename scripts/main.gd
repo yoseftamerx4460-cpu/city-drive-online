@@ -264,6 +264,8 @@ func _ready() -> void :
 		await _run_looktest()
 	elif "--vipersshot" in args:
 		await _run_vipersshot()
+	elif "--startprobe" in args:
+		await _run_startprobe()
 	elif "--redprobe" in args:
 		await _run_redprobe()
 	elif "--drawaudit" in args:
@@ -970,6 +972,35 @@ func _ray_aabb(o: Vector3, d: Vector3, ab: AABB) -> Variant :
 	if tmax < maxf(tmin, 0.0):
 		return null
 	return maxf(tmin, 0.0)
+
+func _run_startprobe() -> void :
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var tries: = 0
+	while not _boot_closed and tries < 3000:
+		await _frames(1)
+		tries += 1
+	await _frames(10)
+	var p: Vector3 = player.global_position
+	print("START pos=", p, " yaw=", player.rotation.y, " in_car=", player.in_car, " place=", places.current)
+	var eye: Vector3 = p + Vector3(0, 1.6, 0)
+	var cont: = []
+	for n in find_children("*", "MeshInstance3D", true, false):
+		var mi: = n as MeshInstance3D
+		if mi.mesh == null or not mi.is_visible_in_tree():
+			continue
+		var ab: AABB = mi.global_transform * mi.get_aabb()
+		if ab.has_point(eye):
+			cont.append([ab.size.x * ab.size.y * ab.size.z, mi.name, str(mi.get_path()), ab.size])
+	cont.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
+	print("START contains n=", cont.size())
+	for i2 in range(min(8, cont.size())):
+		print("START cont", i2, " vol=", snappedf(float(cont[i2][0]), 0.0), " name=", cont[i2][1], " path=", cont[i2][2], " size=", cont[i2][3])
+	await _frames(8)
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/shots4/start_view.png")
+	print("START done")
+	get_tree().quit()
 
 func _run_redprobe() -> void :
 	game_active = true
