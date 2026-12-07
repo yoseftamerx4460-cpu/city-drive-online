@@ -997,6 +997,18 @@ func _run_startprobe() -> void :
 	for i2 in range(min(8, cont.size())):
 		print("START cont", i2, " vol=", snappedf(float(cont[i2][0]), 0.0), " name=", cont[i2][1], " path=", cont[i2][2], " size=", cont[i2][3])
 	await _frames(8)
+	if "nosh" in OS.get_cmdline_user_args() and showroom != null:
+		showroom.visible = false
+		print("NOSH hid showroom")
+	for a8 in OS.get_cmdline_user_args():
+		if a8.begins_with("hide="):
+			var want8: String = a8.substr(5)
+			var hid8: int = 0
+			for hn8 in find_children("*", "MeshInstance3D", true, false):
+				if String((hn8 as MeshInstance3D).name) == want8:
+					(hn8 as MeshInstance3D).visible = false
+					hid8 += 1
+			print("HIDE ", want8, " hid=", hid8)
 	for a7 in OS.get_cmdline_user_args():
 		if a7.begins_with("pick="):
 			var pp: = a7.substr(5).split(",")
@@ -1020,6 +1032,16 @@ func _run_startprobe() -> void :
 				found.append([o7.distance_to(hp as Vector3), String(mi7.name), ab7.size, ab7.position, texp])
 			found.sort_custom(func(a, b): return a[0] < b[0])
 			print("PICK hits=", found.size(), " at=", pp)
+			var bfound: Array = []
+			if city != null and "building_bounds" in city:
+				for bi7 in range((city.building_bounds as Array).size()):
+					var bb: Dictionary = (city.building_bounds as Array)[bi7]
+					var hb: Variant = (bb["box"] as AABB).intersects_ray(o7, d7)
+					if hb != null:
+						bfound.append([o7.distance_to(hb as Vector3), bi7, bb["d"], bb["f"], bb["tex"], (bb["box"] as AABB).size])
+			bfound.sort_custom(func(a, b): return a[0] < b[0])
+			for k8 in range(mini(4, bfound.size())):
+				print("BUILD ", k8, " ", bfound[k8])
 			for k7 in range(mini(8, found.size())):
 				print("PICK ", k7, " ", found[k7])
 	RenderingServer.force_draw(false)

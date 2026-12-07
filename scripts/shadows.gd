@@ -6,7 +6,7 @@ extends Node3D
 const Blob = preload("res://scripts/blob.gd")
 
 const BANDS: = [0.45, 0.70, 0.87, 1.0]
-const ALPHAS: = [0.24, 0.18, 0.11, 0.04]
+const ALPHAS: = [0.35, 0.22, 0.11, 0.04]
 
 var _mm: Array = []
 var _slots: int = 0

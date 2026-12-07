@@ -56,6 +56,7 @@ func _chunked(key: String, p: Vector3) -> String:
 	return "%s@%d" % [key, _region_of(p)]
 var mats: = {}
 var map_footprints: = []
+var building_bounds: Array = []
 var texcache: = {}
 var coll: StaticBody3D
 var foliage_mm: MultiMeshInstance3D
@@ -314,8 +315,8 @@ func _markings() -> void :
 		if not at_junction:
 			for k in range(GRID + 1):
 				var x: = road_x(k)
-				add_box("paint", Vector3(x, 0.07, z), Vector3(0.16, 0.02, 4.0), 1.0, true)
-				add_box("paint", Vector3(z, 0.07, x), Vector3(4.0, 0.02, 0.16), 1.0, true)
+				add_box("paint", Vector3(x, 0.062, z), Vector3(0.16, 0.008, 4.0), 1.0, true)
+				add_box("paint", Vector3(z, 0.062, x), Vector3(4.0, 0.008, 0.16), 1.0, true)
 		z += 12.0
 
 	for i in range(GRID + 1):
@@ -323,8 +324,8 @@ func _markings() -> void :
 			var x: = road_x(i)
 			var zz: = road_x(j)
 			for s in range(-3, 4):
-				add_box("paint", Vector3(x + float(s) * 1.9, 0.07, zz + ROAD_W * 0.5 + 2.0), Vector3(1.0, 0.02, 4.0), 1.0, true)
-				add_box("paint", Vector3(x + float(s) * 1.9, 0.07, zz - ROAD_W * 0.5 - 2.0), Vector3(1.0, 0.02, 4.0), 1.0, true)
+				add_box("paint", Vector3(x + float(s) * 1.9, 0.062, zz + ROAD_W * 0.5 + 2.0), Vector3(1.0, 0.008, 4.0), 1.0, true)
+				add_box("paint", Vector3(x + float(s) * 1.9, 0.062, zz - ROAD_W * 0.5 - 2.0), Vector3(1.0, 0.008, 4.0), 1.0, true)
 
 func _medians() -> void :
 
@@ -462,8 +463,8 @@ func _block_commercial(i: int, j: int, cx: float, cz: float) -> void :
 	var front: = cz - BLOCK * 0.5 + 10.0
 	var x: = cx - w * 0.4
 	while x < cx + w * 0.4:
-		add_box("paint", Vector3(x, 0.1, front), Vector3(0.18, 0.02, 5.0), 1.0, true)
-		add_box("paint", Vector3(x, 0.1, front + 7.0), Vector3(0.18, 0.02, 5.0), 1.0, true)
+		add_box("paint", Vector3(x, 0.062, front), Vector3(0.18, 0.008, 5.0), 1.0, true)
+		add_box("paint", Vector3(x, 0.062, front + 7.0), Vector3(0.18, 0.008, 5.0), 1.0, true)
 		x += 3.4
 
 
@@ -531,6 +532,7 @@ func _building(base: Vector3, w: float, d: float, floors: int, district: String,
 		tex = "facade_glass2"
 		tiers = 3
 		footprint = "T"
+	building_bounds.append({"box": AABB(Vector3(base.x - w * 0.5, base.y, base.z - d * 0.5), Vector3(w, h, d)), "d": district, "f": floors, "tex": tex})
 	var pal: Array = _palette(district)
 	var pal_i: = r.randi_range(0, pal.size() - 1)
 	var awnings: = (district == D_OLD or district == D_COM) and r.randf() < 0.8
