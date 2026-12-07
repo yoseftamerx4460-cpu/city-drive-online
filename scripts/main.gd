@@ -1022,6 +1022,26 @@ func _run_drawaudit() -> void :
 				c = "box_unmerged"
 		cat[c] = int(cat.get(c, 0)) + 1
 	print("AUDIT CATEGORIES ", cat)
+	var models: = {}
+	for n in find_children("*", "MeshInstance3D", true, false):
+		var mi3: = n as MeshInstance3D
+		if mi3.mesh == null:
+			continue
+		var rp: String = mi3.mesh.resource_path
+		if rp == "":
+			continue
+		var fname: String = rp.get_file().split(".")[0].left(28)
+		var d: Dictionary = models.get(fname, {"n": 0, "s": 0})
+		d["n"] = int(d["n"]) + 1
+		d["s"] = int(d["s"]) + mi3.mesh.get_surface_count()
+		models[fname] = d
+	var ml: = []
+	for k in models.keys():
+		ml.append([models[k]["n"], models[k]["s"], k])
+	ml.sort_custom(func(a, b): return int(a[0]) * int(a[1]) > int(b[0]) * int(b[1]))
+	print("AUDIT MODELS count=", ml.size())
+	for i in range(min(12, ml.size())):
+		print("AUDIT model inst=", ml[i][0], " surfaces=", ml[i][1], " calls~", int(ml[i][0]) * int(ml[i][1]), " ", ml[i][2])
 	print("AUDIT meshes_total=", total, " vis=", _sum_dict(by_vis), " mats=", by_mat.size(), " unique_colour_buckets_visible=", alb.size())
 	var arr: = []
 	for k in by_vis.keys():

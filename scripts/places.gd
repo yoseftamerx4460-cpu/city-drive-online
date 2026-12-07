@@ -1110,7 +1110,21 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			# the desk: a lamp, papers, an ashtray, two chairs pulled out
 			_box(r, Vector3(0.24, 0.035, 0.24), Vector3(-5.25, 0.82, -4.25), Color(0.22, 0.19, 0.14), false)
 			_box(r, Vector3(0.05, 0.44, 0.05), Vector3(-5.25, 1.02, -4.25), Color(0.3, 0.26, 0.18), false)
-			_tbox(r, Vector3(0.32, 0.2, 0.32), Vector3(-5.25, 1.3, -4.25), "paint", 2.0, Color(0.85, 0.72, 0.45), false)
+			var shade: = MeshInstance3D.new()
+			var cm: = CylinderMesh.new()
+			cm.top_radius = 0.07
+			cm.bottom_radius = 0.18
+			cm.height = 0.17
+			cm.radial_segments = 12
+			shade.mesh = cm
+			var smat: = StandardMaterial3D.new()
+			smat.albedo_color = Color(0.86, 0.74, 0.5)
+			smat.emission_enabled = true
+			smat.emission = Color(1.0, 0.82, 0.5)
+			smat.emission_energy_multiplier = 0.7
+			shade.material_override = smat
+			shade.position = Vector3(-5.25, 1.28, -4.25)
+			r.add_child(shade)
 			for pp in [Vector2(-4.3, -4.3), Vector2(-4.16, -4.14)]:
 				var pq: Vector2 = pp
 				_box(r, Vector3(0.32, 0.012, 0.42), Vector3(pq.x, 0.822, pq.y), Color(0.86, 0.84, 0.78), false)
