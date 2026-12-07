@@ -206,6 +206,8 @@ func _ready() -> void :
 		await _run_probe()
 	elif "--roomcheck" in args:
 		_run_roomcheck()
+	elif "--findred" in args:
+		_run_findred()
 	elif "--crowdstreet" in args:
 		await _run_crowdstreet()
 	elif "--playerwalk" in args:
@@ -3361,4 +3363,30 @@ func _run_carshow() -> void :
 	cam.current = true
 	RenderingServer.force_draw(false)
 	get_viewport().get_texture().get_image().save_png("/tmp/carshow/%s_moving.png" % id)
+	get_tree().quit()
+
+
+func _run_findred() -> void :
+	await get_tree().process_frame
+	var pt: = Vector3(79.7, 3.2, -348.0)
+	var stack: Array = [get_tree().root]
+	var seen: = 0
+	while stack.size() > 0:
+		var n: Node = stack.pop_back()
+		for c in n.get_children():
+			stack.append(c)
+		if n is MeshInstance3D:
+			seen += 1
+			var mi: MeshInstance3D = n
+			var g: AABB = mi.global_transform * mi.get_aabb()
+			var alb: = Color(1, 1, 1)
+			var texn: = ""
+			var mat: = mi.material_override
+			if mat is StandardMaterial3D:
+				alb = (mat as StandardMaterial3D).albedo_color
+				if (mat as StandardMaterial3D).albedo_texture != null:
+					texn = (mat as StandardMaterial3D).albedo_texture.resource_path
+			if g.has_point(pt) or (alb.r > 0.6 and alb.g < 0.5 and alb.b < 0.4 and maxf(g.size.x, maxf(g.size.y, g.size.z)) > 3.0):
+				print("REDHIT name=", mi.name, " parent=", mi.get_parent().name, " pscript=", mi.get_parent().get_script().resource_path if mi.get_parent().get_script() != null else "-", " size=", g.size, " pos=", g.position, " alb=", alb, " tex=", texn)
+	print("FINDRED done meshes=", seen)
 	get_tree().quit()

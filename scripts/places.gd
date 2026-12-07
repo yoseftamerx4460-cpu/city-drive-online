@@ -80,10 +80,10 @@ func _label(parent: Node3D, key: String, pos: Vector3, yaw_deg: float, size: int
 func build(font_in: Font) -> void :
 	font = font_in
 	var defs: = [
-		{"id": "apartment", "z": -395.0, "col": Color(0.74, 0.62, 0.48), "key": "place_apartment"}, 
-		{"id": "garage", "z": -372.0, "col": Color(0.42, 0.45, 0.5), "key": "place_garage"}, 
-		{"id": "shop", "z": -348.0, "col": Color(0.78, 0.35, 0.28), "key": "place_shop"}, 
-		{"id": "cafe", "z": -325.0, "col": Color(0.3, 0.5, 0.45), "key": "place_cafe"}, 
+		{"id": "apartment", "z": -395.0, "col": Color(0.74, 0.62, 0.48), "key": "place_apartment", "fac": "facade_res1"}, 
+		{"id": "garage", "z": -372.0, "col": Color(0.42, 0.45, 0.5), "key": "place_garage", "fac": "facade_com1"}, 
+		{"id": "shop", "z": -348.0, "col": Color(0.78, 0.35, 0.28), "key": "place_shop", "fac": "facade_res2"}, 
+		{"id": "cafe", "z": -325.0, "col": Color(0.3, 0.5, 0.45), "key": "place_cafe", "fac": "facade_old1"}, 
 	]
 	var idx: = 0
 	for d in defs:
@@ -98,12 +98,14 @@ func build(font_in: Font) -> void :
 		# the building is a shell, not a solid block: the doorway leads into a real
 		# room standing inside the same building, at the same coordinates
 		var dw: = 0.78
-		_box(ext, Vector3(0.4, 7, 8.0 - dw), Vector3(80.2, 3.5, zc - (8.0 + dw) * 0.5), col)
-		_box(ext, Vector3(0.4, 7, 8.0 - dw), Vector3(80.2, 3.5, zc + (8.0 + dw) * 0.5), col)
-		_box(ext, Vector3(0.4, 7.0 - 2.36, dw * 2.0), Vector3(80.2, 2.36 + (7.0 - 2.36) * 0.5, zc), col)
-		_box(ext, Vector3(20, 7, 0.4), Vector3(90, 3.5, zc - 7.8), col)
-		_box(ext, Vector3(20, 7, 0.4), Vector3(90, 3.5, zc + 7.8), col)
-		_box(ext, Vector3(0.4, 7, 16), Vector3(99.8, 3.5, zc), col)
+		var fac: String = String(d["fac"])
+		var ftint: Color = col.lerp(Color(1, 1, 1), 0.8)
+		_tbox(ext, Vector3(0.4, 7, 8.0 - dw), Vector3(80.2, 3.5, zc - (8.0 + dw) * 0.5), fac, 0.34, ftint)
+		_tbox(ext, Vector3(0.4, 7, 8.0 - dw), Vector3(80.2, 3.5, zc + (8.0 + dw) * 0.5), fac, 0.34, ftint)
+		_tbox(ext, Vector3(0.4, 7.0 - 2.36, dw * 2.0), Vector3(80.2, 2.36 + (7.0 - 2.36) * 0.5, zc), fac, 0.34, ftint)
+		_tbox(ext, Vector3(20, 7, 0.4), Vector3(90, 3.5, zc - 7.8), fac, 0.34, ftint)
+		_tbox(ext, Vector3(20, 7, 0.4), Vector3(90, 3.5, zc + 7.8), fac, 0.34, ftint)
+		_tbox(ext, Vector3(0.4, 7, 16), Vector3(99.8, 3.5, zc), fac, 0.34, ftint)
 		_box(ext, Vector3(21, 0.5, 17), Vector3(90, 7.25, zc), Color(0.18, 0.18, 0.2))
 
 		_box(ext, Vector3(20.6, 0.7, 16.6), Vector3(90, -0.44, zc), Color(0.25, 0.24, 0.26), false)
@@ -130,10 +132,9 @@ func build(font_in: Font) -> void :
 
 		# a real doorway: a hole in the facade with jambs and a lintel round it,
 		# a frame, a dark recess behind so it reads as depth, and a hinged leaf
-		var frame_col: = col.darkened(0.10)
-		_box(ext, Vector3(0.35, 0.9, 2.9), Vector3(79.85, 2.75, zc), frame_col, true)
+		_tbox(ext, Vector3(0.35, 0.9, 2.9), Vector3(79.85, 2.75, zc), "mg:Trim", 1.1, ftint)
 		for side in [-1.0, 1.0]:
-			_box(ext, Vector3(0.35, 2.3, 0.85), Vector3(79.85, 1.15, zc + side * 1.02), frame_col, true)
+			_tbox(ext, Vector3(0.35, 2.3, 0.85), Vector3(79.85, 1.15, zc + side * 1.02), "mg:Trim", 1.1, ftint)
 			_box(ext, Vector3(0.75, 2.35, 0.10), Vector3(79.75, 1.18, zc + side * 0.72), Color(0.32, 0.30, 0.28), true)
 		_box(ext, Vector3(0.75, 0.05, 1.5), Vector3(79.75, 0.02, zc), Color(0.42, 0.40, 0.38), false)
 		_box(ext, Vector3(0.75, 0.06, 1.5), Vector3(79.75, 2.33, zc), Color(0.42, 0.40, 0.38), false)
@@ -447,6 +448,29 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			_box(r, Vector3(0.4, 0.12, 0.24), Vector3(-1.15, 0.12, -2.8), Color(0.35, 0.35, 0.38), false)
 			_disc(r, 0.7, 0.02, Vector3(1.1, 0.02, -3.0), Color(0.09, 0.09, 0.1))
 			_board(r, Vector3(-3.6, 2.2, -4.9), Vector3(1.0, 0.7, 0.06), "mg:RedBrick", 1.2, Color(0.9, 0.86, 0.8), 0.0, 2)
+			# a car up on a two-post lift, mid-room
+			for lx in [-2.5, 2.5]:
+				_box(r, Vector3(0.26, 2.5, 0.26), Vector3(lx, 1.25, 1.2), Color(0.52, 0.54, 0.58))
+				_box(r, Vector3(0.52, 0.12, 0.52), Vector3(lx, 0.06, 1.2), Color(0.3, 0.31, 0.34), false)
+			_tbox(r, Vector3(4.9, 0.14, 1.6), Vector3(0.0, 1.6, 1.2), "metal", 1.0, Color(0.75, 0.77, 0.8))
+			_box(r, Vector3(5.4, 0.12, 0.2), Vector3(0.0, 2.54, 1.2), Color(0.5, 0.52, 0.55), false)
+			_tbox(r, Vector3(4.1, 0.62, 1.72), Vector3(0.0, 2.05, 1.2), "paint", 0.9, Color(0.52, 0.14, 0.13))
+			_tbox(r, Vector3(2.1, 0.5, 1.5), Vector3(-0.2, 2.58, 1.2), "paint", 1.2, Color(0.48, 0.13, 0.12))
+			_box(r, Vector3(1.9, 0.32, 1.54), Vector3(-0.2, 2.62, 1.2), Color(0.10, 0.13, 0.15), false)
+			_box(r, Vector3(0.9, 0.26, 0.05), Vector3(1.4, 2.05, 2.08), Color(0.92, 0.9, 0.62), false, 0.5)
+			_box(r, Vector3(0.9, 0.26, 0.05), Vector3(1.4, 2.05, 0.32), Color(0.92, 0.9, 0.62), false, 0.5)
+			for wx in [-1.35, 1.35]:
+				for wz in [0.42, 1.98]:
+					var wh: = _disc(r, 0.36, 0.2, Vector3(wx, 2.0, wz), Color(0.1, 0.1, 0.11))
+					wh.rotation.x = PI * 0.5
+			# a second tyre stack, and parts on the wall by the bench
+			for ty2 in range(6):
+				_disc(r, 0.33, 0.21, Vector3(-4.3, 0.11 + ty2 * 0.22, -1.6), Color(0.11, 0.11, 0.12))
+			for py in [1.12, 1.52]:
+				_tbox(r, Vector3(1.7, 0.06, 0.42), Vector3(2.7, py, -4.8), "metal", 1.4, Color(0.7, 0.72, 0.75), false)
+			for px3 in [2.15, 2.6, 3.05]:
+				_box(r, Vector3(0.26, 0.22, 0.24), Vector3(px3, 1.6, -4.8), Color(0.5, 0.42, 0.3), false)
+			_box(r, Vector3(0.3, 0.36, 0.28), Vector3(2.2, 1.33, -4.8), Color(0.62, 0.2, 0.16), false)
 			_pendant(r, Vector3(-2.6, ROOM_H - 0.85, -3.5), 2.3)
 			_box(r, Vector3(0.6, 0.45, 0.5), Vector3(4.1, 0.22, -0.2), Color(0.5, 0.38, 0.24))
 			_box(r, Vector3(0.5, 0.35, 0.45), Vector3(4.2, 0.62, -0.1), Color(0.46, 0.34, 0.2), false)
@@ -683,7 +707,7 @@ func marker_world() -> Vector3:
 	if current == place_id:
 		return ppos
 	if current == "":
-		return places[place_id]["ext_door"]
+		return (places[place_id]["ext_door"] as Vector3) + Vector3(0.0, 0.0, 2.9)
 	return Vector3(0, -999, 0)
 
 func _update_marker() -> void :
