@@ -681,11 +681,11 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			_tbox(r, Vector3(0.8, 0.8, 0.8), Vector3(3.4, 1.3, -4.1), "shopfront", 1.4, Color(0.54, 0.42, 0.3))
 			_tbox(r, Vector3(0.7, 0.7, 0.7), Vector3(3.25, 2.0, -4.05), "shopfront", 1.6, Color(0.58, 0.46, 0.32))
 			# the mattress corner, a heater, a chair on its side, cables
-			_tbox(r, Vector3(1.9, 0.16, 0.95), Vector3(4.3, 0.08, -2.5), "paint", 0.9, Color(0.5, 0.48, 0.52))
-			_tbox(r, Vector3(1.82, 0.07, 0.88), Vector3(4.3, 0.19, -2.5), "paint", 1.3, Color(0.72, 0.68, 0.58))
-			_tbox(r, Vector3(0.62, 0.16, 0.42), Vector3(3.62, 0.30, -2.5), "paint", 1.6, Color(0.78, 0.76, 0.7), false)
-			var blk: = _tbox(r, Vector3(0.9, 0.13, 0.8), Vector3(4.72, 0.27, -2.5), "paint", 1.5, Color(0.34, 0.3, 0.42), false)
-			blk.rotation.z = 0.05
+			_tbox(r, Vector3(0.9, 0.16, 1.9), Vector3(4.0, 0.08, -2.6), "paint", 0.9, Color(0.5, 0.48, 0.52))
+			_tbox(r, Vector3(0.84, 0.07, 1.82), Vector3(4.0, 0.19, -2.6), "paint", 1.3, Color(0.72, 0.68, 0.58))
+			_tbox(r, Vector3(0.40, 0.16, 0.60), Vector3(4.0, 0.30, -3.3), "paint", 1.6, Color(0.78, 0.76, 0.7), false)
+			var blk: = _tbox(r, Vector3(0.78, 0.13, 0.85), Vector3(4.0, 0.27, -2.0), "paint", 1.5, Color(0.34, 0.3, 0.42), false)
+			blk.rotation.x = 0.05
 			_box(r, Vector3(0.42, 0.5, 0.3), Vector3(-5.4, 0.25, -1.6), Color(0.34, 0.34, 0.36))
 			_box(r, Vector3(0.34, 0.30, 0.03), Vector3(-5.4, 0.30, -1.44), Color(1.0, 0.45, 0.2), false, 1.6)
 			var chair: = Node3D.new()
