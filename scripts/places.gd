@@ -1117,15 +1117,35 @@ func _gang_member(parent: Node3D, local: Vector3, yaw: float, jacket: Color, sea
 	var h: = HumanRig.new()
 	h._jacket = jacket
 	h._jeans = Color(0.14, 0.14, 0.17)
-	h._hair = Color(0.08, 0.07, 0.07)
+	h._hair = Color(0.19, 0.14, 0.10)
+	h._skin = Color(0.74, 0.57, 0.44)
 	h.position = local
 	h.rotation.y = yaw
 	parent.add_child(h)
 	h.build()
+	# the rig's white chest patch reads as a price label on a suited man: turn it
+	# into a narrow shirt placket, and give the shoes a shine
+	for c in h.pelvis.get_children():
+		if c is MeshInstance3D and c.mesh is BoxMesh:
+			var bm2: BoxMesh = c.mesh
+			if bm2.size.y > 0.15 and bm2.size.y < 0.21 and bm2.size.x < 0.15:
+				bm2.size = Vector3(0.06, 0.19, 0.02)
+				c.position = Vector3(0, 0.40, -0.206)
+				c.material_override = _m(Color(0.87, 0.86, 0.82))
 	if seated:
 		h.pose_seated()
+		# hands down on the table instead of one arm out sideways
+		h.arm_l.rotation = Vector3(-0.62, 0, -0.10)
+		h.arm_r.rotation = Vector3(-0.62, 0, 0.10)
+		h.elbow_l.rotation = Vector3(-0.75, 0, 0)
+		h.elbow_r.rotation = Vector3(-0.75, 0, 0)
 	else:
 		h.pose_stand()
+		# arms down at the sides: a man standing over the table, not a plank
+		h.arm_l.rotation = Vector3(0.06, 0, -0.14)
+		h.arm_r.rotation = Vector3(0.06, 0, 0.14)
+		h.elbow_l.rotation = Vector3(-0.18, 0, 0)
+		h.elbow_r.rotation = Vector3(-0.18, 0, 0)
 
 func _npc(parent: Node3D, place: String, id: String, local: Vector3, jacket: Color, key: String) -> void :
 	var h: = HumanRig.new()
