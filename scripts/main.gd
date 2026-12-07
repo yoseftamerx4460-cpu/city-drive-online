@@ -23,6 +23,8 @@ var city: Node3D
 var car: Node3D
 var player: Node3D
 var cam: Camera3D
+var player_model: Node3D = null
+var player_anim: AnimationPlayer = null
 var hud: CanvasLayer
 var places: Node3D
 var props: Node3D
@@ -183,6 +185,10 @@ func _ready() -> void :
 		await _run_playershot()
 	elif "--gunwall" in args:
 		await _run_gunwall()
+	elif "--playerwalk" in args:
+		await _run_playerwalk()
+	elif "--crowdhand" in args:
+		await _run_crowdhand()
 	elif "--dressshot" in args:
 		await _run_dressshot()
 	elif "--chardbg" in args:
@@ -284,6 +290,12 @@ func _notification(what: int) -> void :
 		save_game(false)
 
 func _process(_d: float) -> void :
+	if player_anim != null and player != null:
+		var sp: float = player.speed_now
+		var want: String = "Run" if sp > 4.2 else ("Walk" if sp > 0.25 else "Walk")
+		if player_anim.has_animation(want) and player_anim.current_animation != want:
+			player_anim.play(want)
+		player_anim.speed_scale = clampf(sp / 3.0, 0.35, 1.8)
 	if not Story.finished() and not places.inside():
 		var tp = Story.target_pos()
 		if tp != null:
@@ -2327,6 +2339,139 @@ func _run_gunwall() -> void :
 	get_tree().quit()
 
 
+
+
+func _run_playerwalk() -> void :
+	game_active = false
+	hud.visible = false
+	_hide_canvas(get_tree().root)
+	for k in range(8):
+		await get_tree().process_frame
+	player.global_position = player.global_position + Vector3(0.0, 0.0, 9.0)
+	for k in range(4):
+		await get_tree().process_frame
+	var cam3: = Camera3D.new()
+	cam3.far = 400.0
+	cam3.fov = 42.0
+	add_child(cam3)
+	var pp: Vector3 = player.global_position
+	var fb: Basis = player.global_transform.basis
+	cam3.global_position = pp + fb * Vector3(2.6, 1.2, 1.2)
+	cam3.look_at(pp + Vector3(0.0, 1.0, 0.0), Vector3.UP)
+	cam3.current = true
+	player.set_process(false)
+	player.set_physics_process(false)
+	var ap: AnimationPlayer = player.ual_ap
+	if ap == null:
+		for a0 in player.find_children("*", "AnimationPlayer", true, false):
+			ap = a0
+			break
+	if ap == null:
+		print("PLAYERWALK no animplayer")
+		get_tree().quit()
+		return
+	for nm in ["Walk", "Jog_Fwd"]:
+		ap.play(nm)
+		ap.seek(0.30, true)
+		ap.pause()
+		for k in range(8):
+			await get_tree().process_frame
+		RenderingServer.force_draw(false)
+		get_viewport().get_texture().get_image().save_png("/tmp/player_%s.png" % nm)
+		print("PLAYERWALK saved ", nm, " len=", ap.get_animation(nm).length, " pos=", ap.current_animation_position)
+	get_tree().quit()
+
+func _run_crowdhand() -> void :
+	game_active = false
+	hud.visible = false
+	_hide_canvas(get_tree().root)
+	for k in range(6):
+		await get_tree().process_frame
+	var ps: PackedScene = load("res://assets/models/people/crowd_man.glb")
+	var m: Node3D = ps.instantiate()
+	add_child(m)
+	m.global_position = player.global_position + Vector3(0.0, 0.0, 5.0)
+	for ap in m.find_children("*", "AnimationPlayer", true, false):
+		var apl: AnimationPlayer = ap
+		print("CROWD anim clips=", apl.get_animation_list())
+		if apl.has_animation("Man_Idle"):
+			apl.play("Man_Idle")
+		break
+	for mi in m.find_children("*", "MeshInstance3D", true, false):
+		var mm: MeshInstance3D = mi
+		if mm.mesh == null:
+			continue
+		print("CROWD mesh=", mm.name, " aabb=", mm.mesh.get_aabb())
+		for si in range(mm.mesh.get_surface_count()):
+			var mat: Material = mm.mesh.surface_get_material(si)
+			print("CROWD   surf", si, " verts=", (mm.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), " mat=", (mat.resource_path if mat != null else "<null>"))
+	var sk: Skeleton3D = null
+	for s0 in m.find_children("*", "Skeleton3D", true, false):
+		sk = s0
+		break
+	var hand: Vector3 = m.global_position + Vector3(0.0, 1.0, 0.0)
+	if sk != null:
+		print("CROWD bones=", sk.get_bone_count())
+		for i in sk.get_bone_count():
+			var nm: String = sk.get_bone_name(i)
+			if nm.find("Palm") >= 0 or nm.find("Finger") >= 0 or nm.find("Thumb") >= 0:
+				print("CROWD bone ", nm, " local=", sk.get_bone_global_pose(i).origin)
+		var bi: int = sk.find_bone("Palm.R")
+		if bi >= 0:
+			hand = sk.global_transform * sk.get_bone_global_pose(bi).origin
+	print("CROWD hand_world=", hand)
+	var mn: Vector3 = Vector3(INF, INF, INF)
+	var mx: Vector3 = Vector3(-INF, -INF, -INF)
+	if sk != null:
+		for i in sk.get_bone_count():
+			var wp: Vector3 = sk.global_transform * sk.get_bone_global_pose(i).origin
+			mn = mn.min(wp)
+			mx = mx.max(wp)
+	print("CROWD bone_span=", mx - mn, " mn=", mn, " mx=", mx)
+	var hgt: float = maxf(mx.y - mn.y, 0.001)
+	var sc: float = 1.78 / (hgt * 1.06)
+	m.scale = Vector3.ONE * sc
+	for k in range(4):
+		await get_tree().process_frame
+	if sk != null:
+		var bi2: int = sk.find_bone("Palm.R")
+		if bi2 >= 0:
+			hand = sk.global_transform * sk.get_bone_global_pose(bi2).origin
+	print("CROWD scaled hand=", hand, " scale=", sc)
+	var centre: Vector3 = m.global_position + Vector3(0.0, 0.9, 0.0)
+	var away: Vector3 = (hand - centre).normalized()
+	var cam3: = Camera3D.new()
+	cam3.far = 400.0
+	cam3.fov = 40.0
+	add_child(cam3)
+	cam3.current = true
+	for a in range(3):
+		var ang: float = deg_to_rad(-40.0 + 55.0 * float(a))
+		var dir: Vector3 = away.rotated(Vector3.UP, ang)
+		cam3.global_position = hand + dir * 0.42 + Vector3(0.0, 0.02, 0.0)
+		cam3.look_at(hand, Vector3.UP)
+		for k in range(6):
+			await get_tree().process_frame
+		RenderingServer.force_draw(false)
+		get_viewport().get_texture().get_image().save_png("/tmp/crowdhand%d.png" % a)
+		print("CROWDHAND saved ", a)
+	var mid: Vector3 = away.rotated(Vector3.UP, deg_to_rad(35.0))
+	cam3.global_position = hand + mid * 1.15 + Vector3(0.0, 0.10, 0.0)
+	cam3.look_at(hand, Vector3.UP)
+	for k in range(8):
+		await get_tree().process_frame
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/crowdmid.png")
+	print("CROWDMID saved")
+	cam3.global_position = m.global_position + Vector3(0.9, 1.15, 1.9)
+	cam3.look_at(m.global_position + Vector3(0.0, 0.95, 0.0), Vector3.UP)
+	for k in range(8):
+		await get_tree().process_frame
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/crowdbody.png")
+	print("CROWDBODY saved")
+	get_tree().quit()
+
 func _run_dressshot() -> void :
 	game_active = false
 	hud.visible = false
@@ -2549,7 +2694,7 @@ func _wire_person_model(rig: Node3D) -> void :
 		have_prim = true
 	for ch in rig.find_children("*", "MeshInstance3D", true, false):
 		(ch as MeshInstance3D).visible = false
-	var ps: PackedScene = load("res://assets/models/people/person_Male.glb")
+	var ps: PackedScene = load("res://assets/models/people/camper.glb")
 	if ps == null:
 		print("PLAYERMODEL loadfail")
 		return
@@ -2577,7 +2722,16 @@ func _wire_person_model(rig: Node3D) -> void :
 		first2 = false
 	if not first2 and have_prim:
 		m.position.y += prim_min - ab2.position.y
-	print("PLAYERMODEL src_h=", snappedf(ab.size.y, 0.01), " scale=", snappedf(m.scale.y, 0.001))
+	player_model = m
+	for ap in m.find_children("*", "AnimationPlayer", true, false):
+		player_anim = ap as AnimationPlayer
+		break
+	if player_anim != null:
+		var names: Array = player_anim.get_animation_list()
+		print("PLAYERMODEL clips=", names)
+		if names.size() > 0:
+			player_anim.play(String(names[0]))
+	print("PLAYERMODEL src_h=", snappedf(ab.size.y, 0.01), " scale=", snappedf(m.scale.y, 0.001), " anim=", player_anim != null)
 
 func _run_carshow() -> void :
 	DirAccess.make_dir_recursive_absolute("/tmp/carshow")

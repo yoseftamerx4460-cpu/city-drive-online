@@ -85,3 +85,97 @@ void fragment() {
 
 static func player_of(root: Node) -> AnimationPlayer:
 	return root.get_node_or_null("AnimPlayer") as AnimationPlayer
+
+static func _local_aabb(n: Node, acc: Transform3D) -> AABB:
+	var box: AABB = AABB()
+	var first: bool = true
+	var t: Transform3D = acc
+	if n is Node3D:
+		t = acc * (n as Node3D).transform
+	if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+		var a: AABB = t * (n as MeshInstance3D).mesh.get_aabb()
+		box = a
+		first = false
+	for c in n.get_children():
+		var b: AABB = _local_aabb(c, t)
+		if b.size != Vector3.ZERO:
+			box = b if first else box.merge(b)
+			first = false
+	return box
+
+static func _still_pose(src: Animation) -> Animation:
+	# the Camper ships Walk and Run only and player.gd wants an Idle. Averaging
+	# the walk at the start and half a cycle in gives a standing pose with the
+	# legs together instead of a frozen mid stride.
+	var out: Animation = Animation.new()
+	out.length = 0.5
+	out.loop_mode = Animation.LOOP_LINEAR
+	var half: float = src.length * 0.5
+	for i in src.get_track_count():
+		var tt: int = src.track_get_type(i)
+		var ti: int = out.add_track(tt)
+		out.track_set_path(ti, src.track_get_path(i))
+		if tt == Animation.TYPE_ROTATION_3D:
+			var q: Quaternion = src.rotation_track_interpolate(i, 0.0).slerp(src.rotation_track_interpolate(i, half), 0.5)
+			out.rotation_track_insert_key(ti, 0.0, q)
+			out.rotation_track_insert_key(ti, 0.5, q)
+		elif tt == Animation.TYPE_POSITION_3D:
+			var p: Vector3 = (src.position_track_interpolate(i, 0.0) + src.position_track_interpolate(i, half)) * 0.5
+			out.position_track_insert_key(ti, 0.0, p)
+			out.position_track_insert_key(ti, 0.5, p)
+		elif tt == Animation.TYPE_SCALE_3D:
+			var sc: Vector3 = (src.scale_track_interpolate(i, 0.0) + src.scale_track_interpolate(i, half)) * 0.5
+			out.scale_track_insert_key(ti, 0.0, sc)
+			out.scale_track_insert_key(ti, 0.5, sc)
+		else:
+			for k in src.track_get_key_count(i):
+				out.track_insert_key(ti, src.track_get_key_time(i, k), src.track_get_key_value(i, k))
+	return out
+
+static func make_camper() -> Node3D:
+	# the player model main chose: the Camper, 31k tris, its own Walk and Run.
+	# player.gd wants clips named Idle, Walk and Jog_Fwd, so the clips are copied
+	# across under those names.
+	var ps: PackedScene = load("res://assets/models/people/camper.glb")
+	if ps == null:
+		return null
+	var root: Node3D = ps.instantiate() as Node3D
+	if root == null:
+		return null
+	var src: AnimationPlayer = null
+	for ap0 in root.find_children("*", "AnimationPlayer", true, false):
+		src = ap0 as AnimationPlayer
+		break
+	var ab: AABB = _local_aabb(root, Transform3D())
+	# camper.glb is authored in metres (its mesh bounds are 1.78 m tall) but the
+	# armature carries a 0.01 node scale that the skinned render does not use, so
+	# the node-space AABB reads 100x small. Trust the mesh bounds when they are
+	# already human sized.
+	var raw: float = 0.0
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		var m: Mesh = (mi as MeshInstance3D).mesh
+		if m != null:
+			raw = maxf(raw, m.get_aabb().size.y)
+	if raw > 1.3 and raw < 2.3:
+		root.scale = Vector3.ONE
+	elif ab.size.y > 0.0001:
+		root.scale = Vector3.ONE * (1.8 / ab.size.y)
+	var player: AnimationPlayer = AnimationPlayer.new()
+	player.name = "AnimPlayer"
+	root.add_child(player)
+	player.root_node = NodePath("..")
+	var lib: AnimationLibrary = AnimationLibrary.new()
+	player.add_animation_library("", lib)
+	if src != null:
+		for clip in src.get_animation_list():
+			var anim: Animation = src.get_animation(clip).duplicate()
+			var nm: String = String(clip)
+			if nm == "Run":
+				nm = "Jog_Fwd"
+			lib.add_animation(nm, anim)
+	if lib.has_animation("Walk") and not lib.has_animation("Idle"):
+		lib.add_animation("Idle", _still_pose(lib.get_animation("Walk")))
+	if lib.has_animation("Idle"):
+		player.play("Idle")
+	print("CAMPER clips=", lib.get_animation_list(), " scale=", snappedf(root.scale.y, 0.01), " raw_h=", snappedf(raw, 0.01), " node_ab=", snappedf(ab.size.y, 0.001), " src_clips=", src.get_animation_list() if src != null else [])
+	return root

@@ -235,7 +235,7 @@ var ual_jog: = ""
 func _setup_ual_avatar() -> void :
 
 
-	var av: = Avatar.make(false, 1)
+	var av: = Avatar.make_camper()
 	if av == null:
 		return
 	ual = av
