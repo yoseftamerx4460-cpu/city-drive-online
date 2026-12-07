@@ -259,6 +259,8 @@ func _ready() -> void :
 		await _run_looktest()
 	elif "--vipersshot" in args:
 		await _run_vipersshot()
+	elif "--marchettishot" in args:
+		await _run_marchettishot()
 	elif "--shopshot" in args:
 		await _run_shopshot()
 	elif "--movetest" in args:
@@ -865,6 +867,26 @@ func _run_vipersshot() -> void :
 			[Vector3(82.9, 0.2, -292.1), - 1.571, "vipers_in3.png"],
 			[Vector3(86.6, 0.2, -292.4), - 1.81, "vipers_in4.png"],
 			[Vector3(83.5, 0.2, -291.5), 1.40, "vipers_in5.png"]]:
+		player.global_position = shot[0]
+		player.rotation.y = float(shot[1])
+		await _frames(14)
+		RenderingServer.force_draw(false)
+		get_viewport().get_texture().get_image().save_png("/tmp/shots4/" + String(shot[2]))
+	get_tree().quit()
+
+func _run_marchettishot() -> void :
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var tries: = 0
+	while not _boot_closed and tries < 1200:
+		await _frames(1)
+		tries += 1
+	player.frozen = true
+	for shot in [[Vector3(299.0, 0.2, 352.0), - 1.44, "mar_street.png"],
+			[Vector3(303.0, 0.2, 357.0), - 1.36, "mar_door.png"],
+			[Vector3(313.6, 0.2, 360.0), - 1.571, "mar_in.png"],
+			[Vector3(317.5, 0.2, 362.0), - 2.04, "mar_leader.png"],
+			[Vector3(318.5, 0.2, 356.0), - 1.43, "mar_office.png"]]:
 		player.global_position = shot[0]
 		player.rotation.y = float(shot[1])
 		await _frames(14)

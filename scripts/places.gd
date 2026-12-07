@@ -87,6 +87,7 @@ func build(font_in: Font) -> void :
 		{"id": "shop", "z": -348.0, "col": Color(0.78, 0.35, 0.28), "key": "place_shop", "fac": "facade_com1", "lot": "shop"}, 
 		{"id": "cafe", "z": -325.0, "col": Color(0.3, 0.5, 0.45), "key": "place_cafe", "fac": "facade_old1", "lot": "cafe"}, 
 		{"id": "vipers", "z": -296.0, "col": Color(0.42, 0.16, 0.55), "key": "place_vipers", "fac": "facade_old1"}, 
+		{"id": "marchetti", "z": -320.0, "col": Color(0.16, 0.34, 0.2), "key": "place_marchetti", "fac": "facade_old1", "lot": "marchetti"}, 
 	]
 	var idx: = 0
 	for d in defs:
@@ -184,6 +185,8 @@ func build(font_in: Font) -> void :
 			_box(ext, Vector3(0.78, 0.3, 1.15), Vector3(78.7, 0.72, pz), Color(0.25, 0.5, 0.26), false)
 		if String(d["id"]) == "vipers":
 			_dress_vipers(ext, zc)
+		if String(d["id"]) == "marchetti":
+			_dress_marchetti(ext, zc)
 		# the room lives inside this building, its front wall right behind the doorway
 		var origin: = Vector3(85.6 + ox, 0.14, zc + oz)
 		places[d["id"]] = {"origin": origin, "label": d["key"], "ext_door": Vector3(78.2 + ox, 0.2, zc + oz)}
@@ -409,6 +412,76 @@ func _dress_vipers(ext: Node3D, zc: float) -> void :
 	_box(ext, Vector3(0.05, 0.05, 8.0), Vector3(74.6, 2.6, zc), Color(0.15, 0.15, 0.15), false)
 	_box(ext, Vector3(0.16, 0.2, 0.16), Vector3(74.6, 2.4, zc), Color(1.0, 0.85, 0.5), false, 1.6)
 
+func _dress_marchetti(ext: Node3D, zc: float) -> void :
+	# Marchetti: a restaurant on the corner, clean, money, and the only gang here
+	# that does not write its name anywhere. Dark green and gold, nothing broken,
+	# a long black car at the kerb and one man beside it who does not move.
+	var green: = Color(0.13, 0.27, 0.17)
+	var deep: = Color(0.08, 0.17, 0.11)
+	var gold: = Color(0.62, 0.48, 0.16)
+	var cream: = Color(0.78, 0.72, 0.6)
+	# the fascia: painted board, gold lines top and bottom, the name small on brass
+	_box(ext, Vector3(0.16, 0.86, 12.6), Vector3(79.48, 3.16, zc), green, true)
+	_box(ext, Vector3(0.18, 0.06, 12.7), Vector3(79.46, 3.62, zc), gold, false)
+	_box(ext, Vector3(0.18, 0.05, 12.7), Vector3(79.46, 2.70, zc), gold, false)
+	_box(ext, Vector3(0.07, 0.34, 1.9), Vector3(79.34, 2.46, zc), Color(0.5, 0.39, 0.13), false, 0.25)
+	_text3d(ext, "MARCHETTI", Vector3(79.28, 2.46, zc), -90.0, 40, Color(0.85, 0.72, 0.34))
+	# two big windows, lit warm from inside, with curtains at the ends
+	for side in [-1.0, 1.0]:
+		var wz: float = zc + side * 3.6
+		_box(ext, Vector3(0.10, 1.95, 4.0), Vector3(79.52, 1.55, wz), Color(0.06, 0.07, 0.06), false)
+		_box(ext, Vector3(0.05, 1.75, 3.7), Vector3(79.46, 1.55, wz), Color(0.95, 0.72, 0.42), false, 0.42)
+		for mz in [-1.35, -0.45, 0.45, 1.35]:
+			_box(ext, Vector3(0.07, 1.95, 0.07), Vector3(79.44, 1.55, wz + mz), deep, false)
+		_box(ext, Vector3(0.08, 0.10, 4.0), Vector3(79.44, 2.52, wz), deep, false)
+		_box(ext, Vector3(0.08, 0.12, 4.0), Vector3(79.44, 0.58, wz), deep, false)
+		for cz3 in [-1.62, 1.62]:
+			_box(ext, Vector3(0.09, 1.7, 0.62), Vector3(79.40, 1.55, wz + cz3), cream, false)
+		# a wall lamp each side of the door line
+		_box(ext, Vector3(0.14, 0.26, 0.14), Vector3(79.36, 2.98, zc + side * 1.9), Color(0.35, 0.3, 0.2), false)
+		_box(ext, Vector3(0.08, 0.16, 0.10), Vector3(79.30, 2.94, zc + side * 1.9), Color(1.0, 0.82, 0.5), false, 1.5)
+	# the door: dark wood with a glass panel, a brass handle, a step
+	_box(ext, Vector3(0.12, 2.30, 1.70), Vector3(79.50, 1.15, zc), Color(0.19, 0.12, 0.07), true)
+	_box(ext, Vector3(0.06, 1.30, 1.05), Vector3(79.43, 1.62, zc), Color(0.95, 0.74, 0.44), false, 0.35)
+	_box(ext, Vector3(0.10, 0.10, 0.10), Vector3(79.40, 1.06, zc - 0.62), gold, false)
+	_box(ext, Vector3(0.9, 0.10, 2.2), Vector3(78.95, 0.05, zc), Color(0.55, 0.53, 0.5), false)
+	_box(ext, Vector3(0.06, 0.03, 1.5), Vector3(79.10, 0.12, zc), Color(0.30, 0.10, 0.10), false)
+	# two planters, nothing broken, nothing written
+	for side in [-1.0, 1.0]:
+		_box(ext, Vector3(0.42, 0.46, 0.42), Vector3(78.9, 0.23, zc + side * 1.7), Color(0.24, 0.22, 0.2), false)
+		_box(ext, Vector3(0.36, 0.55, 0.36), Vector3(78.9, 0.72, zc + side * 1.7), Color(0.16, 0.3, 0.18), false)
+	# the long black car at the kerb, and the man beside it
+	var rig: = Node3D.new()
+	rig.position = Vector3(68.4, 0.0, zc + 5.0)
+	rig.rotation.y = 0.04
+	ext.add_child(rig)
+	_box(rig, Vector3(1.94, 0.60, 5.30), Vector3(0, 0.66, 0), Color(0.06, 0.06, 0.07), true)
+	_box(rig, Vector3(1.80, 0.10, 5.20), Vector3(0, 0.98, 0), Color(0.09, 0.09, 0.1), false)
+	_box(rig, Vector3(1.70, 0.56, 2.60), Vector3(0, 1.24, 0.10), Color(0.07, 0.07, 0.08), true)
+	_box(rig, Vector3(1.62, 0.40, 2.44), Vector3(0, 1.26, 0.10), Color(0.09, 0.11, 0.14), false)
+	for gz2 in [-2.66, 2.66]:
+		_box(rig, Vector3(1.90, 0.10, 0.10), Vector3(0, 0.62, gz2), Color(0.7, 0.66, 0.5), false)
+	for w in [[-0.98, -1.75], [0.98, -1.75], [-0.98, 1.75], [0.98, 1.75]]:
+		var tyre: = CylinderMesh.new()
+		tyre.top_radius = 0.36
+		tyre.bottom_radius = 0.36
+		tyre.height = 0.26
+		var wm: = MeshInstance3D.new()
+		wm.mesh = tyre
+		wm.material_override = _m(Color(0.06, 0.06, 0.07))
+		wm.position = Vector3(float(w[0]), 0.36, float(w[1]))
+		wm.rotation.z = PI * 0.5
+		rig.add_child(wm)
+	_gang_member(ext, Vector3(78.3, 0.0, zc + 2.6), - PI * 0.5 + 0.2, Color(0.12, 0.12, 0.14))
+	# warm light coming out of the windows onto the clean pavement
+	for side in [-1.0, 1.0]:
+		var wl: = OmniLight3D.new()
+		wl.position = Vector3(78.7, 2.2, zc + side * 3.6)
+		wl.omni_range = 6.0
+		wl.light_energy = 0.45
+		wl.light_color = Color(1.0, 0.78, 0.5)
+		ext.add_child(wl)
+
 func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 	var r: = Node3D.new()
 	r.position = o
@@ -452,6 +525,13 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			wall_tint = Color(0.9, 0.86, 0.78)
 			wains = "mg:RedBrick"
 			wains_tint = Color(0.9, 0.86, 0.84)
+		"marchetti":
+			floor_tex = "paint"
+			floor_uv = 0.75
+			floor_tint = Color(0.36, 0.25, 0.16)
+			wall_tint = Color(0.82, 0.76, 0.64)
+			wains = ""
+			wains_tint = Color(0.82, 0.76, 0.64)
 		"cafe":
 			floor_tex = "paving"
 			floor_uv = 0.45
@@ -871,6 +951,80 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			for px4 in [1.4, 3.0, 4.6]:
 				_pendant(r, Vector3(px4, ROOM_H - 0.7, -3.7), 2.3)
 			_npc(r, id, "waiter", Vector3(3.0, 0.0, -3.4), Color(0.92, 0.92, 0.9), "prop_waiter")
+
+		"marchetti":
+			# a restaurant that is doing well: cloths on the tables, warm light,
+			# the leader at the back, and an office behind a curtain
+			var cloth: = Color(0.9, 0.88, 0.82)
+			var wood: = Color(0.4, 0.26, 0.15)
+			var tps: = [Vector2(-2.6, 2.4), Vector2(1.9, 2.4), Vector2(-2.6, -0.4), Vector2(1.9, -0.4)]
+			for tp in tps:
+				_disc(r, 0.62, 0.06, Vector3(tp.x, 0.74, tp.y), cloth)
+				_disc(r, 0.56, 0.62, Vector3(tp.x, 0.43, tp.y), cloth)
+				_disc(r, 0.30, 0.04, Vector3(tp.x, 0.03, tp.y), Color(0.24, 0.2, 0.16))
+				# a bottle and two glasses, so the tables read as in use
+				_disc(r, 0.05, 0.26, Vector3(tp.x + 0.1, 0.9, tp.y - 0.12), Color(0.16, 0.24, 0.16))
+				for gp in [Vector2(0.26, 0.1), Vector2(-0.2, 0.22)]:
+					_disc(r, 0.045, 0.13, Vector3(tp.x + gp.x, 0.83, tp.y + gp.y), Color(0.86, 0.86, 0.8))
+				var sb: = StaticBody3D.new()
+				var cs: = CollisionShape3D.new()
+				var sh: = CylinderShape3D.new()
+				sh.radius = 0.62
+				sh.height = 0.8
+				cs.shape = sh
+				cs.position = Vector3(tp.x, 0.4, tp.y)
+				sb.add_child(cs)
+				r.add_child(sb)
+				for off in [Vector2(0.86, 0.0), Vector2(-0.86, 0.0), Vector2(0.0, 0.86), Vector2(0.0, -0.86)]:
+					var cx3: float = tp.x + off.x
+					var cz3: float = tp.y + off.y
+					_box(r, Vector3(0.44, 0.06, 0.44), Vector3(cx3, 0.45, cz3), wood, false)
+					for lgc in [Vector2(0.18, 0.18), Vector2(-0.18, 0.18), Vector2(0.18, -0.18), Vector2(-0.18, -0.18)]:
+						_box(r, Vector3(0.05, 0.45, 0.05), Vector3(cx3 + lgc.x, 0.22, cz3 + lgc.y), wood.darkened(0.15), false)
+					_box(r, Vector3(0.44, 0.52, 0.06), Vector3(cx3 + off.x * 0.46, 0.72, cz3 + off.y * 0.46), wood, false)
+			# the leader's table at the back, laid for four, with one man standing over it
+			_tbox(r, Vector3(1.9, 0.08, 1.1), Vector3(3.6, 0.76, -3.3), "shopfront", 1.2, cloth)
+			_tbox(r, Vector3(1.84, 0.62, 1.04), Vector3(3.6, 0.45, -3.3), "shopfront", 1.4, cloth)
+			for lp in [Vector2(3.6, -2.55), Vector2(2.6, -3.3), Vector2(4.6, -3.3)]:
+				_box(r, Vector3(0.44, 0.06, 0.44), Vector3(lp.x, 0.45, lp.y), wood, false)
+				for lgc2 in [Vector2(0.18, 0.18), Vector2(-0.18, 0.18), Vector2(0.18, -0.18), Vector2(-0.18, -0.18)]:
+					_box(r, Vector3(0.05, 0.45, 0.05), Vector3(lp.x + lgc2.x, 0.22, lp.y + lgc2.y), wood.darkened(0.15), false)
+			_disc(r, 0.06, 0.3, Vector3(3.6, 0.95, -3.45), Color(0.14, 0.2, 0.14))
+			for gp2 in [Vector2(3.2, -3.1), Vector2(4.0, -3.1), Vector2(3.6, -3.6)]:
+				_disc(r, 0.045, 0.13, Vector3(gp2.x, 0.87, gp2.y), Color(0.86, 0.86, 0.8))
+			_gang_member(r, Vector3(3.6, 0.0, -4.2), 0.0, Color(0.1, 0.11, 0.1))
+			_gang_member(r, Vector3(2.75, 0.0, -2.35), PI * 0.85, Color(0.13, 0.13, 0.15))
+			# the office behind a curtain: big table, the neighbourhood on the wall, the safe
+			for fx in [-5.6, -5.2, -4.8, -4.4, -4.0, -3.6, -3.2]:
+				_tbox(r, Vector3(0.36, 2.5, 0.1), Vector3(fx, 1.25, -2.1), "paint", 1.6, Color(0.36, 0.12, 0.14), false)
+			_box(r, Vector3(2.8, 0.08, 0.08), Vector3(-4.4, 2.55, -2.1), Color(0.3, 0.24, 0.14), false)
+			_tbox(r, Vector3(2.4, 0.09, 1.2), Vector3(-4.4, 0.77, -4.0), "shopfront", 1.2, Color(0.34, 0.22, 0.13))
+			for lx2 in [-5.4, -3.4]:
+				_box(r, Vector3(0.08, 0.74, 0.08), Vector3(lx2, 0.38, -3.4), Color(0.26, 0.18, 0.11), false)
+				_box(r, Vector3(0.08, 0.74, 0.08), Vector3(lx2, 0.38, -4.6), Color(0.26, 0.18, 0.11), false)
+			_tbox(r, Vector3(1.9, 1.25, 0.05), Vector3(-4.4, 1.95, -4.86), "paint", 0.8, Color(0.72, 0.68, 0.54), false)
+			_box(r, Vector3(2.02, 1.37, 0.03), Vector3(-4.4, 1.95, -4.9), Color(0.2, 0.15, 0.1), false)
+			for ml in [0.0, 0.3, -0.35]:
+				_box(r, Vector3(1.5, 0.02, 0.02), Vector3(-4.4, 1.95 + float(ml), -4.83), Color(0.42, 0.36, 0.26), false)
+			_tbox(r, Vector3(0.66, 0.78, 0.6), Vector3(-5.5, 0.39, -4.5), "metal", 1.2, Color(0.4, 0.42, 0.45))
+			_box(r, Vector3(0.56, 0.62, 0.03), Vector3(-5.5, 0.4, -4.19), Color(0.3, 0.3, 0.32), false)
+			_disc(r, 0.07, 0.05, Vector3(-5.5, 0.5, -4.16), Color(0.66, 0.68, 0.72))
+			# a coat stand by the door and framed photographs along the wall
+			_box(r, Vector3(0.08, 1.9, 0.08), Vector3(1.5, 0.95, 4.2), Color(0.24, 0.18, 0.12), false)
+			for hy2 in [1.72, 1.55]:
+				_box(r, Vector3(0.42, 0.05, 0.05), Vector3(1.5, hy2, 4.2), Color(0.3, 0.24, 0.16), false)
+			for fr in [[Vector3(-1.2, 2.2, -4.86), Color(0.6, 0.54, 0.4)], [Vector3(0.4, 2.2, -4.86), Color(0.52, 0.46, 0.36)], [Vector3(-6 + 0.14, 2.2, -3.2), Color(0.58, 0.5, 0.38)]]:
+				var fp: Vector3 = fr[0]
+				if absf(fp.x) > 5.9:
+					_box(r, Vector3(0.04, 0.62, 0.5), Vector3(-5.86, fp.y, fp.z), Color(0.2, 0.15, 0.1), false)
+					_tbox(r, Vector3(0.05, 0.5, 0.4), Vector3(-5.9, fp.y, fp.z), "paint", 1.4, fr[1], false)
+				else:
+					_box(r, Vector3(0.62, 0.5, 0.04), Vector3(fp.x, fp.y, -4.88), Color(0.2, 0.15, 0.1), false)
+					_tbox(r, Vector3(0.5, 0.4, 0.05), Vector3(fp.x, fp.y, -4.9), "paint", 1.4, fr[1], false)
+			for px5 in [-2.6, 1.9]:
+				_pendant(r, Vector3(px5, ROOM_H - 0.7, 1.0), 2.4)
+			_pendant(r, Vector3(3.6, ROOM_H - 0.7, -3.3), 2.2)
+			_pendant(r, Vector3(-4.4, ROOM_H - 0.7, -4.0), 1.6)
 
 func _prop(parent: Node3D, place: String, id: String, local: Vector3, _col: Color, _glow: float, key: String) -> void :
 	var gem: = _box(parent, Vector3(0.18, 0.18, 0.18), local + Vector3(0, 0.55, 0), Color(1.0, 0.85, 0.2), false, 2.0)
