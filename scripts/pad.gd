@@ -22,9 +22,21 @@ var _hand: = Vector2.ZERO
 var _steer_rect: = Rect2()
 var _exit: = Vector2.ZERO
 var _stick_center: = Vector2.ZERO
-var _stick_radius: = 78.0
+var _stick_radius: = 96.0
 var _stick_origin: = Vector2.ZERO
-const STICK_DEADZONE: = 0.14
+var _gas_r: = 54.0
+var _brake_r: = 44.0
+var _hand_r: = 40.0
+var _steer_idx: = -1
+var _look_idx: = -1
+var _look_last: = Vector2.ZERO
+var look_delta: = Vector2.ZERO
+var look_px: = Vector2.ZERO
+var dbg_down: = 0
+var dbg_up: = 0
+const STICK_DEADZONE: = 0.10
+const STICK_MIN: = 0.34
+const LOOK_STEP_CAP: = 90.0
 
 func _ready() -> void :
 	layer = 4
@@ -59,13 +71,15 @@ func _define_actions() -> void :
 
 func _layout() -> void :
 	var s: = get_viewport().get_visible_rect().size
-	_gas = Vector2(s.x - 110.0, s.y - 120.0)
-	_brake = Vector2(s.x - 300.0, s.y - 95.0)
-	_hand = Vector2(s.x - 110.0, s.y - 300.0)
+	# buttons live in a tight cluster in the bottom right corner so the rest of
+	# the right half of the screen is free for the look drag
+	_gas = Vector2(s.x - 84.0, s.y - 84.0)
+	_brake = Vector2(s.x - 200.0, s.y - 84.0)
+	_hand = Vector2(s.x - 306.0, s.y - 84.0)
 	_steer_rect = Rect2(50.0, s.y - 230.0, 360.0, 200.0)
-	_stick_center = Vector2(200.0, s.y - 170.0)
+	_stick_center = Vector2(190.0, s.y - 165.0)
 	_stick_origin = _stick_center
-	_exit = Vector2(s.x - 330.0, s.y - 340.0)
+	_exit = Vector2(s.x - 306.0, s.y - 196.0)
 	_ctrl.queue_redraw()
 
 func _input(event: InputEvent) -> void :
@@ -75,18 +89,34 @@ func _input(event: InputEvent) -> void :
 		if event.pressed:
 			var zone: = _zone_at(event.position)
 			_touches[event.index] = {"zone": zone, "pos": event.position, "start": event.position}
+			dbg_down += 1
+			if zone == "look" and _look_idx < 0:
+				_look_idx = event.index
+				_look_last = event.position
 			if zone == "hand" and mode == "foot":
 				_interact_tapped = true
 			if zone == "exit" and mode == "drive":
 				_interact_tapped = true
 			if zone == "brake" and mode == "foot":
 				jump_tapped = true
-			if zone == "steer" and mode == "foot":
+			if zone == "steer" and mode == "foot" and _steer_idx < 0:
+				_steer_idx = event.index
 				_stick_origin = event.position
 		else:
+			dbg_up += 1
 			_touches.erase(event.index)
+			if event.index == _look_idx:
+				_look_idx = -1
+			if event.index == _steer_idx:
+				_steer_idx = -1
+				_stick_origin = _stick_center
 		_update()
 	elif event is InputEventScreenDrag:
+		if event.index == _look_idx:
+			var step: Vector2 = (event as InputEventScreenDrag).position - _look_last
+			_look_last = event.position
+			look_delta += step.limit_length(LOOK_STEP_CAP)
+			look_px += step
 		if _touches.has(event.index):
 			var t = _touches[event.index]
 			t["pos"] = event.position
@@ -95,17 +125,28 @@ func _input(event: InputEvent) -> void :
 			_update()
 
 func _zone_at(p: Vector2) -> String:
-	if p.distance_to(_gas) < 95.0:
+	if p.distance_to(_gas) < _gas_r + 8.0:
 		return "gas"
-	if p.distance_to(_brake) < 75.0:
+	if p.distance_to(_brake) < _brake_r + 8.0:
 		return "brake"
-	if p.distance_to(_hand) < 62.0:
+	if p.distance_to(_hand) < _hand_r + 8.0:
 		return "hand"
-	if mode == "drive" and p.distance_to(_exit) < 54.0:
+	if mode == "drive" and p.distance_to(_exit) < 56.0:
 		return "exit"
 	if p.x < get_viewport().get_visible_rect().size.x * 0.5:
 		return "steer"
-	return "none"
+	return "look"
+
+func take_look() -> Vector2:
+	var d: = look_delta
+	look_delta = Vector2.ZERO
+	return d
+
+func _process(_delta: float) -> void :
+	# while a thumb is down the stick is recomputed every frame, so movement
+	# never depends on how often the platform happens to send drag events
+	if _steer_idx >= 0 and _touches.has(_steer_idx):
+		_update()
 
 func consume_interact() -> bool:
 	var v: = _interact_tapped
@@ -145,8 +186,9 @@ func _update() -> void :
 					if mag <= STICK_DEADZONE:
 						move_vec = Vector2.ZERO
 					else:
-						var scaled: float = (mag - STICK_DEADZONE) / (1.0 - STICK_DEADZONE)
-						move_vec = raw.normalized() * scaled
+						var t01: float = clampf((mag - STICK_DEADZONE) / (1.0 - STICK_DEADZONE), 0.0, 1.0)
+						var out: float = maxf(STICK_MIN, pow(t01, 0.65))
+						move_vec = raw.normalized() * out
 						move_vec = Vector2(move_vec.x, - move_vec.y)
 	_ctrl.queue_redraw()
 
@@ -175,13 +217,13 @@ func _draw_ui() -> void :
 		_ctrl.draw_circle(knob_at, 50.0, Color(0.0, 0.0, 0.0, 0.30))
 		_ctrl.draw_circle(knob_at, 44.0, Color(0.85, 0.90, 1.0, 0.55))
 		_ctrl.draw_arc(knob_at, 44.0, 0, TAU, 32, Color(1, 1, 1, 0.95), 4.0)
-		_btn(_gas, 84.0, Color(0.10, 0.45, 0.22, 0.55), Color(0.45, 1.0, 0.6, 0.95))
+		_btn(_gas, _gas_r, Color(0.10, 0.45, 0.22, 0.55), Color(0.45, 1.0, 0.6, 0.95))
 		_label(Locale.t("btn_gas"), _gas, 26, white)
-		_btn(_brake, 64.0, Color(0.45, 0.10, 0.10, 0.55), Color(1.0, 0.5, 0.5, 0.95))
+		_btn(_brake, _brake_r, Color(0.45, 0.10, 0.10, 0.55), Color(1.0, 0.5, 0.5, 0.95))
 		_label(Locale.t("btn_brake"), _brake, 22, white)
-		_btn(_hand, 52.0, Color(0.42, 0.34, 0.06, 0.55), Color(1.0, 0.9, 0.4, 0.9))
+		_btn(_hand, _hand_r, Color(0.42, 0.34, 0.06, 0.55), Color(1.0, 0.9, 0.4, 0.9))
 		_label(Locale.t("btn_hand"), _hand, 18, white)
-		_btn(_exit, 54.0, Color(0.42, 0.34, 0.06, 0.55), Color(1.0, 0.9, 0.4, 0.9))
+		_btn(_exit, 60.0, Color(0.42, 0.34, 0.06, 0.55), Color(1.0, 0.9, 0.4, 0.9))
 		_label(Locale.t("btn_exit"), _exit, 22, white)
 	else:
 
@@ -194,11 +236,11 @@ func _draw_ui() -> void :
 		_ctrl.draw_circle(knob, 40.0, Color(1, 1, 1, 0.45))
 		_ctrl.draw_arc(knob, 40.0, 0, TAU, 32, Color(1, 1, 1, 0.9), 3.5)
 
-		_btn(_gas, 84.0, Color(0.10, 0.45, 0.22, 0.62 if run_held else 0.45), Color(0.45, 1.0, 0.6, 0.95))
+		_btn(_gas, _gas_r, Color(0.10, 0.45, 0.22, 0.62 if run_held else 0.45), Color(0.45, 1.0, 0.6, 0.95))
 		_label(Locale.t("btn_run"), _gas, 26, white)
 
-		_btn(_brake, 64.0, Color(0.14, 0.30, 0.55, 0.55), Color(0.55, 0.75, 1.0, 0.95))
+		_btn(_brake, _brake_r, Color(0.14, 0.30, 0.55, 0.55), Color(0.55, 0.75, 1.0, 0.95))
 		_label(Locale.t("btn_jump"), _brake, 22, white)
 
-		_btn(_hand, 62.0, Color(0.45, 0.34, 0.06, 0.55), Color(1.0, 0.9, 0.4, 0.95))
+		_btn(_hand, _hand_r, Color(0.45, 0.34, 0.06, 0.55), Color(1.0, 0.9, 0.4, 0.95))
 		_label(Locale.t("btn_exit" if in_car else "btn_enter"), _hand, 20, white)

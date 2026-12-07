@@ -14,6 +14,9 @@ var interior: = false
 var room_center: = Vector3.ZERO
 
 var _yaw: = 0.0
+var pitch_deg: = 14.0
+var look_sens: = 0.22
+var _pad: Node = null
 var _ready_done: = false
 
 func _ready() -> void :
@@ -21,12 +24,21 @@ func _ready() -> void :
 	near = 0.15
 	far = 1600.0
 	global_position = Vector3(0, 8, 12)
+	_pad = get_node_or_null("/root/Pad")
+
+var look_applied: = Vector2.ZERO
+
+func apply_look(d: Vector2) -> void :
+	look_applied += d
+	_yaw -= deg_to_rad(d.x * look_sens)
+	pitch_deg = clampf(pitch_deg + d.y * look_sens, -12.0, 62.0)
 
 func set_interior(on: bool, center: = Vector3.ZERO) -> void :
 	if not is_foot:
 		return
 	interior = on
 	room_center = center
+	pitch_deg = 8.0 if on else 14.0
 	if on:
 		follow_dist = 2.5
 		follow_height = 1.7
@@ -45,6 +57,7 @@ func set_interior(on: bool, center: = Vector3.ZERO) -> void :
 
 func set_target(t: Node3D) -> void :
 	target = t
+	pitch_deg = 14.0
 	is_foot = not (t is VehicleBody3D)
 	if is_foot:
 		follow_dist = 3.9
@@ -67,14 +80,21 @@ func set_target(t: Node3D) -> void :
 func _physics_process(delta: float) -> void :
 	if target == null or not is_instance_valid(target):
 		return
+	if _pad == null or not is_instance_valid(_pad):
+		_pad = get_node_or_null("/root/Pad")
+	if _pad != null and _pad.has_method("take_look"):
+		var ld: Vector2 = _pad.take_look()
+		if ld != Vector2.ZERO:
+			apply_look(ld)
 	var desired: Vector3
 	var look: Vector3
 	if is_foot:
 		var moving: bool = target.get("speed_now") != null and float(target.speed_now) > 0.25
-		if not moving:
-			_yaw = lerp_angle(_yaw, target.rotation.y, clamp(delta * 2.2, 0.0, 1.0))
-		var behind: = Vector3(sin(_yaw), 0.0, cos(_yaw))
-		desired = target.global_position + behind * follow_dist + Vector3.UP * follow_height
+		# orbit round the player on the yaw and pitch the look drag set; the
+		# camera keeps a constant distance and never snaps back to his facing
+		var pr: float = deg_to_rad(pitch_deg)
+		var off: = Vector3(sin(_yaw) * cos(pr), sin(pr), cos(_yaw) * cos(pr)) * follow_dist
+		desired = target.global_position + off + Vector3.UP * look_height
 		look = target.global_position + Vector3.UP * look_height
 		fov = lerp(fov, fov_max if moving else fov_min, clamp(delta * 2.0, 0.0, 1.0))
 	else:

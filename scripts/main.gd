@@ -196,6 +196,8 @@ func _ready() -> void :
 		await _run_gunhand()
 	elif "--heroshot" in args:
 		await _run_heroshot()
+	elif "--camtest" in args:
+		await _run_camtest()
 	elif "--crowdstreet" in args:
 		await _run_crowdstreet()
 	elif "--playerwalk" in args:
@@ -2438,6 +2440,126 @@ func _run_heroshot() -> void :
 	RenderingServer.force_draw(false)
 	get_viewport().get_texture().get_image().save_png("/tmp/hero_b.png")
 	print("HERO saved")
+	get_tree().quit()
+
+func _touch(pos: Vector2, idx: int, down: bool) -> void :
+	var e: = InputEventScreenTouch.new()
+	e.index = idx
+	e.position = pos
+	e.pressed = down
+	Input.parse_input_event(e)
+
+func _drag(pos: Vector2, idx: int) -> void :
+	var e: = InputEventScreenDrag.new()
+	e.index = idx
+	e.position = pos
+	Input.parse_input_event(e)
+
+func _run_camtest() -> void :
+	game_active = true
+	hud.visible = false
+	if map != null:
+		map.set_process(false)
+		map.visible = false
+	var pad: Node = get_node_or_null("/root/Pad")
+	pad.ui_enabled = true
+	pad.mode = "foot"
+	player.global_position = Vector3(-300.0, 0.4, -250.0)
+	player.rotation.y = 0.0
+	cam.snap = true
+	await _frames(40)
+	var w: Vector2 = get_viewport().get_visible_rect().size
+	print("CAMTEST screen=", w, " stick=", pad.get("_stick_center"), " stick_r=", pad.get("_stick_radius"), " gas=", pad.get("_gas"), " brake=", pad.get("_brake"), " hand=", pad.get("_hand"))
+	var yaw0: float = float(cam.get("_yaw"))
+	print("CAMTEST start yaw_deg=", snappedf(rad_to_deg(yaw0), 0.01), " pitch_deg=", snappedf(float(cam.get("pitch_deg")), 0.01))
+	var lp: = Vector2(w.x * 0.70, w.y * 0.42)
+	pad.look_px = Vector2.ZERO
+	cam.set("look_applied", Vector2.ZERO)
+	_touch(lp, 0, true)
+	await _frames(3)
+	for i in range(10):
+		_drag(lp + Vector2(20.0 * (i + 1), 0.0), 0)
+		await _frames(3)
+	await _frames(10)
+	print("CAMTEST drag_right pad_px=", pad.look_px, " cam_px=", cam.get("look_applied"), " dyaw_deg=", snappedf(rad_to_deg(float(cam.get("_yaw")) - yaw0), 0.01))
+	var yaw1: float = float(cam.get("_yaw"))
+	pad.look_px = Vector2.ZERO
+	cam.set("look_applied", Vector2.ZERO)
+	for i in range(10):
+		_drag(lp + Vector2(200.0 - 20.0 * (i + 1), 0.0), 0)
+		await _frames(3)
+	await _frames(10)
+	print("CAMTEST drag_left pad_px=", pad.look_px, " cam_px=", cam.get("look_applied"), " dyaw_deg=", snappedf(rad_to_deg(float(cam.get("_yaw")) - yaw1), 0.01))
+	_touch(lp, 0, false)
+	await _frames(4)
+	print("CAMTEST released look_idx=", pad.get("_look_idx"), " touches=", pad.get("_touches").size(), " down=", pad.get("dbg_down"), " up=", pad.get("dbg_up"))
+	var pd: = Vector2(w.x * 0.70, w.y * 0.30)
+	_touch(pd, 3, true)
+	await _frames(3)
+	for i in range(15):
+		_drag(pd + Vector2(0.0, 30.0 * (i + 1)), 3)
+		await _frames(2)
+	print("CAMTEST drag_down_450px pitch_deg=", snappedf(float(cam.get("pitch_deg")), 0.01))
+	for i in range(45):
+		_drag(pd + Vector2(0.0, 450.0 - 30.0 * (i + 1)), 3)
+		await _frames(2)
+	print("CAMTEST drag_up_1350px pitch_deg=", snappedf(float(cam.get("pitch_deg")), 0.01))
+	_touch(pd, 3, false)
+	await _frames(4)
+	var near_btn: = (pad.get("_gas") as Vector2) + Vector2(-40.0, -float(pad.get("_gas_r")) - 46.0)
+	var yb0: float = float(cam.get("_yaw"))
+	_touch(near_btn, 4, true)
+	await _frames(3)
+	for i in range(5):
+		_drag(near_btn + Vector2(20.0 * (i + 1), 0.0), 4)
+		await _frames(3)
+	print("CAMTEST drag_near_button_100px dyaw_deg=", snappedf(rad_to_deg(float(cam.get("_yaw")) - yb0), 0.01), " zone=", pad.call("_zone_at", near_btn))
+	_touch(near_btn + Vector2(100.0, 0.0), 4, false)
+	await _frames(4)
+	var foot: = (pad.get("_stick_center") as Vector2) + Vector2(120.0, 10.0)
+	print("CAMTEST stick_touch_at=", foot, " dist_from_centre=", snappedf(foot.distance_to(pad.get("_stick_center")), 0.1), " zone=", pad.call("_zone_at", foot))
+	_touch(foot, 1, true)
+	await _frames(3)
+	_drag(foot + Vector2(0.0, -20.0), 1)
+	await _frames(1)
+	print("CAMTEST first_drag_20px move_vec=", pad.move_vec, " mag=", snappedf(pad.move_vec.length(), 0.01), " speed=", snappedf(player.speed_now, 0.01))
+	var t0: int = Time.get_ticks_msec()
+	var onset: int = -1
+	var i2: int = 0
+	while i2 < 60:
+		await _frames(1)
+		i2 += 1
+		if player.speed_now > 0.1:
+			onset = i2
+			break
+	print("CAMTEST frames_to_move=", onset, " ms=", Time.get_ticks_msec() - t0, " speed=", snappedf(player.speed_now, 0.01))
+	_drag(foot + Vector2(0.0, -60.0), 1)
+	await _frames(6)
+	print("CAMTEST push_60px move_vec=", pad.move_vec, " mag=", snappedf(pad.move_vec.length(), 0.01), " speed=", snappedf(player.speed_now, 0.01))
+	var t1: int = Time.get_ticks_msec()
+	var full: int = -1
+	var i3: int = 0
+	while i3 < 60:
+		await _frames(1)
+		i3 += 1
+		if player.speed_now > 3.0:
+			full = i3
+			break
+	print("CAMTEST frames_to_full_speed=", full, " ms=", Time.get_ticks_msec() - t1, " speed=", snappedf(player.speed_now, 0.01))
+	get_viewport().get_texture().get_image().save_png("/tmp/cam_shot1.png")
+	await _frames(60)
+	print("CAMTEST held_1s speed=", snappedf(player.speed_now, 0.01), " pos=", player.global_position)
+	await _frames(60)
+	print("CAMTEST held_2s speed=", snappedf(player.speed_now, 0.01), " pos=", player.global_position)
+	_drag(foot + Vector2(70.0, 0.0), 1)
+	await _frames(30)
+	print("CAMTEST push_right speed=", snappedf(player.speed_now, 0.01), " player_yaw_deg=", snappedf(rad_to_deg(player.rotation.y), 0.1))
+	_touch(foot + Vector2(70.0, 0.0), 1, false)
+	await _frames(6)
+	print("CAMTEST released move_vec=", pad.move_vec, " speed=", snappedf(player.speed_now, 0.01), " steer_idx=", pad.get("_steer_idx"), " up=", pad.get("dbg_up"))
+	await _frames(10)
+	get_viewport().get_texture().get_image().save_png("/tmp/cam_shot2.png")
+	print("CAMTEST done")
 	get_tree().quit()
 
 func _run_gunshop() -> void :
