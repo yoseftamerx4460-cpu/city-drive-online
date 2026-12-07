@@ -1679,6 +1679,16 @@ func _run_perfcheck() -> void :
 			var l: = n as DirectionalLight3D
 			l.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 			l.directional_shadow_max_distance = 100.0
+	if "nomodels" in args2:
+		for mn in find_children("*", "MeshInstance3D", true, false):
+			var mm: = mn as MeshInstance3D
+			if mm.mesh != null and (mm.mesh.resource_path.ends_with(".glb") or mm.mesh.resource_path.contains(".glb::")):
+				mm.visible = false
+	if "noboxes" in args2:
+		for bn in find_children("*", "MeshInstance3D", true, false):
+			var bb: = bn as MeshInstance3D
+			if bb.mesh != null and (bb.mesh is BoxMesh or String(bb.name).begins_with("MergedCell")):
+				bb.visible = false
 	if "nohud" in args2:
 		for cn in find_children("*", "CanvasLayer", true, false):
 			(cn as CanvasLayer).visible = false
