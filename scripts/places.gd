@@ -1090,6 +1090,21 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			_box(r, Vector3(0.03, 1.18, 0.20), Vector3(hx - 0.10, 1.85, 2.16), Color(0.44, 0.50, 0.48), false)
 			_box(r, Vector3(0.03, 0.16, 0.62), Vector3(hx - 0.10, 2.28, 2.52), Color(0.36, 0.41, 0.40), false)
 			_board(r, Vector3(hx - 0.10, 1.75, -0.6), Vector3(1.5, 0.9, 0.06), "paint", 1.0, Color(0.13, 0.16, 0.13), 90.0, 4)
+			# a frame around the specials board, so it reads as hung and not floating
+			for fy2 in [1.75 + 0.48, 1.75 - 0.48]:
+				_box(r, Vector3(0.05, 0.07, 1.64), Vector3(hx - 0.055, fy2, -0.6), Color(0.40, 0.27, 0.15), false)
+			for fz2 in [-0.6 + 0.79, -0.6 - 0.79]:
+				_box(r, Vector3(0.05, 1.03, 0.07), Vector3(hx - 0.055, 1.75, fz2), Color(0.40, 0.27, 0.15), false)
+			# the long wall past the door: two framed photographs and a wall lamp
+			for wz in [-1.5, 0.5]:
+				_box(r, Vector3(0.76, 0.60, 0.05), Vector3(wz, 1.95, 4.945), Color(0.24, 0.17, 0.11), false)
+				_box(r, Vector3(0.64, 0.48, 0.03), Vector3(wz, 1.95, 4.915), Color(0.60, 0.55, 0.44), false)
+				_box(r, Vector3(0.44, 0.12, 0.02), Vector3(wz - 0.02, 1.85, 4.905), Color(0.34, 0.42, 0.30), false)
+				_box(r, Vector3(0.30, 0.16, 0.02), Vector3(wz + 0.06, 2.06, 4.905), Color(0.50, 0.45, 0.36), false)
+			_box(r, Vector3(0.10, 0.16, 0.10), Vector3(2.6, 2.20, 4.92), Color(0.26, 0.20, 0.13), false)
+			_box(r, Vector3(0.34, 0.30, 0.34), Vector3(2.6, 2.02, 4.84), Color(0.62, 0.52, 0.36), false)
+			_box(r, Vector3(0.26, 0.06, 0.26), Vector3(2.6, 1.90, 4.84), Color(0.92, 0.82, 0.58), false)
+			_box(r, Vector3(0.18, 0.03, 0.18), Vector3(2.6, 1.865, 4.84), Color(1.0, 0.92, 0.70), false)
 			# the office behind a curtain: big table, the neighbourhood on the wall, the safe
 			for fx in [-5.6, -5.2, -3.6, -3.2]:
 				_tbox(r, Vector3(0.36, 2.5, 0.1), Vector3(fx, 1.25, -2.1), "paint", 1.6, Color(0.36, 0.12, 0.14), false)

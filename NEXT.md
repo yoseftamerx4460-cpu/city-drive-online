@@ -118,5 +118,7 @@ measured 293 ms and 470 ms in different runs, so it cannot prove this either way
 - Consequence: floors, wainscot and any other "textured" box are laid as
   geometry with a tone per board or panel. Do not spend another pass trying to
   texture a box.
+- Surfaces built as quads keep their texture: building facades and the roads
+  read fine. The loss is specific to box meshes.
 - Emissive materials with a texture blow out to white; alpha textures and vertex
   alpha render as nothing; a plain blended colour works.

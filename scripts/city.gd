@@ -472,7 +472,7 @@ func _block_commercial(i: int, j: int, cx: float, cz: float) -> void :
 func _palette(district: String) -> Array:
 	match district:
 		D_DOWN:
-			return [Color(1, 1, 1), Color(0.92, 0.96, 1.0), Color(1.0, 0.97, 0.9), Color(0.88, 0.92, 0.96), Color(1.02, 1.0, 0.96), Color(0.95, 0.95, 1.0)]
+			return [Color(0.80, 0.84, 0.90), Color(0.74, 0.79, 0.86), Color(0.86, 0.82, 0.76), Color(0.72, 0.77, 0.83), Color(0.84, 0.80, 0.74), Color(0.76, 0.79, 0.85)]
 		D_RES:
 			return [Color(1, 1, 1), Color(1.02, 0.96, 0.88), Color(0.95, 1.0, 0.94), Color(1.0, 0.93, 0.93), Color(0.93, 0.96, 1.0), Color(1.02, 1.0, 0.9), Color(0.97, 0.94, 1.0), Color(1.0, 0.98, 0.86)]
 		D_OLD:
@@ -607,7 +607,7 @@ func _building(base: Vector3, w: float, d: float, floors: int, district: String,
 
 	var band_key: = "facade_glass" if district == D_DOWN else "shopfront"
 	var shop_h: = 4.2
-	add_box(band_key, Vector3(base.x, base.y + shop_h * 0.5, base.z), Vector3(w + 0.5, shop_h, d + 0.5), 6.0, true, col.darkened(0.04))
+	add_box(band_key, Vector3(base.x, base.y + shop_h * 0.5, base.z), Vector3(w + 0.5, shop_h, d + 0.5), 6.0, true, col.darkened(0.22))
 	_add_collision(Vector3(base.x, base.y + h * 0.5, base.z), Vector3(w, h, d))
 
 	if balconies:
