@@ -77,12 +77,12 @@ func _ready() -> void :
 		root.add_child(fill)
 		_bars[names[i]] = {"label": lab, "fill": fill}
 
-	_obj = _label(root, 22, Color(1.0, 0.88, 0.4, 0.96), Vector2(240, 62))
-	_obj.custom_minimum_size = Vector2(800, 36)
+	_obj = _label(root, 22, Color(1.0, 0.88, 0.4, 0.96), Vector2(40, 76))
+	_obj.custom_minimum_size = Vector2(780, 36)
 	_obj.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_money = _label(root, 19, Color(1.0, 0.88, 0.4, 0.95), Vector2(44, 194))
-	_hint = _label(root, 20, Color(1, 1, 1, 0.9), Vector2(240, 24))
-	_hint.custom_minimum_size = Vector2(800, 30)
+	_hint = _label(root, 20, Color(1, 1, 1, 0.9), Vector2(40, 20))
+	_hint.custom_minimum_size = Vector2(780, 30)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 	_prompt = _label(root, 22, Color(1, 0.95, 0.7, 0.95), Vector2(340, 392))
@@ -125,14 +125,14 @@ func _ready() -> void :
 	_fps_btn.add_theme_font_override("font", _font)
 	_fps_btn.add_theme_font_size_override("font_size", 22)
 	_fps_btn.custom_minimum_size = Vector2(72, 52)
-	_fps_btn.position = Vector2(770, 24)
+	_fps_btn.position = Vector2(854, 24)
 	_fps_btn.text = "FPS"
 	_fps_btn.pressed.connect( func() -> void :
 		show_fps = not show_fps
 		_fps_lbl.visible = show_fps)
 	root.add_child(_fps_btn)
 
-	_fps_lbl = _label(root, 18, Color(1, 1, 1, 0.8), Vector2(560, 690))
+	_fps_lbl = _label(root, 18, Color(1, 1, 1, 0.8), Vector2(560, 668))
 	_fps_lbl.custom_minimum_size = Vector2(160, 24)
 	_fps_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_fps_lbl.text = "-- fps"
