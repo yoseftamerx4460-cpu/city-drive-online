@@ -490,21 +490,29 @@ func _dress_marchetti(ext: Node3D, zc: float) -> void :
 	# window and a service door, so it reads from the side as well as the front
 	for sz in [-1.0, 1.0]:
 		var sz2: float = zc + sz * 7.75
-		_box(ext, Vector3(7.6, 0.62, 0.14), Vector3(76.0, 3.10, sz2), green, false)
-		_box(ext, Vector3(7.7, 0.05, 0.16), Vector3(76.0, 3.44, sz2), gold, false)
-		_box(ext, Vector3(7.7, 0.05, 0.16), Vector3(76.0, 2.76, sz2), gold, false)
-		_box(ext, Vector3(2.9, 1.55, 0.10), Vector3(75.4, 1.45, sz2), Color(0.06, 0.07, 0.06), false)
-		_box(ext, Vector3(2.6, 1.35, 0.06), Vector3(75.4, 1.45, sz2), Color(0.92, 0.66, 0.34), false, 0.45)
-		_box(ext, Vector3(2.6, 0.42, 0.05), Vector3(75.4, 1.88, sz2), Color(0.74, 0.45, 0.20), false, 0.16)
+		_box(ext, Vector3(6.0, 0.62, 0.14), Vector3(84.0, 3.10, sz2), green, false)
+		_box(ext, Vector3(6.1, 0.05, 0.16), Vector3(84.0, 3.44, sz2), gold, false)
+		_box(ext, Vector3(6.1, 0.05, 0.16), Vector3(84.0, 2.76, sz2), gold, false)
+		_box(ext, Vector3(2.9, 1.55, 0.10), Vector3(83.4, 1.45, sz2), Color(0.06, 0.07, 0.06), false)
+		_box(ext, Vector3(2.6, 1.35, 0.06), Vector3(83.4, 1.45, sz2), Color(0.92, 0.66, 0.34), false, 0.45)
+		_box(ext, Vector3(2.6, 0.42, 0.05), Vector3(83.4, 1.88, sz2), Color(0.74, 0.45, 0.20), false, 0.16)
 		for mx2 in [-0.85, 0.0, 0.85]:
-			_box(ext, Vector3(0.08, 1.55, 0.09), Vector3(75.4 + mx2, 1.45, sz2), deep, false)
-		_box(ext, Vector3(1.0, 2.2, 0.12), Vector3(77.6, 1.10, sz2), Color(0.19, 0.12, 0.07), false)
-		_box(ext, Vector3(0.9, 0.12, 0.55), Vector3(77.6, 0.06, sz2), Color(0.55, 0.53, 0.5), false)
-		_text3d(ext, "MARCHETTI", Vector3(76.0, 3.10, sz2 + sz * 0.12), 0.0 if sz > 0.0 else 180.0, 60, Color(0.84, 0.70, 0.32))
+			_box(ext, Vector3(0.08, 1.55, 0.09), Vector3(83.4 + mx2, 1.45, sz2), deep, false)
+		_box(ext, Vector3(1.0, 2.2, 0.12), Vector3(85.6, 1.10, sz2), Color(0.19, 0.12, 0.07), false)
+		_box(ext, Vector3(0.9, 0.12, 0.55), Vector3(85.6, 0.06, sz2), Color(0.55, 0.53, 0.5), false)
+		_text3d(ext, "MARCHETTI", Vector3(84.0, 3.10, sz2 + sz * 0.12), 0.0 if sz > 0.0 else 180.0, 60, Color(0.84, 0.70, 0.32))
 	# the street under the frontage: a granite kerb at the road edge and joint
 	# lines across the paving, so the ground is a street and not a grey plane
 	for jz in range(-7, 8):
 		_box(ext, Vector3(9.8, 0.02, 0.05), Vector3(73.9, 0.215, zc + float(jz) * 1.0), Color(0.36, 0.35, 0.33), false)
+	# the entrance glows: a warm lamp inside the doorway and a spill onto the step
+	var dl: = OmniLight3D.new()
+	dl.position = Vector3(79.0, 1.9, zc)
+	dl.omni_range = 4.6
+	dl.light_energy = 0.85
+	dl.light_color = Color(1.0, 0.80, 0.52)
+	ext.add_child(dl)
+	_box(ext, Vector3(0.06, 1.30, 1.05), Vector3(79.43, 1.62, zc), Color(0.95, 0.80, 0.55), false, 0.30)
 	# warm light coming out of the windows onto the clean pavement
 	for side in [-1.0, 1.0]:
 		var wl: = OmniLight3D.new()
