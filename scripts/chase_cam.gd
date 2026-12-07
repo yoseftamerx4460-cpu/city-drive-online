@@ -31,7 +31,7 @@ var look_applied: = Vector2.ZERO
 
 func apply_look(d: Vector2) -> void :
 	look_applied += d
-	_yaw -= deg_to_rad(d.x * look_sens)
+	_yaw += deg_to_rad(d.x * look_sens)
 	pitch_deg = clampf(pitch_deg + d.y * look_sens, -12.0, 62.0)
 
 func set_interior(on: bool, center: = Vector3.ZERO) -> void :
@@ -53,7 +53,7 @@ func set_interior(on: bool, center: = Vector3.ZERO) -> void :
 		fov_min = 60.0
 		fov_max = 68.0
 	if target != null:
-		_yaw = target.rotation.y
+		_yaw = target.rotation.y + PI
 	snap = true
 
 func set_target(t: Node3D) -> void :
@@ -68,7 +68,7 @@ func set_target(t: Node3D) -> void :
 		fov_min = 60.0
 		fov_max = 68.0
 		if t != null:
-			_yaw = t.rotation.y
+			_yaw = t.rotation.y + PI
 	else:
 		follow_dist = 7.6
 		follow_height = 3.3

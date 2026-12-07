@@ -147,7 +147,10 @@ func _physics_process(delta: float) -> void :
 		if wish.length() > 0.001:
 			wish = wish.normalized()
 
-			var want_yaw: = atan2( - wish.x, - wish.z)
+			# the avatar faces +z at yaw 0 (measured, not assumed): this model is a
+			# glTF import, so forward is +z and not Godot's -z. Getting this wrong
+			# made him walk backwards and read as "the character does not turn".
+			var want_yaw: = atan2(wish.x, wish.z)
 			var turn_speed: = deg_to_rad(lerp(Spec.PED_TURN_WALK, Spec.PED_TURN_SPRINT, clamp((speed_now - 1.0) / 6.0, 0.0, 1.0)))
 			rotation.y = rotate_toward(rotation.y, want_yaw, turn_speed * delta)
 

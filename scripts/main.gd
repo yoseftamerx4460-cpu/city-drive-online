@@ -48,15 +48,18 @@ func _ready() -> void :
 	city = CityScript.new()
 	add_child(city)
 	city.build(Spec.WORLD_SEED)
+	print("LOAD city ms=", Time.get_ticks_msec() - t_env)
 	_place_showroom()
 	var font: Font = load("res://assets/fonts/NotoSansArabic-Regular.ttf")
 	places = PlacesScript.new()
 	places.city = city
 	add_child(places)
 	places.build(font)
+	print("LOAD places ms=", Time.get_ticks_msec() - t_env)
 	props = PropsScript.new()
 	add_child(props)
 	props.build(font, places)
+	print("LOAD props ms=", Time.get_ticks_msec() - t_env)
 	places.props_owner = props
 	props.restore(Story.saved.get("properties", {}))
 	print("boot: environment %d ms, city+places %d ms" % [t_env - t_start, Time.get_ticks_msec() - t_env])
@@ -209,6 +212,10 @@ func _ready() -> void :
 		_run_roomcheck()
 	elif "--findred" in args:
 		_run_findred()
+	elif "--facecheck" in args:
+		_run_facecheck()
+	elif "--movecheck" in args:
+		_run_movecheck()
 	elif "--crowdstreet" in args:
 		await _run_crowdstreet()
 	elif "--playerwalk" in args:
@@ -2581,6 +2588,12 @@ func _run_camtest() -> void :
 func _run_roomcheck() -> void :
 	game_active = true
 	print("ROOMCHECK gun_spots=", places.gun_spots.size())
+	for pr in places.props:
+		var pw: Vector3 = pr["pos"]
+		var pid: String = String(pr["id"])
+		var ppl: String = String(pr["place"])
+		var po: Vector3 = (places.places[ppl] as Dictionary)["origin"]
+		print("PROPW ", pid, " place=", ppl, " pos=", pw, " from_origin=", pw - po)
 	for i in range(mini(4, places.gun_spots.size())):
 		var gs: Dictionary = places.gun_spots[i]
 		print("ROOMCHECK spot id=", gs["id"], " pos=", gs["pos"])
@@ -3397,4 +3410,53 @@ func _run_findred() -> void :
 			if g.has_point(pt) or (alb.r > 0.6 and alb.g < 0.5 and alb.b < 0.4 and maxf(g.size.x, maxf(g.size.y, g.size.z)) > 3.0):
 				print("REDHIT name=", mi.name, " parent=", mi.get_parent().name, " pscript=", mi.get_parent().get_script().resource_path if mi.get_parent().get_script() != null else "-", " size=", g.size, " pos=", g.position, " alb=", alb, " tex=", texn)
 	print("FINDRED done meshes=", seen)
+	get_tree().quit()
+
+
+func _run_facecheck() -> void :
+	game_active = true
+	hud.visible = false
+	_hide_canvas(get_tree().root)
+	for k in range(6):
+		await get_tree().process_frame
+	player.global_position = Vector3(60.0, 0.3, -348.0)
+	player.rotation.y = 0.0
+	for k in range(6):
+		await get_tree().process_frame
+	var c: = Camera3D.new()
+	c.far = 200.0
+	c.fov = 45.0
+	add_child(c)
+	c.global_position = player.global_position + Vector3(0.0, 1.1, 5.0)
+	c.look_at(player.global_position + Vector3(0.0, 1.0, 0.0), Vector3.UP)
+	c.current = true
+	for k in range(6):
+		await get_tree().process_frame
+	RenderingServer.force_draw(false)
+	await get_tree().process_frame
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/face_zero.png")
+	print("FACECHECK camera at +z looking -z, player yaw 0")
+	get_tree().quit()
+
+
+func _run_movecheck() -> void :
+	game_active = true
+	hud.visible = false
+	for k in range(8):
+		await get_tree().process_frame
+	player.global_position = Vector3(60.0, 0.3, -348.0)
+	player.rotation.y = 0.0
+	await get_tree().process_frame
+	var t0: = Time.get_ticks_msec()
+	Input.action_press("accelerate")
+	for k in range(40):
+		await get_tree().physics_frame
+	var p1: = player.global_position
+	Input.action_release("accelerate")
+	print("MOVECHECK forward 40 physics frames from (60,0.3,-348) to ", p1, " in ", Time.get_ticks_msec() - t0, " ms")
+	print("MOVECHECK player yaw now ", rad_to_deg(player.rotation.y), " cam yaw ", rad_to_deg(cam._yaw), " cam pos ", cam.global_position)
+	await _frames(4)
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/move_forward.png")
 	get_tree().quit()
