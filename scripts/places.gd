@@ -724,7 +724,7 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 		"cafe":
 			floor_tex = "paving"
 			floor_uv = 0.45
-			floor_tint = Color(0.95, 0.9, 0.84)
+			floor_tint = Color(0.66, 0.54, 0.43)
 			wall_tint = Color(0.94, 0.9, 0.84)
 			wains = "mg:RedBrick"
 			wains_tint = Color(0.92, 0.88, 0.86)
@@ -894,7 +894,7 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			_prop(r, id, "box", Vector3(0.0, 1.05, -3.4), Color(1.0, 0.85, 0.2), 1.0, "prop_box")
 		"vipers":
 			# dark ceiling: the only light in here is one pendant over the middle
-			_tbox(r, Vector3(ROOM_X - 0.1, 0.08, ROOM_Z - 0.1), Vector3(0, ROOM_H - 0.06, 0), "mg:Concrete", 0.2, Color(0.22, 0.2, 0.24))
+			_tbox(r, Vector3(ROOM_X - 0.1, 0.08, ROOM_Z - 0.1), Vector3(0, ROOM_H - 0.06, 0), "mg:Concrete", 0.2, Color(0.40, 0.37, 0.40))
 			_box(r, Vector3(0.04, 0.55, 0.04), Vector3(0, ROOM_H - 0.30, 1.2), Color(0.12, 0.12, 0.13), false)
 			var shade: = CylinderMesh.new()
 			shade.top_radius = 0.08
