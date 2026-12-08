@@ -200,3 +200,17 @@ Built on a branch off 96ae6a1. Not exported, not merged, tag untouched.
   repo. Before the asset commit the same restore produced a placeholder.
 - **Rule:** any new file under `assets/` needs `git add -f`. A backup is only
   proven by cloning it, importing it and looking at a frame.
+
+### Follow-up: .gitignore (Dec 8, 05:01)
+
+`assets/` is no longer ignored. `.gitignore` now holds `.godot/` alone, and
+every file under `assets/` (1,164 of them) is tracked, so a clean clone
+carries the whole art set. Committed on `ship-src-51d4wttK` as `75c31eb`,
+merged into `scrap-kings` as `41521d5`.
+
+Restored again from the new bundle: clone tree `2eaa7293...` matches
+`ship-src-51d4wttK`, 1,164 asset files present, import 0 errors, boot clean.
+No re-render: the frame from the previous restore already proved the Camper.
+
+The asset-less artifacts from 04:51 and 04:55 are retired - they were proven
+incomplete and a copy of them is a trap.
