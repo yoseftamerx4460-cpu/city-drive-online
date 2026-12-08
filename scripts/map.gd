@@ -7,6 +7,7 @@ extends CanvasLayer
 var city: Node3D
 var player: Node3D
 var places: Node3D
+var hud: CanvasLayer
 var full: = false
 
 var _c: Control
@@ -66,6 +67,10 @@ func _on_gui(e: InputEvent) -> void :
 	if (e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed):
 		full = not full
 		_place()
+		# the full map owns the whole screen: a speed readout, the stat bars or
+		# the action buttons over it is a defect, not a look
+		if hud != null:
+			hud.visible = not full
 
 func _process(d: float) -> void :
 	visible = player != null and not places.inside()
@@ -111,6 +116,22 @@ func _full_xy(p: Vector3, scale: float) -> Vector2:
 	var org: Vector2 = city.map_origin()
 	return Vector2((p.x + org.x) * scale, (p.z + org.y) * scale)
 
+func _district_col(key: String) -> Color:
+	match key:
+		"dist_res":
+			return Color("#C8A16E")
+		"dist_down":
+			return Color("#6E86A8")
+		"dist_old":
+			return Color("#C98F6A")
+		"dist_com":
+			return Color("#9DB6C9")
+		"dist_park":
+			return Color("#8FCB7A")
+		"dist_river":
+			return Color("#7FC4E8")
+	return C_INK
+
 func _place_kind(id: String) -> Color:
 	match id:
 		"shop":
@@ -123,6 +144,12 @@ func _place_kind(id: String) -> Color:
 			return C_SHOWROOM
 		"apartment":
 			return Color("#8A5A3C")
+		"vipers":
+			return Color("#6B4FA8")
+		"marchetti":
+			return Color("#2F6B3A")
+		"scrap":
+			return Color("#D9821F")
 	return C_INK
 
 func _draw_map() -> void :
@@ -265,9 +292,19 @@ func _draw_full(sz: Vector2) -> void :
 			if not mr.has_point(dp):
 				continue
 			var nm: = Locale.t(String(d["key"]))
-			var nw: = _font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, - 1, 17).x
-			_c.draw_rect(Rect2(dp - Vector2(nw * 0.5 + 7.0, 12.0), Vector2(nw + 14.0, 22.0)), Color(0.96, 0.94, 0.89, 0.88), true)
-			_c.draw_string(_font, dp + Vector2( - nw * 0.5, 4.0), nm, HORIZONTAL_ALIGNMENT_LEFT, - 1, 17, C_INK)
+			var fsz: = 16
+			var nw: = _font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, - 1, fsz).x
+			# a chip, not a word laid on the map: shadow, fill, a real border, the
+			# district's own colour as a swatch, and the name set inside it
+			var padx: = 9.0
+			var hh: = 26.0
+			var cw2: = nw + padx * 2.0 + 13.0
+			var cr: = Rect2(dp - Vector2(cw2 * 0.5, hh * 0.5), Vector2(cw2, hh))
+			_c.draw_rect(Rect2(cr.position + Vector2(0.0, 2.0), cr.size), Color(0.10, 0.10, 0.09, 0.20), true)
+			_c.draw_rect(cr, Color(0.985, 0.972, 0.945, 0.97), true)
+			_c.draw_rect(cr, Color(0.18, 0.18, 0.17, 0.55), false, 1.0)
+			_c.draw_circle(Vector2(cr.position.x + padx, cr.get_center().y), 4.2, _district_col(String(d["key"])))
+			_c.draw_string(_font, Vector2(cr.position.x + padx + 8.0, cr.get_center().y + fsz * 0.36), nm, HORIZONTAL_ALIGNMENT_LEFT, - 1, fsz, C_INK)
 
 	var car3: Node3D = player.car if "car" in player and player.car != null else null
 	if car3 != null:

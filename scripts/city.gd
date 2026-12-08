@@ -1235,8 +1235,17 @@ func paint_map(img: Image, tex_size: int) -> void :
 			continue
 		var fx: = int((fr.position.x + org.x) * ppm)
 		var fz: = int((fr.position.y + org.y) * ppm)
-		var dm: = land.lerp(cols[String(f["d"])], 0.18).darkened(0.15)
-		img.fill_rect(Rect2i(fx, fz, maxi(2, int(fr.size.x * ppm)), maxi(2, int(fr.size.y * ppm))), dm)
+		# the built mass has to sit well clear of the land at corner scale, so it
+		# is a real mid tone with its own edge, not a faint wash of the block tint
+		var dm: = land.lerp(cols[String(f["d"])], 0.22).darkened(0.34)
+		var fw: = maxi(2, int(fr.size.x * ppm))
+		var fh: = maxi(2, int(fr.size.y * ppm))
+		img.fill_rect(Rect2i(fx, fz, fw, fh), dm)
+		var ec: = dm.darkened(0.42)
+		img.fill_rect(Rect2i(fx, fz, fw, 1), ec)
+		img.fill_rect(Rect2i(fx, fz + fh - 1, fw, 1), ec)
+		img.fill_rect(Rect2i(fx, fz, 1, fh), ec)
+		img.fill_rect(Rect2i(fx + fw - 1, fz, 1, fh), ec)
 
 	# break that mass up: two jittered alleys and a courtyard per block, so a
 	# block reads as a dozen buildings with gaps rather than one square tile

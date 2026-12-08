@@ -139,6 +139,7 @@ func _ready() -> void :
 	boot.step("map")
 	map.player = player
 	map.places = places
+	map.hud = hud
 	intro = IntroScript.new()
 	add_child(intro)
 
@@ -2032,6 +2033,45 @@ func _run_perfcheck() -> void :
 				mi9.visible = false
 				hb += 1
 		print("HIDEMESH big hid=", hb)
+	if "yardinfo" in args2:
+		var yc: = Vector2(0.0, -360.0)
+		var hist: = {}
+		var near: = 0
+		for n in find_children("*", "GeometryInstance3D", true, false):
+			var gi: = n as GeometryInstance3D
+			if not gi.is_visible_in_tree():
+				continue
+			var gp2: Vector3 = gi.global_position
+			if Vector2(gp2.x, gp2.z).distance_to(yc) > 52.0:
+				continue
+			near += 1
+			var k: String = String(gi.get_class())
+			if gi is Label3D:
+				k = "label"
+			elif gi is MeshInstance3D:
+				var mm: Mesh = (gi as MeshInstance3D).mesh
+				if mm == null:
+					k = "mesh:null"
+				elif String(gi.name).begins_with("Merged"):
+					k = "merged"
+				elif mm is PrimitiveMesh:
+					k = "prim:" + String(mm.get_class())
+				else:
+					k = "other:" + String(mm.get_class())
+			hist[k] = int(hist.get(k, 0)) + 1
+		print("YARDINFO near=", near, " hist=", hist)
+		var mg: = []
+		var mgvis: = 0
+		var allmesh: = 0
+		for n3 in find_children("*", "MeshInstance3D", true, false):
+			var m3: = n3 as MeshInstance3D
+			allmesh += 1
+			if String(m3.name).begins_with("Merged"):
+				mg.append(String(m3.name) + ":" + ("null" if m3.mesh == null else str(m3.mesh.get_surface_count())) + ":" + str(m3.is_visible_in_tree()))
+				if m3.is_visible_in_tree():
+					mgvis += 1
+		print("YARDINFO merged_nodes=", mg.size(), " visible=", mgvis, " all_meshinst=", allmesh)
+		print("YARDINFO merged_list=", mg.slice(0, 12))
 	if "hideall" in args2:
 		var hn2: = 0
 		for nn in find_children("*", "MeshInstance3D", true, false):
@@ -2896,6 +2936,13 @@ func _run_lodshot() -> void :
 func _run_mapshot() -> void :
 	DirAccess.make_dir_recursive_absolute("/tmp/shots6")
 	game_active = true
+	_control_frame = Engine.get_process_frames()
+	# the boot splash owns the frame for the first seconds: a capture taken
+	# before it closes is a picture of the splash, not of the map
+	var tries: = 0
+	while not _boot_closed and tries < 1200:
+		await _frames(1)
+		tries += 1
 	hud.visible = true
 	map.visible = true
 	player.global_position = Vector3(60, 0.2, -348)

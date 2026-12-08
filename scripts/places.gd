@@ -93,6 +93,8 @@ func build(font_in: Font) -> void :
 	var idx: = 0
 	for d in defs:
 		if d.get("yard", false):
+			if "noyard" in OS.get_cmdline_user_args():
+				continue
 			var yl: Dictionary = city.lot_of(String(d["lot"]))
 			if not yl.is_empty():
 				var yc: Vector3 = city.lot_center(int(yl["i"]), int(yl["j"]))
@@ -1426,9 +1428,10 @@ func _build_yard(c: Vector3, col: Color, key: String, id: String) -> void :
 				_box(self, Vector3(0.7, 0.55, 0.2), Vector3(c.x + cq.x + wx, 0.3, c.z + cq.y + wz), dark, false)
 	_box(self, Vector3(1.2, 0.6, 1.0), Vector3(c.x - 3.6, 0.35, c.z - 21.0), steel, false)
 	# the crew, in their colours, where a crew actually stands
-	_gang_member(self, Vector3(c.x - H + 4.0, 0.0, c.z + 8.5), deg_to_rad(90.0), yellow)
-	_gang_member(self, Vector3(c.x - H + 6.5, 0.0, c.z - 6.0), deg_to_rad(70.0), orange)
-	_gang_member(self, Vector3(c.x + 16.0, 0.0, c.z - 14.0), deg_to_rad(-40.0), yellow)
+	if not ("noyardcrew" in OS.get_cmdline_user_args()):
+		_gang_member(self, Vector3(c.x - H + 4.0, 0.0, c.z + 8.5), deg_to_rad(90.0), yellow)
+		_gang_member(self, Vector3(c.x - H + 6.5, 0.0, c.z - 6.0), deg_to_rad(70.0), orange)
+		_gang_member(self, Vector3(c.x + 16.0, 0.0, c.z - 14.0), deg_to_rad(-40.0), yellow)
 	places[id] = {"origin": c + Vector3(0.0, 0.14, 0.0), "label": key, "ext_door": c + Vector3( - H + 1.6, 0.2, 0.0)}
 
 func _prop(parent: Node3D, place: String, id: String, local: Vector3, _col: Color, _glow: float, key: String) -> void :
