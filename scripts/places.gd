@@ -30,6 +30,9 @@ const WeaponRegScript = preload("res://scripts/weapon_registry.gd")
 const ROOM_X: = 12.0
 const ROOM_Z: = 10.0
 const ROOM_H: = 3.2
+# the block sidewalks are drawn with their top at 0.22, above a room floor, so a
+# room is set this far up and its entry points move with it
+const ROOM_LIFT: = 0.30
 const IY: = 500.0
 
 func _m(c: Color, emissive: = 0.0) -> StandardMaterial3D:
@@ -218,10 +221,10 @@ func build(font_in: Font) -> void :
 		# doorway, so going in is a step through it, never a screen change.
 		doors.append({"place": String(d["id"]), "inside": false, 
 			"pos": Vector3(78.9 + ox, 0.2, zc + oz), 
-			"dest": Vector3(origin.x - 3.6, 0.25, origin.z), "yaw": - PI * 0.5, 
+			"dest": Vector3(origin.x - 3.6, 0.25 + ROOM_LIFT, origin.z), "yaw": - PI * 0.5, 
 			"gang": bool(d.get("gang", false)), "leaf": leaf_pivot})
 		doors.append({"place": String(d["id"]), "inside": true, 
-			"pos": Vector3(origin.x - 4.3, 0.2, origin.z), 
+			"pos": Vector3(origin.x - 4.3, 0.2 + ROOM_LIFT, origin.z), 
 			"dest": Vector3(78.9 + ox - 1.4, 0.2, zc + oz), "yaw": PI * 0.5, 
 			"gang": bool(d.get("gang", false)), "leaf": leaf_pivot})
 		_build_room(d["id"], origin, d["col"], - PI * 0.5)
@@ -673,7 +676,7 @@ var rooms: = {}
 func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 	var r: = Node3D.new()
 	rooms[id] = r
-	r.position = o
+	r.position = o + Vector3(0.0, ROOM_LIFT, 0.0)
 	r.rotation.y = yaw
 	add_child(r)
 	var hx: = ROOM_X * 0.5
@@ -697,13 +700,14 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 		"garage":
 			floor_tex = "mg:Concrete_Asphalt"
 			floor_uv = 0.3
+			floor_tint = Color(0.36, 0.35, 0.34)
 			wall_tex = "mg:Concrete"
 			wall_uv = 0.28
-			wall_tint = Color(0.82, 0.82, 0.84)
+			wall_tint = Color(0.60, 0.58, 0.56)
 		"vipers":
 			floor_tex = "mg:Concrete"
 			floor_uv = 0.34
-			floor_tint = Color(0.62, 0.58, 0.56)
+			floor_tint = Color(0.44, 0.42, 0.40)
 			wall_tint = Color(0.5, 0.45, 0.42)
 			wains = "mg:RedBrick"
 			wains_tint = Color(0.72, 0.66, 0.64)
@@ -740,6 +744,16 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			var fsv: float = 1.0 + 0.055 * float(((fsx * 7 + fsz * 13) % 5) - 2)
 			var fscol: Color = Color(floor_tint.r * fsv, floor_tint.g * fsv, floor_tint.b * fsv)
 			_box(r, Vector3(fsw - 0.03, 0.06, fsd - 0.03), Vector3( - (ROOM_X + 0.6) * 0.5 + fsw * (float(fsx) + 0.5), - 0.02, - (ROOM_Z + 0.6) * 0.5 + fsd * (float(fsz) + 0.5)), fscol, false)
+	# the floor needs a collider of its own: the room stands above the city ground,
+	# so without this he walks through the slabs and stands on the street below them
+	var fsb: = StaticBody3D.new()
+	var fcs: = CollisionShape3D.new()
+	var fsh: = BoxShape3D.new()
+	fsh.size = Vector3(ROOM_X + 0.6, 0.2, ROOM_Z + 0.6)
+	fcs.shape = fsh
+	fcs.position = Vector3(0.0, - 0.09, 0.0)
+	fsb.add_child(fcs)
+	r.add_child(fsb)
 	_box(r, Vector3(ROOM_X + 0.6, 0.3, ROOM_Z + 0.6), Vector3(0, ROOM_H + 0.15, 0), Color(0.9, 0.89, 0.86))
 	_tbox(r, Vector3(ROOM_X + 0.6, ROOM_H, 0.3), Vector3(0, ROOM_H * 0.5, - hz - 0.15), wall_tex, wall_uv, wall_tint)
 	# the front wall of the room is the wall the doorway opens through, so it is
@@ -871,15 +885,33 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 				_box(r, Vector3(0.52, 0.12, 0.52), Vector3(lx, 0.06, 1.2), Color(0.3, 0.31, 0.34), false)
 			_tbox(r, Vector3(4.9, 0.14, 1.6), Vector3(0.0, 1.6, 1.2), "metal", 1.0, Color(0.75, 0.77, 0.8))
 			_box(r, Vector3(5.4, 0.12, 0.2), Vector3(0.0, 2.54, 1.2), Color(0.5, 0.52, 0.55), false)
-			_tbox(r, Vector3(4.1, 0.62, 1.72), Vector3(0.0, 2.05, 1.2), "paint", 0.9, Color(0.52, 0.14, 0.13))
-			_tbox(r, Vector3(2.1, 0.5, 1.5), Vector3(-0.2, 2.58, 1.2), "paint", 1.2, Color(0.48, 0.13, 0.12))
-			_box(r, Vector3(1.9, 0.32, 1.54), Vector3(-0.2, 2.62, 1.2), Color(0.10, 0.13, 0.15), false)
-			_box(r, Vector3(0.9, 0.26, 0.05), Vector3(1.4, 2.05, 2.08), Color(0.92, 0.9, 0.62), false, 0.5)
-			_box(r, Vector3(0.9, 0.26, 0.05), Vector3(1.4, 2.05, 0.32), Color(0.92, 0.9, 0.62), false, 0.5)
-			for wx in [-1.35, 1.35]:
-				for wz in [0.42, 1.98]:
-					var wh: = _disc(r, 0.36, 0.2, Vector3(wx, 2.0, wz), Color(0.1, 0.1, 0.11))
+			# a car, not a box: wheels first, then the body built above the axle line so
+			# they stay visible, a bonnet and a boot lower than the cabin, glass set
+			# into the cabin, lamps at both ends. The lift deck is at 1.67.
+			var body_c: = Color(0.46, 0.13, 0.12)
+			var body_d: = Color(0.32, 0.09, 0.08)
+			var glass_c: = Color(0.12, 0.15, 0.18)
+			var deck: float = 1.67
+			for wx2 in [-1.30, 1.30]:
+				for wz3 in [0.52, 1.88]:
+					var wh: = _disc(r, 0.33, 0.22, Vector3(wx2, deck + 0.33, wz3), Color(0.09, 0.09, 0.10))
 					wh.rotation.x = PI * 0.5
+					var hub: = _disc(r, 0.14, 0.04, Vector3(wx2, deck + 0.33, wz3 + (0.12 if wz3 < 1.2 else - 0.12)), Color(0.58, 0.60, 0.63))
+					hub.rotation.x = PI * 0.5
+			_tbox(r, Vector3(3.90, 0.10, 1.46), Vector3(0.0, deck + 0.48, 1.2), "paint", 1.1, body_d)
+			_tbox(r, Vector3(4.00, 0.34, 1.70), Vector3(0.0, deck + 0.70, 1.2), "paint", 1.2, body_c)
+			_tbox(r, Vector3(1.25, 0.14, 1.62), Vector3(1.32, deck + 0.94, 1.2), "paint", 1.4, body_c.lightened(0.07))
+			_tbox(r, Vector3(1.10, 0.16, 1.62), Vector3( - 1.42, deck + 0.95, 1.2), "paint", 1.4, body_c.darkened(0.05))
+			_tbox(r, Vector3(1.90, 0.44, 1.52), Vector3( - 0.12, deck + 1.09, 1.2), "paint", 1.4, body_c)
+			for wz2 in [0.45, 1.95]:
+				_box(r, Vector3(1.58, 0.30, 0.04), Vector3( - 0.12, deck + 1.11, wz2), glass_c, false)
+			_box(r, Vector3(0.04, 0.28, 1.28), Vector3(0.84, deck + 1.11, 1.2), glass_c, false)
+			_box(r, Vector3(0.04, 0.26, 1.28), Vector3( - 1.08, deck + 1.11, 1.2), glass_c, false)
+			_tbox(r, Vector3(1.70, 0.07, 1.44), Vector3( - 0.12, deck + 1.34, 1.2), "paint", 1.6, body_c.lightened(0.10))
+			for lz in [0.60, 1.80]:
+				_box(r, Vector3(0.06, 0.15, 0.32), Vector3(1.99, deck + 0.72, lz), Color(0.92, 0.90, 0.62), false, 0.6)
+				_box(r, Vector3(0.06, 0.13, 0.28), Vector3( - 1.99, deck + 0.74, lz), Color(0.62, 0.10, 0.10), false)
+			_box(r, Vector3(0.04, 0.15, 0.42), Vector3( - 2.01, deck + 0.56, 1.2), Color(0.90, 0.90, 0.88), false)
 			# a second tyre stack, and parts on the wall by the bench
 			for ty2 in range(6):
 				_disc(r, 0.33, 0.21, Vector3(-4.3, 0.11 + ty2 * 0.22, -1.6), Color(0.11, 0.11, 0.12))
@@ -914,7 +946,11 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			bmi.position = Vector3(0, ROOM_H - 0.70, 1.2)
 			r.add_child(bmi)
 			# the counter is a barricade now: panelled front, metal top, cash on it
-			_tbox(r, Vector3(6.4, 0.98, 0.9), Vector3(0.0, 0.49, -2.6), "shopfront", 0.7, Color(0.56, 0.34, 0.68))
+			_tbox(r, Vector3(6.4, 0.98, 0.9), Vector3(0.0, 0.49, -2.6), "shopfront", 0.7, Color(0.44, 0.26, 0.56))
+			_box(r, Vector3(6.4, 0.10, 0.92), Vector3(0.0, 0.05, -2.6), Color(0.15, 0.13, 0.17), false)
+			for px5 in [-2.4, -1.2, 0.0, 1.2, 2.4]:
+				_box(r, Vector3(1.02, 0.62, 0.04), Vector3(px5, 0.52, -2.14), Color(0.33, 0.18, 0.43), false)
+				_box(r, Vector3(1.02, 0.05, 0.06), Vector3(px5, 0.86, -2.13), Color(0.58, 0.50, 0.64), false)
 			_tbox(r, Vector3(6.5, 0.07, 1.0), Vector3(0.0, 1.01, -2.6), "metal", 0.9, Color(0.72, 0.72, 0.74))
 			_box(r, Vector3(6.2, 0.08, 0.06), Vector3(0.0, 0.94, -2.14), Color(0.5, 0.42, 0.55), false)
 			_tbox(r, Vector3(6.3, 0.14, 0.06), Vector3(0.0, 0.10, -2.14), "metal", 1.0, Color(0.4, 0.4, 0.42), false)
@@ -1151,6 +1187,10 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			_box(r, Vector3(0.04, 0.3, 0.04), Vector3(2.52, 1.15, -3.98), Color(0.7, 0.7, 0.72), false)
 			for tz in range(4):
 				_disc(r, 0.05, 0.08, Vector3(3.4 + float(tz) * 0.14, 1.05, -4.2), Color(0.95, 0.94, 0.9))
+			_box(r, Vector3(0.90, 0.05, 0.55), Vector3(2.1, 1.02, -4.2), Color(0.30, 0.31, 0.33), false)
+			_box(r, Vector3(0.20, 0.10, 0.20), Vector3(1.85, 1.06, -4.05), Color(0.86, 0.87, 0.89), false)
+			_box(r, Vector3(0.20, 0.10, 0.20), Vector3(2.35, 1.06, -4.05), Color(0.86, 0.87, 0.89), false)
+			_box(r, Vector3(0.84, 0.05, 0.05), Vector3(2.1, 1.32, -3.97), Color(0.74, 0.76, 0.80), false)
 			# tables: top, column, base
 			for tp in [Vector2(-3.5, -1.5), Vector2(-3.5, 1.0), Vector2(0.5, 1.0)]:
 				_disc(r, 0.52, 0.06, Vector3(tp.x, 0.74, tp.y), Color(0.55, 0.38, 0.24))
@@ -1175,11 +1215,21 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 					_box(r, Vector3(0.42, 0.5, 0.06), Vector3(cx2 + off.x * 0.46, 0.7, cz2 + off.y * 0.46), Color(0.45, 0.3, 0.2), false)
 			# menu board with lines of text, a clock, a poster
 			_board(r, Vector3(3.0, 2.35, -4.9), Vector3(2.2, 0.95, 0.06), "paint", 1.0, Color(0.16, 0.14, 0.13), 0.0, 4)
+			var menu: = [["قهوة", "١٠"], ["شاي", "٥"], ["عصير", "١٥"], ["ساندوتش", "٢٥"]]
+			for mi2 in range(menu.size()):
+				var mrow: Array = menu[mi2]
+				_text3d(r, String(mrow[0]), Vector3(2.42, 2.64 - float(mi2) * 0.20, -4.84), 0.0, 34, Color(0.96, 0.94, 0.86))
+				_text3d(r, String(mrow[1]) + " ج", Vector3(3.52, 2.64 - float(mi2) * 0.20, -4.84), 0.0, 34, Color(0.96, 0.94, 0.86))
 			_clock(r, Vector3(-1.4, 2.5, -4.9))
-			_board(r, Vector3(-3.6, 2.1, -4.9), Vector3(1.0, 0.7, 0.06), "mg:RedBrick", 1.4, Color(0.9, 0.85, 0.8), 0.0, 2)
+			_box(r, Vector3(1.10, 0.80, 0.05), Vector3(-3.6, 2.1, -4.92), Color(0.22, 0.17, 0.12), false)
+			_tbox(r, Vector3(0.96, 0.66, 0.03), Vector3(-3.6, 2.1, -4.88), "mg:Ornaments", 1.2, Color(0.86, 0.66, 0.46), false)
 			for pl in [Vector2(-5.3, -4.4), Vector2(-5.3, 4.2)]:
-				_box(r, Vector3(0.5, 0.5, 0.5), Vector3(pl.x, 0.25, pl.y), Color(0.45, 0.3, 0.2), false)
-				_box(r, Vector3(0.9, 0.9, 0.9), Vector3(pl.x, 0.95, pl.y), Color(0.28, 0.5, 0.26), false)
+				_box(r, Vector3(0.42, 0.50, 0.42), Vector3(pl.x, 0.25, pl.y), Color(0.40, 0.26, 0.17), false)
+				_box(r, Vector3(0.46, 0.06, 0.46), Vector3(pl.x, 0.52, pl.y), Color(0.34, 0.21, 0.13), false)
+				for lf in range(4):
+					var fa: float = TAU * 0.25 * float(lf)
+					_box(r, Vector3(0.28, 0.32, 0.28), Vector3(pl.x + cos(fa) * 0.15, 0.72 + 0.09 * float(lf % 2), pl.y + sin(fa) * 0.15), Color(0.24, 0.44, 0.22).lightened(0.05 * float(lf % 3)), false)
+				_box(r, Vector3(0.22, 0.26, 0.22), Vector3(pl.x, 1.00, pl.y), Color(0.30, 0.50, 0.26), false)
 			for px4 in [1.4, 3.0, 4.6]:
 				_pendant(r, Vector3(px4, ROOM_H - 0.7, -3.7), 2.3)
 			_npc(r, id, "waiter", Vector3(3.0, 0.0, -3.4), Color(0.92, 0.92, 0.9), "prop_waiter")
@@ -1772,7 +1822,7 @@ func _teleport(d: Dictionary) -> void :
 	current = String(d["place"]) if not bool(d["inside"]) else ""
 	if cam != null:
 		if current != "":
-			cam.set_interior(true, (places[current] as Dictionary)["origin"])
+			cam.set_interior(true, (places[current] as Dictionary)["origin"] + Vector3(0.0, ROOM_LIFT, 0.0))
 		else:
 			cam.set_interior(false)
 
@@ -1780,7 +1830,7 @@ func enter_instant(place_id: String) -> void :
 	if not places.has(place_id):
 		return
 	var o: Vector3 = (places[place_id] as Dictionary)["origin"]
-	player.global_position = Vector3(o.x + 1.0, 0.25, o.z)
+	player.global_position = Vector3(o.x + 1.0, 0.25 + ROOM_LIFT, o.z)
 	player.rotation.y = - PI * 0.5
 	current = place_id
 
