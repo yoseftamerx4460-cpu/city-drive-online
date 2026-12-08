@@ -176,3 +176,27 @@ Built on a branch off 96ae6a1. Not exported, not merged, tag untouched.
 - Not in the archive: the Godot binary (`~/godot/Godot_v4.7.2-stable_linux.x86_64`),
   the Android SDK and the export templates. Source is recoverable; the
   toolchain is not.
+
+## The shipped source was incomplete (found Dec 8, 05:00)
+
+- **Root cause:** `.gitignore` lists `assets/`, and only 169 of the 1,164 files
+  under `assets/` had ever been force-added. `camper.glb` - the player - plus
+  `crowd_man.glb` and 990 other files existed only in the working tree and the
+  editor's import cache. `git archive` and `git bundle` both faithfully
+  reproduced a source that could not rebuild the game: a clean clone loaded
+  the blocky fallback character instead of the Camper.
+- **Fix:** branch `ship-src-51d4wttK` off `96ae6a1`, commit `ba3f5b1` tracks
+  every missing file under `assets/` (995 files, 88.75 MB). Merged into
+  `scrap-kings` as `19ae456`. The tag still points at `96ae6a1` and is still
+  incomplete on its own: the shipped source is `ship-src-51d4wttK`.
+- **Verified artifacts** in `/downloads/backups/`:
+  - `citygame-dec2-all-20261208-0457.bundle` - 2,040,286,561 bytes, sha256
+    `1b642bb2...ce01070b`, all refs, complete history.
+  - `citygame-ship-src-20261208-0457.tar.gz` - 448,640,187 bytes, sha256
+    `ac6c9eae...35a8aee5`, the shipped source tree.
+- **Restore proof:** cloned from the bundle, `ship-src-51d4wttK` tree
+  `c6eef2cf...` matches the branch exactly, import 0 errors, boots, and the
+  start frame shows the Camper in the plaid shirt - the same man as the real
+  repo. Before the asset commit the same restore produced a placeholder.
+- **Rule:** any new file under `assets/` needs `git add -f`. A backup is only
+  proven by cloning it, importing it and looking at a frame.
