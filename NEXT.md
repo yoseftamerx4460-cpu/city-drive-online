@@ -149,9 +149,16 @@ Built on a branch off 96ae6a1. Not exported, not merged, tag untouched.
 
 - The repo has **no git remote**. The only copies live on this workspace
   filesystem. `/downloads/backups/` holds tar.gz archives of the working tree.
-- `git bundle create` on this repo **fails**: `pack-objects died of signal 9`
-  (out of memory packing a 1.9G .git). Use `git archive` instead:
-  `git archive --format=tar.gz -o OUT.tar.gz ship-candidate-51d4wttK`.
+- `git bundle create` **OOMs by default** on this repo: `pack-objects died of
+  signal 9` packing a 1.9G .git. It works with delta compression off:
+  `git -c pack.window=0 -c pack.threads=1 -c pack.windowMemory=16m bundle create
+  OUT.bundle ship-candidate-51d4wttK` (74 s, 1.97G, complete history). The
+  smaller alternative is `git archive --format=tar.gz -o OUT.tar.gz
+  ship-candidate-51d4wttK` (374 MB, tree only, no history).
+- Verified bundle: `/downloads/backups/citygame-dec2-51d4wttK.bundle`,
+  1,969,494,938 bytes, sha256 3e263ea1...a386ec7a. `git bundle verify` says
+  okay and records a complete history; cloned from it, HEAD is 96ae6a1, tree
+  `dda80cf7...`, tag present, import clean, boots, renders the start frame.
 - Verified archive: `/downloads/backups/citygame-51d4wttK-20261208-0451.tar.gz`,
   374,332,659 bytes, sha256 584b6350...f57454, 258 tracked files. It carries
   `project.godot`, `export_presets.cfg` and the signing keystore
