@@ -144,3 +144,28 @@ Built on a branch off 96ae6a1. Not exported, not merged, tag untouched.
   the boot to close, exactly like `--marchettishot`, or it captures the splash.
 - Not measured: the yard's draw-call and triangle cost. Measure it on the
   branch before it ever ships.
+
+## Source backup and restore (Dec 8, 04:50)
+
+- The repo has **no git remote**. The only copies live on this workspace
+  filesystem. `/downloads/backups/` holds tar.gz archives of the working tree.
+- `git bundle create` on this repo **fails**: `pack-objects died of signal 9`
+  (out of memory packing a 1.9G .git). Use `git archive` instead:
+  `git archive --format=tar.gz -o OUT.tar.gz ship-candidate-51d4wttK`.
+- Verified archive: `/downloads/backups/citygame-51d4wttK-20261208-0451.tar.gz`,
+  374,332,659 bytes, sha256 584b6350...f57454, 258 tracked files. It carries
+  `project.godot`, `export_presets.cfg` and the signing keystore
+  (`build/keys/citydrive.keystore`).
+- **Restore proof:** extracted into a clean directory, `git add -Af` +
+  `git write-tree` gives tree `dda80cf733fa0a6496f881b2b6fe141e41a905fd`,
+  identical to `ship-candidate-51d4wttK^{tree}`. Note `git add -A` without
+  `-f` under-reports: `.gitignore` lists `assets/`, and the assets are
+  force-added to git.
+- **A restored copy does not boot until it is imported once.** Run
+  `godot --headless --path . --import` first; `class_name` globals live in
+  `.godot/global_script_class_cache.cfg`, which is gitignored, so a fresh copy
+  throws "Identifier ... not declared" parse errors until the cache exists.
+  After the import, the restored copy boots clean and renders the start frame.
+- Not in the archive: the Godot binary (`~/godot/Godot_v4.7.2-stable_linux.x86_64`),
+  the Android SDK and the export templates. Source is recoverable; the
+  toolchain is not.
