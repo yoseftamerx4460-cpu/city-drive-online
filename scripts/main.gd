@@ -83,7 +83,8 @@ func _ready() -> void :
 	add_child(places)
 	places.build(font)
 	if not ("--nomerge" in OS.get_cmdline_user_args()):
-		places.merge_static_boxes()
+		if not ("nomerge" in OS.get_cmdline_user_args()):
+			places.merge_static_boxes()
 		places.merge_static_surfaces()
 	print("LOAD places ms=", Time.get_ticks_msec() - t_env)
 	boot.step("places")
@@ -3090,8 +3091,11 @@ func _run_placeshot() -> void :
 		var ab: AABB = m2.mesh.get_aabb()
 		var gs: Vector3 = m2.global_transform.basis.get_scale() * ab.size
 		var gp2: Vector3 = m2.global_position
-		if absf(gp2.x - o.x) < 9.0 and absf(gp2.z - o.z) < 9.0 and gs.y < 0.7:
-			print("FLAT ", m2.name, " size=", gs, " at=", gp2, " yaw=", m2.rotation.y, " parent=", m2.get_parent().name)
+		var mo2: = m2.material_override
+		if mo2 is StandardMaterial3D and absf(gp2.x - o.x) < 9.0 and absf(gp2.z - o.z) < 9.0:
+			var ac: Color = (mo2 as StandardMaterial3D).albedo_color
+			if ac.r > 0.45 and ac.g > 0.15 and ac.g < 0.62 and ac.b < 0.30 and gs.x < 1.2 and gs.y < 1.2:
+				print("ORANGE ", m2.name, " size=", gs, " at=", gp2, " col=", ac, " parent=", m2.get_parent().name)
 	cam2.current = true
 	cam2.global_position = o - rdir * 4.5 + rside * 1.3 + Vector3(0.0, 1.75 + places.ROOM_LIFT, 0.0)
 	cam2.look_at(o + rdir * 4.2 - rside * 0.6 + Vector3(0.0, 1.05 + places.ROOM_LIFT, 0.0), Vector3.UP)
