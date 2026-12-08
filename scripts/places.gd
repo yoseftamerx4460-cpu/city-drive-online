@@ -19,6 +19,7 @@ var gun_spots: = []
 var leaf_pivot: Node3D = null
 var texts: = []
 var marker: MeshInstance3D
+var marker_beam: MeshInstance3D
 var busy: = false
 var current: = ""
 var _mats: = {}
@@ -86,9 +87,9 @@ func build(font_in: Font) -> void :
 		{"id": "garage", "z": -372.0, "col": Color(0.42, 0.45, 0.5), "key": "place_garage", "fac": "facade_res3", "lot": "garage"}, 
 		{"id": "shop", "z": -348.0, "col": Color(0.78, 0.35, 0.28), "key": "place_shop", "fac": "facade_com1", "lot": "shop"}, 
 		{"id": "cafe", "z": -325.0, "col": Color(0.3, 0.5, 0.45), "key": "place_cafe", "fac": "facade_old1", "lot": "cafe"}, 
-		{"id": "vipers", "z": -296.0, "col": Color(0.42, 0.16, 0.55), "key": "place_vipers", "fac": "facade_old1"}, 
-		{"id": "marchetti", "z": -320.0, "col": Color(0.16, 0.34, 0.2), "key": "place_marchetti", "fac": "facade_old1", "lot": "marchetti"}, 
-		{"id": "scrap", "z": -320.0, "col": Color(0.80, 0.56, 0.12), "key": "place_scrap", "fac": "facade_com1", "lot": "scrap", "yard": true}, 
+		{"id": "vipers", "z": -296.0, "col": Color(0.42, 0.16, 0.55), "key": "place_vipers", "gang": true, "fac": "facade_old1"}, 
+		{"id": "marchetti", "z": -320.0, "col": Color(0.16, 0.34, 0.2), "key": "place_marchetti", "gang": true, "fac": "facade_old1", "lot": "marchetti"}, 
+		{"id": "scrap", "z": -320.0, "col": Color(0.80, 0.56, 0.12), "key": "place_scrap", "gang": true, "fac": "facade_com1", "lot": "scrap", "yard": true}, 
 	]
 	var idx: = 0
 	for d in defs:
@@ -123,7 +124,9 @@ func build(font_in: Font) -> void :
 		# room standing inside the same building, at the same coordinates
 		var dw: = 0.78
 		var fac: String = String(d["fac"])
-		var ftint: Color = col.lerp(Color(1, 1, 1), 0.8)
+		# 0.8 toward white made every front the same near white building, whatever
+		# district it stood in; the tint is what carries the district colour
+		var ftint: Color = col.lerp(Color(1, 1, 1), 0.42)
 		_tbox(ext, Vector3(0.4, 7, 8.0 - dw), Vector3(80.2, 3.5, zc - (8.0 + dw) * 0.5), fac, 0.34, ftint)
 		_tbox(ext, Vector3(0.4, 7, 8.0 - dw), Vector3(80.2, 3.5, zc + (8.0 + dw) * 0.5), fac, 0.34, ftint)
 		_tbox(ext, Vector3(0.4, 7.0 - 2.36, dw * 2.0), Vector3(80.2, 2.36 + (7.0 - 2.36) * 0.5, zc), fac, 0.34, ftint)
@@ -207,28 +210,43 @@ func build(font_in: Font) -> void :
 		doors.append({"place": String(d["id"]), "inside": false, 
 			"pos": Vector3(78.9 + ox, 0.2, zc + oz), 
 			"dest": Vector3(origin.x - 3.6, 0.25, origin.z), "yaw": - PI * 0.5, 
-			"leaf": leaf_pivot})
+			"gang": bool(d.get("gang", false)), "leaf": leaf_pivot})
 		doors.append({"place": String(d["id"]), "inside": true, 
 			"pos": Vector3(origin.x - 4.3, 0.2, origin.z), 
 			"dest": Vector3(78.9 + ox - 1.4, 0.2, zc + oz), "yaw": PI * 0.5, 
-			"leaf": leaf_pivot})
+			"gang": bool(d.get("gang", false)), "leaf": leaf_pivot})
 		_build_room(d["id"], origin, d["col"], - PI * 0.5)
 		idx += 1
 
+	# the waypoint is a lit disc on the pavement where he has to stand, with a thin
+	# shaft over it. It used to be a 40 m slab that cut through the shopfront and
+	# swallowed the sign, which reads as a rendering fault, not as a marker.
 	marker = MeshInstance3D.new()
+	var dm: = CylinderMesh.new()
+	dm.top_radius = 1.15
+	dm.bottom_radius = 1.15
+	dm.height = 0.06
+	marker.mesh = dm
+	marker.material_override = _marker_mat(0.55)
+	marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(marker)
+	marker_beam = MeshInstance3D.new()
 	var bm: = BoxMesh.new()
-	bm.size = Vector3(0.7, 40.0, 0.7)
-	marker.mesh = bm
+	bm.size = Vector3(0.16, 6.0, 0.16)
+	marker_beam.mesh = bm
+	marker_beam.material_override = _marker_mat(0.16)
+	marker_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(marker_beam)
+	Locale.changed.connect(_relabel)
+
+func _marker_mat(alpha: float) -> StandardMaterial3D:
 	var mm: = StandardMaterial3D.new()
-	mm.albedo_color = Color(1.0, 0.85, 0.2, 0.35)
+	mm.albedo_color = Color(1.0, 0.85, 0.2, alpha)
 	mm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mm.emission_enabled = true
 	mm.emission = Color(1.0, 0.85, 0.2)
-	marker.material_override = mm
-	marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(marker)
-	Locale.changed.connect(_relabel)
+	return mm
 
 func _relabel() -> void :
 	for t in texts:
@@ -355,9 +373,17 @@ func _dress_vipers(ext: Node3D, zc: float) -> void :
 	var deep: = Color(0.24, 0.08, 0.32)
 	var pale: = Color(0.72, 0.55, 0.82)
 	# the whole frontage is shut: one roller shutter, wall to wall, no glass
-	_box(ext, Vector3(0.12, 2.62, 13.0), Vector3(79.5, 1.31, zc), purple, true)
-	for i in range(10):
-		_box(ext, Vector3(0.15, 0.05, 13.0), Vector3(79.46, 0.14 + i * 0.26, zc), deep, false)
+	# the shutter is up at the side door: a purple panel either side of the way in
+	# and the roll drum over it. A wall to wall shutter left him standing at a
+	# solid front with an enter prompt on it.
+	var gap: = 0.95
+	var panel: = 6.5 - gap
+	for side in [ - 1.0, 1.0]:
+		var zc2: float = zc + float(side) * (gap + panel * 0.5)
+		_box(ext, Vector3(0.12, 2.62, panel), Vector3(79.5, 1.31, zc2), purple, true)
+		for i in range(10):
+			_box(ext, Vector3(0.15, 0.05, panel), Vector3(79.46, 0.14 + i * 0.26, zc2), deep, false)
+	_box(ext, Vector3(0.32, 0.34, gap * 2.0 + 0.3), Vector3(79.42, 2.86, zc), deep, false)
 	_box(ext, Vector3(0.18, 0.16, 13.2), Vector3(79.42, 2.70, zc), deep, false)
 	_box(ext, Vector3(0.16, 0.22, 13.2), Vector3(79.40, 0.11, zc), Color(0.3, 0.28, 0.3), false)
 	# name on the wall, and the rival's name struck out next to it
@@ -1561,7 +1587,9 @@ func target_near(p: Vector3) -> Dictionary:
 		return best
 	if best["kind"] == "door":
 		var d2: Dictionary = best["door"]
-		var locked: bool = not bool(d2["inside"]) and not Story.is_unlocked(String(d2["place"]))
+		# a gang owns its place: the crew is home and the door opens. The story
+		# gate stays for the shops the missions are supposed to hand him.
+		var locked: bool = not bool(d2["inside"]) and not bool(d2.get("gang", false)) and not Story.is_unlocked(String(d2["place"]))
 		best["locked"] = locked
 		best["label_key"] = "prompt_locked" if locked else ("prompt_leave" if bool(d2["inside"]) else "prompt_door")
 	else:
@@ -1655,17 +1683,30 @@ func marker_world() -> Vector3:
 	if current == place_id:
 		return ppos
 	if current == "":
-		return (places[place_id]["ext_door"] as Vector3) + Vector3(0.0, 0.0, 2.9)
+		var pl: Dictionary = places[place_id]
+		var d: Vector3 = pl["ext_door"]
+		var o: Vector3 = pl["origin"]
+		var out: = Vector3(d.x - o.x, 0.0, d.z - o.z)
+		if out.length() < 0.01:
+			out = Vector3( - 1.0, 0.0, 0.0)
+		# on the pavement in front of the door, along the way the door faces,
+		# instead of 2.9 m off to the side of it
+		return d + out.normalized() * 2.9 + Vector3(0.0, 0.05, 0.0)
 	return Vector3(0, -999, 0)
 
 func _update_marker() -> void :
 	var w: = marker_world()
-	marker.visible = w.y > -900.0
-	if marker.visible:
-		marker.global_position = w + Vector3(0, 20.0 if current == "" else 20.0, 0)
-		var inside_room: bool = current != ""
-		(marker.mesh as BoxMesh).size = Vector3(0.5, 40.0 if not inside_room else 2.6, 0.5)
-		marker.global_position = w + Vector3(0, 20.0 if not inside_room else 2.0, 0)
+	var vis: = w.y > -900.0
+	var inside_room: = current != ""
+	marker.visible = vis
+	marker_beam.visible = vis
+	if vis:
+		var r: = 0.9 if inside_room else 1.15
+		marker.scale = Vector3(r / 1.15, 1.0, r / 1.15)
+		marker.global_position = w + Vector3(0, 0.03, 0)
+		var bh: = 2.4 if inside_room else 6.0
+		marker_beam.scale = Vector3(1.0, bh / 6.0, 1.0)
+		marker_beam.global_position = w + Vector3(0, bh * 0.5, 0)
 
 
 # --- weapon shop -------------------------------------------------------------
