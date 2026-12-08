@@ -202,6 +202,10 @@ func _label(root: Control, size: int, col: Color, pos: Vector2) -> Label:
 	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.65))
 	l.add_theme_constant_override("shadow_offset_x", 2)
 	l.add_theme_constant_override("shadow_offset_y", 2)
+	# the shop fronts are near white, and white text with only a drop shadow
+	# vanished on them; an outline holds every line against any backdrop
+	l.add_theme_constant_override("outline_size", 3)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	l.position = pos
 	l.size = Vector2(520, float(size) + 14)
 	root.add_child(l)
