@@ -1510,7 +1510,9 @@ func inside() -> bool:
 func target_near(p: Vector3) -> Dictionary:
 	if busy:
 		return {}
-	var here_in: bool = p.y > 100.0
+	# rooms stand at ground level, so being inside is a state the place tracks,
+	# not a height: the y test here meant no prop prompt inside a room ever fired
+	var here_in: bool = current != "" or p.y > 100.0
 	var best: = {}
 	var best_d: = 99.0
 	for d in doors:

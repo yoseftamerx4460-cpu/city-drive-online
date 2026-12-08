@@ -363,6 +363,8 @@ func _ready() -> void :
 		await _run_carone()
 	elif "--carsheet" in args:
 		await _run_carsheet()
+	elif "--placeshot" in args:
+		await _run_placeshot()
 	elif "--mapshot" in args:
 		await _run_mapshot()
 	elif "--cityshot" in args:
@@ -2942,6 +2944,127 @@ func _run_lodshot() -> void :
 		c.queue_free()
 	get_tree().quit()
 
+
+func _run_placeshot() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/shots8")
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var tries: = 0
+	while not _boot_closed and tries < 1200:
+		await _frames(1)
+		tries += 1
+	player.frozen = true
+	var who: = "shop"
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("who="):
+			who = a.substr(4)
+	if not places.places.has(who):
+		print("PLACE ", who, " missing")
+		get_tree().quit()
+		return
+	var pl: Dictionary = places.places[who]
+	var o: Vector3 = pl["origin"]
+	var door: Vector3 = pl["ext_door"]
+	var lot: Dictionary = city.lot_of(who)
+	var dist: = "none"
+	if not lot.is_empty():
+		dist = city.district_of(int(lot["i"]), int(lot["j"]))
+	var road_d: = 1.0e9
+	for k in range(city.GRID + 1):
+		road_d = minf(road_d, absf(door.x - city.road_x(k)))
+		road_d = minf(road_d, absf(door.z - city.road_x(k)))
+	print("PLACE ", who, " lot=", lot, " district=", dist, " origin=", o, " door=", door, " door_to_road=", snappedf(road_d, 0.01))
+	# the prompt: sample the ring around the door and report where it fires
+	var fire: = Vector3(1e9, 0, 0)
+	for ang in range(0, 360, 15):
+		var rad: = deg_to_rad(float(ang))
+		var q: = door + Vector3(cos(rad) * 1.3, 0.0, sin(rad) * 1.3)
+		var t: Dictionary = places.target_near(q)
+		if not t.is_empty() and String(t.get("kind", "")) == "door":
+			fire = q
+			break
+	print("PLACE prompt_point=", fire, " fires=", fire.x < 1.0e8)
+	var mw: Vector3 = places.marker_world()
+	print("PLACE marker=", mw, " marker_to_door=", snappedf(mw.distance_to(door), 0.01) if mw.y > - 900.0 else - 1.0)
+	var hz: = {}
+	for pr in places.props:
+		if String(pr["id"]) == "hassan":
+			hz = pr
+	if hz.is_empty():
+		print("PLACE hassan=missing")
+	else:
+		var hp: Vector3 = hz["pos"]
+		print("PLACE hassan=", hp, " in_room_dist=", snappedf(hp.distance_to(o), 0.01), " prompt_here=", not places.target_near(hp).is_empty())
+	var cam2: = Camera3D.new()
+	cam2.fov = 70.0
+	cam2.far = 900.0
+	add_child(cam2)
+	cam2.current = true
+	# 1. the street, looking at the door
+	cam2.global_position = door + Vector3( - 11.0, 2.4, 0.0)
+	cam2.look_at(door + Vector3(0.0, 1.6, 0.0), Vector3.UP)
+	await _frames(20)
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/shots8/%s_street.png" % who)
+	# 2. standing at the door, so the prompt itself is on the frame: the prompt is
+	# driven by where the player stands, so the player moves and the camera rides
+	# at his head
+	player.global_position = fire if fire.x < 1.0e8 else door + Vector3( - 1.3, 0.2, 0.0)
+	player.rotation.y = - PI * 0.5
+	player.velocity = Vector3.ZERO
+	await _frames(24)
+	cam2.current = true
+	cam2.global_position = player.global_position + Vector3(0.0, 1.62, 0.0)
+	cam2.rotation = Vector3(0.0, player.rotation.y, 0.0)
+	await _frames(8)
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/shots8/%s_door.png" % who)
+	# 3. inside, facing Hassan
+	if not hz.is_empty():
+		var hp2: Vector3 = hz["pos"]
+		cam2.current = true
+		cam2.global_position = hp2 + Vector3(0.6, 1.55, 2.4)
+		cam2.look_at(hp2 + Vector3(0.0, 1.2, 0.0), Vector3.UP)
+		await _frames(18)
+		RenderingServer.force_draw(false)
+		get_viewport().get_texture().get_image().save_png("/tmp/shots8/%s_inside.png" % who)
+	# 4. walk in from the street the way a player does, and see whether the room
+	#    takes him and whether Hassan answers from inside
+	player.frozen = false
+	# enter the room the way the game does, then ask Hassan from inside
+	places.enter_instant(who)
+	await _frames(12)
+	print("PLACE inside current=", places.current, " pos=", player.global_position)
+	var t3: Dictionary = places.target_near(player.global_position)
+	print("PLACE inside_prompt=", t3.get("label_key", "none"), " kind=", t3.get("kind", "none"))
+	# does stepping through the opening put him in the room, the way walking in does?
+	player.global_position = door + Vector3(2.2, 0.2, 0.0)
+	await _frames(10)
+	print("PLACE spatial_entry current=", places.current, " pos=", player.global_position)
+	places.enter_instant(who)
+	await _frames(10)
+	if who == "shop":
+		Story.stage = 4
+		Story._apply_unlocks()
+		await _frames(6)
+		var mw2: Vector3 = places.marker_world()
+		print("PLACE marker_stage4=", mw2, " to_door=", snappedf(mw2.distance_to(door), 0.01))
+	if not hz.is_empty():
+		var hp3: Vector3 = hz["pos"]
+		player.global_position = Vector3(hp3.x, 0.25, hp3.z)
+		player.rotation.y = PI
+		player.velocity = Vector3.ZERO
+		await _frames(14)
+		var ht2: Dictionary = places.target_near(Vector3(hp3.x, 0.25, hp3.z))
+		print("PLACE hassan_prompt=", ht2.get("label_key", "none"), " kind=", ht2.get("kind", "none"))
+		cam2.current = true
+		cam2.global_position = player.global_position + Vector3(0.0, 1.62, 0.0)
+		cam2.rotation = Vector3(0.0, player.rotation.y, 0.0)
+		await _frames(10)
+		RenderingServer.force_draw(false)
+		get_viewport().get_texture().get_image().save_png("/tmp/shots8/%s_hassan.png" % who)
+	print("PLACESHOT done ", who)
+	get_tree().quit()
 
 func _run_mapshot() -> void :
 	DirAccess.make_dir_recursive_absolute("/tmp/shots6")

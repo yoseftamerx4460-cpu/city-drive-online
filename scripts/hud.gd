@@ -62,12 +62,12 @@ func _ready() -> void :
 	_stamina_bg = ColorRect.new()
 	_stamina_bg.color = Color(0, 0, 0, 0.35)
 	_stamina_bg.size = Vector2(150, 7)
-	_stamina_bg.position = Vector2(176, 182)
+	_stamina_bg.position = Vector2(176, 178)
 	root.add_child(_stamina_bg)
 	_stamina_fill = ColorRect.new()
 	_stamina_fill.color = Color(0.35, 0.85, 1.0, 0.85)
 	_stamina_fill.size = Vector2(150, 7)
-	_stamina_fill.position = Vector2(176, 182)
+	_stamina_fill.position = Vector2(176, 178)
 	root.add_child(_stamina_fill)
 
 	var panel: = ColorRect.new()
@@ -250,23 +250,35 @@ func _draw_left_col() -> void :
 		[_unit.text, 116.0, 20, Color(1, 1, 1, 0.8)],
 		[_mode.text, 144.0, 17, Color(0.75, 0.9, 1.0, 0.85)],
 		[_stage.text, 168.0, 14, Color(1, 1, 1, 0.55)],
-		[_money.text, 208.0, 19, Color(1.0, 0.88, 0.4, 0.95)],
+		[_money.text, 214.0, 19, Color(1.0, 0.88, 0.4, 0.95)],
 	]
 	var centred: = [
 		[_hint.text, 34.0, 20, Color(1, 1, 1, 0.9)],
 		[_obj.text, 88.0, 22, Color(1.0, 0.88, 0.4, 0.96)],
 	]
 	var mid: = _left_col.size.x * 0.5
+	# room the centred lines actually have: the top line sits beside the button
+	# row, so it is centred in the band between the left column and those buttons
+	var row_w: = _row.size.x if _row != null else 320.0
+	var right_lim: = _left_col.size.x - 22.0 - row_w - 18.0
+	var left_lim: = 26.0 + _pad_left + 300.0 + 18.0
+	var band_mid: = (left_lim + right_lim) * 0.5
 	for r in centred:
 		var txt: = String(r[0])
 		if txt == "":
 			continue
 		var fs: = int(r[2])
 		var col: Color = r[3]
+		var y: = float(r[1])
+		var wide: = y < 60.0
+		var room: = (right_lim - left_lim) if wide else (_left_col.size.x - 40.0)
+		var centre: = band_mid if wide else mid
+		while fs > 13 and _font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
+			fs -= 1
 		var tw: = _font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		var px: = mid - tw * 0.5
-		_font.draw_string(ci, Vector2(px + 2, float(r[1]) + 2), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.6))
-		_font.draw_string(ci, Vector2(px, float(r[1])), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+		var px: = clampf(centre - tw * 0.5, 8.0, _left_col.size.x - tw - 8.0)
+		_font.draw_string(ci, Vector2(px + 2, y + 2), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.6))
+		_font.draw_string(ci, Vector2(px, y), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 	for r in rows:
 		var txt: = String(r[0])
 		if txt == "":
