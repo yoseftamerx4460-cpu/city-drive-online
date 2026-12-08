@@ -21,6 +21,7 @@ const RESERVED_LOTS: = [
 	{"i": 7, "j": 6, "who": "cafe"}, 
 	{"i": 7, "j": 7, "who": "marchetti"}, 
 	{"i": 1, "j": 4, "who": "garage"}, 
+	{"i": 4, "j": 1, "who": "scrap"}, 
 
 ]
 

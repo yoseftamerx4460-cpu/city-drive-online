@@ -272,6 +272,8 @@ func _ready() -> void :
 		await _run_drawaudit()
 	elif "--marchettishot" in args:
 		await _run_marchettishot()
+	elif "--scrapshot" in args:
+		await _run_scrapshot()
 	elif "--shopshot" in args:
 		await _run_shopshot()
 	elif "--movetest" in args:
@@ -1334,6 +1336,35 @@ func _sum_dict(d: Dictionary) -> int:
 		t += int(v)
 	return t
 
+func _run_scrapshot() -> void :
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var tries: = 0
+	while not _boot_closed and tries < 1200:
+		await _frames(1)
+		tries += 1
+	player.frozen = true
+	await _frames(30)
+	var cam: = Camera3D.new()
+	cam.fov = 70.0
+	cam.far = 900.0
+	add_child(cam)
+	cam.current = true
+	var o: Vector3 = (places.places["scrap"] as Dictionary)["origin"]
+	var shots: = [[o + Vector3( - 64.0, 5.5, 2.0), o + Vector3(0.0, 2.0, 0.0), "scrap_street.png"], 
+		[o + Vector3( - 26.0, 9.0, 26.0), o + Vector3(6.0, 2.0, 0.0), "scrap_yard.png"], 
+		[o + Vector3(3.0, 5.0, -34.0), o + Vector3(19.0, 2.4, -24.0), "scrap_office.png"]]
+	for sh in shots:
+		cam.global_position = sh[0]
+		cam.look_at(sh[1], Vector3.UP)
+		await _frames(24)
+		RenderingServer.force_draw(false)
+		await _frames(2)
+		RenderingServer.force_draw(false)
+		get_viewport().get_texture().get_image().save_png("/tmp/shots4/" + String(sh[2]))
+	print("SCRAPSHOT done")
+	get_tree().quit()
+
 func _run_marchettishot() -> void :
 	game_active = true
 	_control_frame = Engine.get_process_frames()
@@ -1350,7 +1381,7 @@ func _run_marchettishot() -> void :
 			["C", Vector3(319.7, 1.55, 356.6), - 1.35, "mar_office.png"],
 			["C", Vector3(321.8, 1.55, 357.0), 2.60, "mar_o5.png"],
 			["C", Vector3(315.0, 1.6, 348.0), 3.0, "mar_side.png"],
-			["C", Vector3(309.0, 1.6, 358.0), - 1.5708, "mar_o1.png"]]:
+			["C", Vector3(309.0, 1.6, 358.0), - 1.5708, "mar_o1.png"] ]:
 		var _fn: String = ""
 		if shot[0] is String and shot[0] == "C":
 			if _cam == null:
