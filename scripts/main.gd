@@ -51,6 +51,16 @@ func _ready() -> void :
 	var args: = OS.get_cmdline_args() + OS.get_cmdline_user_args()
 	if "--phone" in args:
 		get_window().size = Vector2i(1600, 720)
+	# screen=WxH lays the HUD out on a different phone shape, so a clipping bug
+	# that only shows on a tall or a short screen can be seen on a frame
+	for a0 in args:
+		if a0.begins_with("screen="):
+			var wh: PackedStringArray = a0.substr(7).split("x")
+			if wh.size() == 2:
+				var wv: = int(wh[0])
+				var hv: = int(wh[1])
+				get_window().size = Vector2i(wv, hv)
+				get_window().content_scale_size = Vector2i(wv, hv)
 	capturing = "--capture" in args
 	measuring = "--measure" in args
 	if capturing or measuring or "--fresh" in args:
@@ -2952,6 +2962,7 @@ func _run_mapshot() -> void :
 	map.full = true
 	map._place()
 	await _frames(6)
+
 	RenderingServer.force_draw(false)
 	get_viewport().get_texture().get_image().save_png("/tmp/shots6/fullmap.png")
 	print("MAPSHOT done size=", get_viewport().get_texture().get_image().get_size())

@@ -19,6 +19,8 @@ var _last_pos: = Vector3(1000000000.0, 0, 0)
 var _yaw: = 0.0
 var _rng: = RANGE_REST
 var _drawn_yaw: = 999.0
+var _hud_was_visible: = false
+var _pad_was_visible: = false
 var _drawn_rng: = 0.0
 
 const MINI: = Vector2(210, 210)
@@ -67,13 +69,19 @@ func _on_gui(e: InputEvent) -> void :
 	if (e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed):
 		full = not full
 		_place()
-		# the full map owns the whole screen: a speed readout, the stat bars or
-		# the action buttons over it is a defect, not a look
-		if hud != null:
-			hud.visible = not full
+
 
 func _process(d: float) -> void :
 	visible = player != null and not places.inside()
+	# the full map owns the whole screen, whatever opened it: the speed readout,
+	# the stat bars, the buttons and the fps line over it are a defect
+	if hud != null:
+		if full and hud.visible:
+			_hud_was_visible = true
+			hud.visible = false
+		elif not full and _hud_was_visible and not hud.visible:
+			_hud_was_visible = false
+			hud.visible = true
 	if not visible:
 		return
 
@@ -167,6 +175,13 @@ func _draw_map() -> void :
 # --- corner map -------------------------------------------------------------
 
 func _draw_mini(sz: Vector2) -> void :
+	if hud != null and _hud_was_visible and not hud.visible:
+		_hud_was_visible = false
+		hud.visible = true
+	var padn2: = get_node_or_null("/root/Pad")
+	if padn2 != null and _pad_was_visible and not padn2.visible:
+		_pad_was_visible = false
+		padn2.visible = true
 	var half: = sz * 0.5
 	var center: = player.global_position
 	var scale: float = sz.x / (2.0 * _rng)
@@ -257,6 +272,16 @@ func _draw_mini(sz: Vector2) -> void :
 # overlaps anything else, and the HUD buttons and hint text keep their corners.
 
 func _draw_full(sz: Vector2) -> void :
+	# hide the HUD at draw time as well as in _process: the draw always runs when
+	# the map paints, so the frame can never show the speed readout over the map
+	if hud != null and hud.visible:
+		_hud_was_visible = true
+		hud.visible = false
+	# the touch pad is its own node, so it has to be put away by name
+	var padn: = get_node_or_null("/root/Pad")
+	if padn != null and padn.visible:
+		_pad_was_visible = true
+		padn.visible = false
 	_c.draw_rect(Rect2(Vector2.ZERO, sz), Color(0.10, 0.10, 0.10, 0.62), true)
 	var side: float = minf(sz.y - 150.0, sz.x - 330.0)
 	var mr: = Rect2(238.0, 112.0, side, side)
