@@ -505,10 +505,28 @@ func _dress_vipers(ext: Node3D, zc: float) -> void :
 			wm.position = Vector3(float(w[0]), 0.34, float(w[1]))
 			wm.rotation.z = PI * 0.5
 			rig.add_child(wm)
-	# a burned car at the end of the street: the boundary of the block
+	# a burned car at the end of the street: the boundary of the block. Two dark
+	# boxes on their own read as a bench, so it gets wheels, a collapsed roof and
+	# ash on the panels that burned through
 	var bz: float = zc - 9.6
-	_box(ext, Vector3(1.8, 0.6, 3.9), Vector3(77.2, 0.34, bz), Color(0.14, 0.13, 0.13), true)
-	_box(ext, Vector3(1.6, 0.45, 1.8), Vector3(77.2, 0.82, bz - 0.2), Color(0.1, 0.1, 0.1), true)
+	var charred: = Color(0.15, 0.14, 0.13)
+	var ash: = Color(0.46, 0.44, 0.41)
+	_box(ext, Vector3(1.8, 0.58, 3.9), Vector3(77.2, 0.42, bz), charred, true)
+	_box(ext, Vector3(1.62, 0.34, 1.9), Vector3(77.2, 0.86, bz - 0.25), Color(0.10, 0.10, 0.10), true)
+	_box(ext, Vector3(1.5, 0.05, 1.5), Vector3(77.2, 1.03, bz - 0.25), ash, false)
+	_box(ext, Vector3(1.2, 0.04, 0.9), Vector3(77.2, 0.72, bz + 1.1), ash, false)
+	for wz2 in [bz - 1.35, bz + 1.35]:
+		for sx in [ - 0.86, 0.86]:
+			var wheel: = CylinderMesh.new()
+			wheel.top_radius = 0.3
+			wheel.bottom_radius = 0.3
+			wheel.height = 0.2
+			var wmi: = MeshInstance3D.new()
+			wmi.mesh = wheel
+			wmi.material_override = _m(Color(0.08, 0.08, 0.08))
+			wmi.rotation.z = PI * 0.5
+			wmi.position = Vector3(77.2 + float(sx), 0.30, float(wz2))
+			ext.add_child(wmi)
 	# crates, drums, a table and a plastic chair
 	_box(ext, Vector3(0.8, 0.8, 0.8), Vector3(78.6, 0.4, zc + 5.2), Color(0.45, 0.33, 0.2), true)
 	_box(ext, Vector3(0.7, 0.7, 0.7), Vector3(78.7, 1.15, zc + 5.3), Color(0.42, 0.3, 0.18), true)

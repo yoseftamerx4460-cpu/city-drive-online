@@ -62,6 +62,7 @@ var texcache: = {}
 var coll: StaticBody3D
 var foliage_mm: MultiMeshInstance3D
 var extra_tree_spots: Array = []
+var pole_spots: Array = []
 var palm_spots: Array = []
 
 const KitScript = preload("res://scripts/kit.gd")
@@ -857,19 +858,21 @@ func _shadows() -> void :
 	sh.name = "Shadows"
 	add_child(sh)
 
-## Street lights and trees keep clear of a shopfront: a pole standing a couple of
-## metres from a door reads as a slab across the front, and a tree covers the sign.
+## Street lights and trees keep clear of a shopfront. Seven metres was not enough:
+## a pole eight metres out still stood between the camera and the frontage and
+## read as a grey column down the frame, so the rule covers the whole frontage.
 func in_frontage_keepout(v: Vector3) -> bool:
 	var pts: Array = [Vector3(78.2, 0.0, -296.0)]
 	for r in RESERVED_LOTS:
 		var lc: = lot_center(int(r["i"]), int(r["j"]))
 		pts.append(Vector3(lc.x - 50.0, 0.0, lc.z))
 	for q in pts:
-		if Vector2(v.x - (q as Vector3).x, v.z - (q as Vector3).z).length() < 7.0:
+		if Vector2(v.x - (q as Vector3).x, v.z - (q as Vector3).z).length() < 16.0:
 			return true
 	return false
 
 func _pole(p: Vector3, dir: int) -> void :
+	pole_spots.append(p)
 	if in_frontage_keepout(p):
 		return
 	Blob.register_static(p, 0.55, 0.55)
@@ -1241,11 +1244,6 @@ func paint_map(img: Image, tex_size: int) -> void :
 			var tint: = 0.55 if dn == D_PARK else 0.12
 			img.fill_rect(Rect2i(bx0, bz0, bw, bw), land.lerp(cols[dn], tint))
 
-	# the river goes on top of the block tints: painted before them, the blocks
-	# along the bank chopped it into stripes of blue with land between
-	img.fill_rect(Rect2i(rx0, 0, maxi(2, rx1 - rx0), tex_size), water)
-	img.fill_rect(Rect2i(rx0, 0, coast, tex_size), wedge)
-	img.fill_rect(Rect2i(rx1 - coast, 0, coast, tex_size), wedge)
 	# built mass: the real footprint of every building the city made
 	for f in map_footprints:
 		var fr: Rect2 = f["r"]
@@ -1324,6 +1322,12 @@ func paint_map(img: Image, tex_size: int) -> void :
 				img.fill_rect(Rect2i(bx2 + bw - blw, bz2, blw, bw), bound)
 			if j + 1 < GRID and district_of(i, j + 1) != d0:
 				img.fill_rect(Rect2i(bx2, bz2 + bw - blw, bw, blw), bound)
+	# the river is the last thing painted. Every cross road runs the full width of
+	# the bake, so painted any earlier the water is chopped into separate blocks
+	# with land showing between them, which reads as a bug, not as a river.
+	img.fill_rect(Rect2i(rx0, 0, maxi(2, rx1 - rx0), tex_size), water)
+	img.fill_rect(Rect2i(rx0, 0, coast, tex_size), wedge)
+	img.fill_rect(Rect2i(rx1 - coast, 0, coast, tex_size), wedge)
 
 
 # --- near-ring LOD: kit buildings inside LOD_NEAR, the box version outside ---------

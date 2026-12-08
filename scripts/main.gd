@@ -3031,6 +3031,14 @@ func _run_placeshot() -> void :
 	cam2.global_position = door + Vector3( - 9.5, 2.6, 3.2)
 	cam2.look_at(door + Vector3(0.0, 3.85, 0.0), Vector3.UP)
 	await _frames(8)
+	# anything the city placed near the frontage, so a column in a frame can be
+	# named instead of guessed at
+	var near: Array = []
+	for q in city.pole_spots:
+		var dq: float = Vector2((q as Vector3).x - door.x, (q as Vector3).z - door.z).length()
+		if dq < 24.0:
+			near.append("pole@%.1fm" % dq)
+	print("PLACE near_door=", near)
 	print("PLACE door_prompt=", places.target_near(player.global_position).get("label_key", "none"), " near_label=", player.near_label, " text=", Locale.t(player.near_label))
 	RenderingServer.force_draw(false)
 	get_viewport().get_texture().get_image().save_png("/tmp/shots8/%s_door.png" % who)

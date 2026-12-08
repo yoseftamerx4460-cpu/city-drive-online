@@ -367,7 +367,16 @@ func _draw_full(sz: Vector2) -> void :
 	_c.draw_string(_font, Vector2(colx + 34.0, ly + 14.0), Locale.t("prop_owned"), HORIZONTAL_ALIGNMENT_LEFT, - 1, 15, C_INK)
 
 	var my: float = mr.position.y + lh + 14.0
-	var mh: float = minf(150.0, mr.end.y - my)
+	# the card was a fixed 150 px and left a third of itself empty under the last
+	# line; size it to what is actually written in it
+	var desc_h: float = 20.0
+	if _font != null:
+		desc_h = _font.get_multiline_string_size(Story.desc_text(), HORIZONTAL_ALIGNMENT_LEFT, colw - 28.0, 15).y
+	var want: float = 78.0 + desc_h
+	var rw: = int(Story.current().get("reward", 0)) + int(Story.current().get("cost", 0))
+	if rw > 0:
+		want += 24.0
+	var mh: float = minf(want, mr.end.y - my)
 	if mh > 60.0:
 		_c.draw_rect(Rect2(Vector2(colx, my), Vector2(colw, mh)), C_PANEL, true)
 		_c.draw_rect(Rect2(Vector2(colx, my), Vector2(colw, mh)), Color(0.18, 0.18, 0.17, 0.45), false, 1.5)
