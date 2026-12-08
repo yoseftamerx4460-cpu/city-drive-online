@@ -201,6 +201,17 @@ func build(font_in: Font) -> void :
 		var origin: = Vector3(85.6 + ox, 0.14, zc + oz)
 		places[d["id"]] = {"origin": origin, "label": d["key"], "ext_door": Vector3(78.2 + ox, 0.2, zc + oz)}
 		door_leaves.append({"leaf": leaf_pivot, "pos": Vector3(79.6 + ox, 1.2, zc + oz), "open": false})
+		# the door the prompt and the interact key can see: one on the street side
+		# to go in, one just inside to come back out. The room stands behind the
+		# doorway, so going in is a step through it, never a screen change.
+		doors.append({"place": String(d["id"]), "inside": false, 
+			"pos": Vector3(78.9 + ox, 0.2, zc + oz), 
+			"dest": Vector3(origin.x - 3.6, 0.25, origin.z), "yaw": - PI * 0.5, 
+			"leaf": leaf_pivot})
+		doors.append({"place": String(d["id"]), "inside": true, 
+			"pos": Vector3(origin.x - 4.3, 0.2, origin.z), 
+			"dest": Vector3(78.9 + ox - 1.4, 0.2, zc + oz), "yaw": PI * 0.5, 
+			"leaf": leaf_pivot})
 		_build_room(d["id"], origin, d["col"], - PI * 0.5)
 		idx += 1
 
@@ -1568,14 +1579,10 @@ func use_door(d: Dictionary) -> void :
 		var twl: = create_tween()
 		twl.tween_property(leaf, "rotation:y", deg_to_rad(104.0), 0.35)
 		await twl.finished
-	var tw: = create_tween()
-	tw.tween_property(fade, "color:a", 1.0, 0.25)
-	await tw.finished
+	# no fade to black: he asked to walk through a door and find a room, so the
+	# leaf swings and he steps through the doorway while the room is on screen
 	_teleport(d)
-	await get_tree().create_timer(0.12).timeout
-	var tw2: = create_tween()
-	tw2.tween_property(fade, "color:a", 0.0, 0.3)
-	await tw2.finished
+	await get_tree().create_timer(0.1).timeout
 	if leaf != null and not bool(d["inside"]):
 		leaf.rotation.y = 0.0
 	if player != null and "frozen" in player:

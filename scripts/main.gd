@@ -2955,9 +2955,18 @@ func _run_placeshot() -> void :
 		tries += 1
 	player.frozen = true
 	var who: = "shop"
+	var want_stage: = - 1
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("who="):
 			who = a.substr(4)
+		elif a.begins_with("stage="):
+			want_stage = int(a.substr(6))
+	# shops are story gated, so a door frame on a fresh save reads "locked"; this
+	# lets the same shot be taken at the stage where the place is actually open
+	if want_stage >= 0:
+		Story.stage = want_stage
+		Story._apply_unlocks()
+		print("PLACE stage=", Story.stage, " unlocked=", Story.unlocked.keys())
 	if not places.places.has(who):
 		print("PLACE ", who, " missing")
 		get_tree().quit()
@@ -3009,14 +3018,18 @@ func _run_placeshot() -> void :
 	# 2. standing at the door, so the prompt itself is on the frame: the prompt is
 	# driven by where the player stands, so the player moves and the camera rides
 	# at his head
+	# the prompt is read in the player's own _process, which stands down while he
+	# is frozen, so he has to be live for this frame to mean anything
+	player.frozen = false
 	player.global_position = fire if fire.x < 1.0e8 else door + Vector3( - 1.3, 0.2, 0.0)
 	player.rotation.y = - PI * 0.5
 	player.velocity = Vector3.ZERO
 	await _frames(24)
 	cam2.current = true
-	cam2.global_position = player.global_position + Vector3(0.0, 1.62, 0.0)
-	cam2.rotation = Vector3(0.0, player.rotation.y, 0.0)
+	cam2.global_position = door + Vector3( - 4.6, 1.85, 1.5)
+	cam2.look_at(door + Vector3(0.0, 1.35, 0.0), Vector3.UP)
 	await _frames(8)
+	print("PLACE door_prompt=", places.target_near(player.global_position).get("label_key", "none"), " near_label=", player.near_label, " text=", Locale.t(player.near_label))
 	RenderingServer.force_draw(false)
 	get_viewport().get_texture().get_image().save_png("/tmp/shots8/%s_door.png" % who)
 	# 3. inside, facing Hassan
@@ -3063,6 +3076,30 @@ func _run_placeshot() -> void :
 		await _frames(10)
 		RenderingServer.force_draw(false)
 		get_viewport().get_texture().get_image().save_png("/tmp/shots8/%s_hassan.png" % who)
+	# 5. the door itself: use it and look at what the player sees on the other side
+	for dd in places.doors:
+		if String(dd["place"]) == who and not bool(dd["inside"]):
+			player.global_position = Vector3((dd["pos"] as Vector3).x + 0.6, 0.2, (dd["pos"] as Vector3).z)
+			player.rotation.y = - PI * 0.5
+			await _frames(6)
+			await places.use_door(dd)
+			await _frames(10)
+			print("PLACE used_door pos=", player.global_position, " current=", places.current)
+			cam2.current = true
+			cam2.global_position = player.global_position + Vector3(0.0, 1.62, 0.0)
+			cam2.rotation = Vector3(0.0, player.rotation.y, 0.0)
+			await _frames(10)
+			RenderingServer.force_draw(false)
+			get_viewport().get_texture().get_image().save_png("/tmp/shots8/%s_after_door.png" % who)
+			# and back at the inside door, so the way out has a prompt of its own
+			player.rotation.y = PI * 0.5
+			await _frames(8)
+			print("PLACE leave_prompt=", places.target_near(player.global_position).get("label_key", "none"), " near_label=", player.near_label, " text=", Locale.t(player.near_label))
+			cam2.global_position = player.global_position + Vector3(3.2, 1.7, 0.9)
+			cam2.look_at(Vector3(o.x - 4.3, 1.3, o.z), Vector3.UP)
+			await _frames(8)
+			RenderingServer.force_draw(false)
+			get_viewport().get_texture().get_image().save_png("/tmp/shots8/%s_leave.png" % who)
 	print("PLACESHOT done ", who)
 	get_tree().quit()
 
