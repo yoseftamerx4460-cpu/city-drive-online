@@ -16,3 +16,12 @@ Measured 8 Dec, after the 5 cm raise test.
 The fix: a room interior must never see the city ground. Give city.gd the room
 rects before it builds and skip any sidewalk or plaza box whose XZ rect overlaps
 one, the same way `in_frontage_keepout` keeps street furniture off a frontage.
+
+## Tried and reverted: lifting the room node
+
+Raising the whole room node by 0.28 m (floor, walls, furniture and NPCs together)
+is the contained version of the fix, and it was reverted because the entry path
+was not moved with it: `enter_instant` and the door dest still drop the player at
+y 0.18-0.25, which is inside the raised floor. Anyone trying this again has to
+move, in the same change: the room node y, both door `dest` y values, the inside
+door spot y, and `enter_instant`'s player y.
