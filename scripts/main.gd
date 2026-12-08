@@ -739,6 +739,11 @@ func _run_capture() -> void :
 			await places.use_door(d)
 	await _frames(20)
 	map.full = true
+	map._apply_pause()
+	print("MAPSHOT paused_check=", get_tree().paused)
+	map.full = false
+	map._apply_pause()
+	map.full = true
 	map._place()
 	await _frames(5)
 	await _shot(out_dir, "09_fullmap")
@@ -3152,6 +3157,12 @@ func _run_mapshot() -> void :
 	await _frames(40)
 	RenderingServer.force_draw(false)
 	get_viewport().get_texture().get_image().save_png("/tmp/shots6/minimap.png")
+	map.full = true
+	map._apply_pause()
+	print("MAPSHOT paused_open=", get_tree().paused)
+	map.full = false
+	map._apply_pause()
+	print("MAPSHOT paused_closed=", get_tree().paused)
 	map.full = true
 	map._place()
 	await _frames(6)

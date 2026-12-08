@@ -44,6 +44,8 @@ const C_INK: = Color("#2B2B28")
 const C_PANEL: = Color("#F6F2EA")
 
 func _ready() -> void :
+	# keep drawing and listening for the tap that closes it while the world is paused
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 5
 	_font = load("res://assets/fonts/NotoSansArabic-Regular.ttf")
 	_c = Control.new()
@@ -68,7 +70,19 @@ func _place() -> void :
 func _on_gui(e: InputEvent) -> void :
 	if (e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed):
 		full = not full
+		_apply_pause()
 		_place()
+
+# The full map is a drawn layer over a running world, so a car could hit him
+# while he read it. Opening it stops the world; the map keeps running so it can
+# still be closed, and the game unpauses the moment it shuts.
+func _apply_pause() -> void :
+	if not is_inside_tree():
+		return
+	var want: bool = full and player != null and not places.inside()
+	if get_tree().paused != want:
+		get_tree().paused = want
+	print("MAP full=", full, " paused=", get_tree().paused)
 
 
 func _process(d: float) -> void :
