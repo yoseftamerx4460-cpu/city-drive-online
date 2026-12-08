@@ -1205,6 +1205,7 @@ func _build_yard(c: Vector3, col: Color, key: String, id: String) -> void :
 	var yellow: = Color(0.82, 0.58, 0.12)
 	var orange: = Color(0.76, 0.38, 0.10)
 	var H: = 34.0
+	var body_cols: = [Color(0.52, 0.30, 0.17), Color(0.24, 0.26, 0.30), Color(0.46, 0.44, 0.40), Color(0.40, 0.22, 0.14), Color(0.30, 0.34, 0.36), Color(0.58, 0.46, 0.26)]
 	print("YARD at=", c, " id=", id)
 	# the ground: sand, not asphalt. This is what the yard shows from a distance
 	_box(self, Vector3(H * 2.0 + 2.0, 0.34, H * 2.0 + 2.0), Vector3(c.x, 0.06, c.z), sand, false)
@@ -1224,6 +1225,9 @@ func _build_yard(c: Vector3, col: Color, key: String, id: String) -> void :
 				_box(self, Vector3(0.035, 2.9, 0.035), Vector3(p2.x, 1.5, p2.z), steel, false)
 	# the back wall is corrugated steel, so the yard has a dark end to it
 	_box(self, Vector3(0.5, 4.2, H * 2.0), Vector3(c.x + H, 2.1, c.z), Color(0.33, 0.30, 0.26), true)
+	for rb in range(26):
+		_box(self, Vector3(0.16, 4.1, 0.34), Vector3(c.x + H - 0.28, 2.1, c.z - H + 1.4 + float(rb) * (H * 2.0 - 2.8) / 25.0), Color(0.40, 0.36, 0.31), false)
+	_box(self, Vector3(0.7, 0.3, H * 2.0), Vector3(c.x + H - 0.2, 4.35, c.z), Color(0.24, 0.22, 0.20), true)
 	# the gate: two leaves swung open, and a rusty plate over them
 	for side in [-1.0, 1.0]:
 		var gl: = Node3D.new()
@@ -1236,6 +1240,10 @@ func _build_yard(c: Vector3, col: Color, key: String, id: String) -> void :
 			_box(gl, Vector3(0.09, 3.0, 0.09), Vector3(0.0, 1.55, gz), steel, false)
 		for gb in range(14):
 			_box(gl, Vector3(0.035, 2.85, 0.035), Vector3(0.0, 1.55, 0.2 + float(gb) * 0.42), steel, false)
+		for gh in range(7):
+			_box(gl, Vector3(0.035, 0.035, 5.8), Vector3(0.0, 0.45 + float(gh) * 0.42, 3.0), steel, false)
+		var br: = _box(gl, Vector3(0.05, 0.05, 7.1), Vector3(0.0, 1.6, 3.0), steel, false)
+		br.rotation.x = 0.38
 	# the sign is carried on two posts, so it does not float over the gate
 	for sp in [-6.9, 6.9]:
 		_box(self, Vector3(0.26, 4.3, 0.26), Vector3(c.x - H + 0.1, 2.15, c.z + sp), steel, true)
@@ -1251,8 +1259,9 @@ func _build_yard(c: Vector3, col: Color, key: String, id: String) -> void :
 		var bx: float = c.x + 7.0 + float(int(pc[0])) * 5.0 - float(row) * 2.5
 		var bz: float = c.z + 11.0 + float(bi % 2) * 1.5
 		var by: float = 0.72 + float(row) * 1.45
-		var body: = _box(self, Vector3(4.8, 1.15, 2.1), Vector3(bx, by, bz), rust.darkened(0.10 * float(bi % 3)), true)
-		body.rotation.y = 0.09 * float(bi - 3)
+		var bh: float = 0.95 + 0.12 * float(bi % 4)
+		var body: = _box(self, Vector3(4.5 + 0.3 * float(bi % 3), bh, 1.9 + 0.2 * float(bi % 2)), Vector3(bx, by, bz), body_cols[bi % body_cols.size()], true)
+		body.rotation.y = 0.13 * float(bi % 5) - 0.26
 		_box(self, Vector3(2.9, 0.55, 1.9), Vector3(bx - 0.5, by + 0.78, bz), rust.darkened(0.26), false).rotation.y = body.rotation.y
 		_box(self, Vector3(1.5, 0.3, 1.9), Vector3(bx + 1.9, by + 0.5, bz), rust.darkened(0.2), false).rotation.y = body.rotation.y
 		for wz in [-0.85, 0.85]:
@@ -1298,7 +1307,11 @@ func _build_yard(c: Vector3, col: Color, key: String, id: String) -> void :
 	# oil drums, a few tipped over
 	for dp in [Vector2(10.6, -19.4), Vector2(11.6, -20.8), Vector2(13.0, -19.0), Vector2(11.2, -22.0), Vector2(14.2, -20.6)]:
 		var dq: Vector2 = dp
-		_disc(self, 0.32, 0.92, Vector3(c.x + dq.x, 0.46, c.z + dq.y), rust.darkened(0.05))
+		var dpos: = Vector3(c.x + dq.x, 0.46, c.z + dq.y)
+		_disc(self, 0.32, 0.92, dpos, rust.darkened(0.05))
+		for hy in [-0.26, 0.26]:
+			_disc(self, 0.345, 0.07, dpos + Vector3(0.0, hy, 0.0), rust.darkened(0.28))
+		_disc(self, 0.34, 0.05, dpos + Vector3(0.0, 0.46, 0.0), rust.darkened(0.2))
 	for dp2 in [Vector2(12.0, -23.2), Vector2(13.2, -24.4)]:
 		var dq2: Vector2 = dp2
 		var td: = _disc(self, 0.32, 0.92, Vector3(c.x + dq2.x, 0.32, c.z + dq2.y), rust.darkened(0.12))
@@ -1309,6 +1322,45 @@ func _build_yard(c: Vector3, col: Color, key: String, id: String) -> void :
 		for ti in range(7):
 			var ty: = _disc(self, 0.36, 0.24, Vector3(c.x + tq.x + 0.03 * float(ti % 3), 0.14 + float(ti) * 0.25, c.z + tq.y), dark)
 			ty.rotation.y = 0.3 * float(ti)
+	# the edges are where a yard reads from the street: bodies stacked along the
+	# fence so their rooflines break above it, drums three high against the mesh,
+	# sheet steel leaning in bundles, tyres just inside the gate.
+	var edge_spots: = [Vector2( - H + 5.0, - 14.0), Vector2( - H + 5.0, 14.0), Vector2( - H + 5.0, - 23.0), Vector2( - H + 5.0, 23.0)]
+	for ei in range(edge_spots.size()):
+		var ep: Vector2 = edge_spots[ei]
+		for er in range(3):
+			for ec in range(2):
+				var ex: float = c.x + ep.x + float(ec) * 4.7 + 0.4 * float((er + ei) % 3) - 0.4
+				var ez: float = c.z + ep.y + float(ec) * 0.5 + 0.35 * float((er + ec + ei) % 3) - 0.35
+				var ey: float = 0.75 + float(er) * 1.42
+				var bcol: Color = body_cols[(er * 2 + ec + ei) % body_cols.size()]
+				var eb: = _box(self, Vector3(4.1 + 0.5 * float((er + ei) % 3), 0.95 + 0.15 * float((er + ec) % 3), 1.85 + 0.25 * float(ec)), Vector3(ex, ey, ez), bcol, true)
+				eb.rotation = Vector3(0.0, 0.17 * float(((er + ec + ei) % 4) - 1.5), 0.07 * float((er + ec) % 3) - 0.07)
+				if (er + ec) % 2 == 0:
+					var lid: = _box(self, Vector3(2.7, 0.5, 1.8), Vector3(ex - 0.4, ey + 0.72, ez), rust.darkened(0.26), false)
+					lid.rotation.z = 0.06
+				else:
+					for wz2 in [-0.82, 0.82]:
+						_box(self, Vector3(1.1, 0.55, 0.3), Vector3(ex + 1.6, ey - 0.28, ez + wz2), dark, false)
+	# drums stacked three high against the mesh
+	for dcl in [Vector2( - H + 4.0, - 30.0), Vector2( - H + 4.0, 30.0), Vector2( - H + 7.0, - 31.5)]:
+		var dq3: Vector2 = dcl
+		for dr in range(3):
+			var dp3: = Vector3(c.x + dq3.x, 0.46 + float(dr) * 0.92, c.z + dq3.y)
+			_disc(self, 0.32, 0.92, dp3, rust.darkened(0.06 * float(dr)))
+			for hy2 in [-0.26, 0.26]:
+				_disc(self, 0.345, 0.07, dp3 + Vector3(0.0, hy2, 0.0), rust.darkened(0.3))
+	# sheet steel leaning in bundles against the fence
+	for lb in range(5):
+		var lx2: float = c.x - H + 1.6
+		var lz2: float = c.z - 28.0 + float(lb) * 3.4
+		var sh3: = _box(self, Vector3(0.14, 3.4, 2.6), Vector3(lx2, 1.6, lz2), steel.darkened(0.04 * float(lb)), true)
+		sh3.rotation.z = - 0.30
+		sh3.rotation.y = 0.05 * float(lb)
+	# a tyre wall just inside the gate
+	for tw in range(8):
+		for th in range(2):
+			_box(self, Vector3(1.05, 0.42, 1.05), Vector3(c.x - H + 3.2 + float(th) * 1.0, 0.44 + float(th) * 0.44, c.z + 7.0 + float(tw) * 1.1), dark, false)
 	# stacked sheet steel and panels, so the sand is not a bare field
 	for si in range(3):
 		var sx: float = c.x - 4.0 + float(si) * 1.3

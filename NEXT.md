@@ -122,3 +122,25 @@ measured 293 ms and 470 ms in different runs, so it cannot prove this either way
   read fine. The loss is specific to box meshes.
 - Emissive materials with a texture blow out to white; alpha textures and vertex
   alpha render as nothing; a plain blended colour works.
+
+## Scrap Kings yard (branch scrap-kings, commit c035a5a and after)
+
+Built on a branch off 96ae6a1. Not exported, not merged, tag untouched.
+
+- **The lot is provisional.** The yard sits in the generator's reserved-lots
+  table at `i=4, j=1` (`who: "scrap"`), which resolves to **D_COM**. The
+  generator has no industrial district at all: `district_of` returns D_COM for
+  every lot in that row. Do not invent one on this branch. If the fifth
+  district happens, the reserved-lots row moves and the yard goes with it,
+  because the lot is data and the build reads the row.
+- `places.gd` `_build_yard` replaces the shop shell for a `yard: true` def: no
+  room, no lobby, no door. Sand ground, chain-link fence, gate with the
+  SCRAP KINGS plate on posts, edge stacks of crushed bodies, the working pile,
+  crane, press with hopper, weighbridge and kiosk, drums, tyres, fire drum,
+  skip, sheet steel, portacabin office with lit windows.
+- **No interior yet.** The research doc has a parts store with drums and an
+  office with one man counting. The office is exterior only.
+- Render hook: `--scrapshot`. It must set `_control_frame` before waiting for
+  the boot to close, exactly like `--marchettishot`, or it captures the splash.
+- Not measured: the yard's draw-call and triangle cost. Measure it on the
+  branch before it ever ships.
