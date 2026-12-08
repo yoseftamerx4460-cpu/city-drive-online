@@ -708,12 +708,12 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			wains = "mg:RedBrick"
 			wains_tint = Color(0.72, 0.66, 0.64)
 		"shop":
-			floor_tex = "paving"
-			floor_uv = 0.5
-			floor_tint = Color(0.92, 0.88, 0.82)
-			wall_tint = Color(0.9, 0.86, 0.78)
+			floor_tex = "mg:Concrete"
+			floor_uv = 0.34
+			floor_tint = Color(0.34, 0.33, 0.31)
+			wall_tint = Color(0.86, 0.79, 0.68)
 			wains = "mg:RedBrick"
-			wains_tint = Color(0.9, 0.86, 0.84)
+			wains_tint = Color(0.58, 0.50, 0.44)
 		"marchetti":
 			floor_tex = "mg:WoodFloor"
 			floor_uv = 0.55
@@ -1082,13 +1082,47 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			_tbox(r, Vector3(0.7, 0.32, 0.36), Vector3(2.6, 0.16, 0.9), "paint", 1.2, Color(0.22, 0.2, 0.24))
 		"shop":
 			# counter: panelled front, metal top, a lip and a till
-			_tbox(r, Vector3(6.0, 0.92, 0.85), Vector3(0.0, 0.46, -2.8), "shopfront", 0.7, Color(0.85, 0.86, 0.92))
-			_box(r, Vector3(6.1, 0.07, 0.95), Vector3(0.0, 0.95, -2.8), Color(0.55, 0.56, 0.58))
-			_box(r, Vector3(5.9, 0.06, 0.05), Vector3(0.0, 0.88, -2.37), Color(0.3, 0.3, 0.32), false)
-			_box(r, Vector3(0.5, 0.3, 0.4), Vector3(1.6, 1.14, -2.8), Color(0.25, 0.26, 0.28), false)
-			_tbox(r, Vector3(5.0, 2.0, 0.5), Vector3(0.0, 1.2, -4.7), "shopfront", 0.6, Color(0.75, 0.75, 0.78))
+			# the floor is worn concrete, not a default tile: patches, a rubber mat
+			# behind the counter and a scuff where the door swings
+			for pch in [Vector2(-3.4, 1.2), Vector2(2.6, 2.9), Vector2(0.6, -1.2), Vector2(-1.8, 3.4)]:
+				_box(r, Vector3(2.4 + 0.6 * float(int(pch.y) % 3), 0.02, 1.7 + 0.5 * float(int(pch.x) % 2)), Vector3(pch.x, 0.02, pch.y), Color(0.26, 0.25, 0.24), false)
+			_box(r, Vector3(5.2, 0.04, 1.6), Vector3(0.0, 0.03, -3.6), Color(0.14, 0.14, 0.14), false)
+			_box(r, Vector3(1.7, 0.02, 1.3), Vector3(0.0, 0.03, 4.2), Color(0.28, 0.27, 0.25), false)
+			# counter: wood front on a kick board, a dark stone top, a register and a
+			# felt tray of pistols out where a customer can see them
+			_tbox(r, Vector3(6.0, 0.86, 0.85), Vector3(0.0, 0.47, -2.8), "mg:WoodFloor", 0.7, Color(0.44, 0.29, 0.17))
+			_box(r, Vector3(6.0, 0.10, 0.85), Vector3(0.0, 0.05, -2.8), Color(0.16, 0.15, 0.14), false)
+			_box(r, Vector3(6.14, 0.09, 0.99), Vector3(0.0, 0.95, -2.8), Color(0.19, 0.18, 0.17))
+			_box(r, Vector3(6.0, 0.07, 0.07), Vector3(0.0, 0.90, -2.33), Color(0.30, 0.20, 0.12), false)
+			_box(r, Vector3(0.46, 0.30, 0.40), Vector3(1.7, 1.15, -2.86), Color(0.24, 0.25, 0.27))
+			_box(r, Vector3(0.52, 0.06, 0.44), Vector3(1.7, 1.00, -2.86), Color(0.34, 0.35, 0.37), false)
+			_box(r, Vector3(0.30, 0.20, 0.04), Vector3(1.7, 1.34, -3.03), Color(0.52, 0.60, 0.58), false)
+			_box(r, Vector3(0.16, 0.10, 0.22), Vector3(2.2, 1.03, -2.70), Color(0.30, 0.31, 0.33), false)
+			_box(r, Vector3(1.5, 0.05, 0.55), Vector3(-1.3, 1.02, -2.80), Color(0.15, 0.21, 0.17), false)
+			for gi in range(3):
+				var gp: Array = WeaponRegScript.by_kind("pistol")
+				if gi < gp.size():
+					var gpp: Dictionary = gp[gi]
+					_gun_mesh(r, gpp, Vector3(-1.85 + 0.55 * float(gi), 1.09, -2.80), _gun_mult(gpp, 0.27), 90.0)
+			_tbox(r, Vector3(5.0, 2.0, 0.5), Vector3(0.0, 1.2, -4.7), "mg:WoodFloor", 0.6, Color(0.34, 0.24, 0.15))
 			_board(r, Vector3(-3.2, 2.2, -4.9), Vector3(1.2, 0.8, 0.06), "paint", 1.0, Color(0.95, 0.93, 0.85), 0.0, 3)
 			_clock(r, Vector3(3.0, 2.3, -4.9))
+			# shelving either side of the door: boxes, ammo tins, cleaning kits
+			for sx4 in [-4.6, 4.6]:
+				_box(r, Vector3(1.5, 2.1, 0.45), Vector3(sx4, 1.05, 3.9), Color(0.32, 0.24, 0.16))
+				for sy4 in [0.45, 0.95, 1.45, 1.95]:
+					_box(r, Vector3(1.42, 0.05, 0.40), Vector3(sx4, sy4, 3.9), Color(0.24, 0.18, 0.12), false)
+					for bi4 in range(3):
+						var bx4: float = - 0.45 + 0.45 * float(bi4)
+						_box(r, Vector3(0.34, 0.26, 0.30), Vector3(sx4 + bx4, sy4 + 0.16, 3.9), Color(0.38, 0.31, 0.20).lerp(Color(0.20, 0.27, 0.19), float(bi4) * 0.5), false)
+			# light falls on the counter itself, not just the ceiling
+			for lx4 in [-2.2, 0.0, 2.2]:
+				var cl: = OmniLight3D.new()
+				cl.position = Vector3(lx4, 2.45, -2.8)
+				cl.light_color = Color(1.0, 0.94, 0.82)
+				cl.light_energy = 1.5
+				cl.omni_range = 4.2
+				r.add_child(cl)
 			_npc(r, id, "hassan", Vector3(0.0, 0.0, -3.9), Color(0.55, 0.28, 0.12), "prop_hassan")
 			_build_gun_racks(r, o)
 			for px3 in [-2.4, 2.4]:
@@ -1626,7 +1660,7 @@ func _npc(parent: Node3D, place: String, id: String, local: Vector3, jacket: Col
 	cs.position = Vector3(0, 0.9, 0)
 	sb.add_child(cs)
 	h.add_child(sb)
-	var gem: = _box(parent, Vector3(0.18, 0.18, 0.18), local + Vector3(0, 2.25, 0), Color(1.0, 0.85, 0.2), false, 2.0)
+	var gem: = _box(parent, Vector3(0.15, 0.15, 0.15), local + Vector3(0, 1.95, 0), Color(1.0, 0.85, 0.2), false, 2.0)
 	gem.rotation = Vector3(0.6, 0.0, 0.6)
 	props.append({"id": id, "place": place, "pos": parent.to_global(local + Vector3(0, 0, 1.0)), "label": key, "gem": gem})
 
@@ -1656,7 +1690,9 @@ func target_near(p: Vector3) -> Dictionary:
 		if bool(d["inside"]) != here_in:
 			continue
 		var dd: = Vector2(p.x - d["pos"].x, p.z - d["pos"].z).length()
-		if dd < 2.6 and dd < best_d:
+		# the way out only shows up when he is at the door: standing in the middle
+		# of the room is not standing at a door
+		if dd < (1.6 if here_in else 2.6) and dd < best_d:
 			best_d = dd
 			best = {"kind": "door", "door": d}
 	if not here_in:
@@ -1824,6 +1860,32 @@ func _gun_picks() -> Array:
 	out.append_array(WeaponRegScript.by_kind("rifle").slice(0, 4))
 	return out
 
+func _gun_aabb(g: Dictionary) -> AABB:
+	var mesh: Mesh = load(String(g["model"])) as Mesh
+	if mesh == null:
+		return AABB(Vector3.ZERO, Vector3.ONE * 0.01)
+	return mesh.get_aabb()
+
+# the length a gun of this kind actually is on a wall, so a pistol does not hang
+# as long as a rifle
+func _gun_len(kind: String) -> float:
+	match kind:
+		"pistol":
+			return 0.27
+		"smg":
+			return 0.58
+		"shotgun":
+			return 0.88
+		"sniper":
+			return 1.02
+	return 0.92
+
+func _gun_mult(g: Dictionary, want_len: float) -> float:
+	var ga: AABB = _gun_aabb(g)
+	var gx: float = ga.size.x * float(g["scale"])
+	var gz: float = ga.size.z * float(g["scale"])
+	return want_len / maxf(maxf(gx, gz), 0.001)
+
 func _gun_mesh(parent: Node3D, g: Dictionary, local: Vector3, size_mult: float, yaw_deg: float) -> MeshInstance3D:
 	var mesh: Mesh = load(String(g["model"])) as Mesh
 	if mesh == null:
@@ -1833,9 +1895,9 @@ func _gun_mesh(parent: Node3D, g: Dictionary, local: Vector3, size_mult: float, 
 	var basis: = Basis(Vector3.UP, deg_to_rad(yaw_deg))
 	mi.transform = Transform3D(basis.scaled(Vector3.ONE * float(g["scale"]) * size_mult), local - basis * (mesh.get_aabb().get_center() * float(g["scale"]) * size_mult))
 	var gun_mat: = StandardMaterial3D.new()
-	gun_mat.albedo_color = Color(0.34, 0.35, 0.38)
-	gun_mat.metallic = 0.55
-	gun_mat.roughness = 0.42
+	gun_mat.albedo_color = Color(0.26, 0.27, 0.30)
+	gun_mat.metallic = 0.15
+	gun_mat.roughness = 0.55
 	mi.material_override = gun_mat
 	parent.add_child(mi)
 	return mi
@@ -1847,7 +1909,8 @@ func _build_gun_racks(r: Node3D, origin: Vector3) -> void :
 	_rack_run(r, origin, all.slice(0, 8), "back")
 	_rack_run(r, origin, all.slice(8, 24), "left")
 	_rack_run(r, origin, all.slice(24, 40), "right")
-	# two glass cases with one gun each, on pedestals
+	# two framed cases with one pistol each, on pedestals: no glass box, because
+	# an alpha surface renders as a solid bright block in this path
 	var pistols: Array = WeaponRegScript.by_kind("pistol")
 	var cases: Array = [pistols[1] if pistols.size() > 1 else all[0], pistols[4] if pistols.size() > 4 else all[0]]
 	for ci in range(cases.size()):
@@ -1855,22 +1918,21 @@ func _build_gun_racks(r: Node3D, origin: Vector3) -> void :
 		var cx: float = side * 3.2
 		var cz: float = -1.9
 		_box(r, Vector3(1.0, 0.85, 1.0), Vector3(cx, 0.43, cz), Color(0.34, 0.24, 0.17))
-		_box(r, Vector3(1.06, 0.05, 1.06), Vector3(cx, 0.88, cz), Color(0.55, 0.4, 0.25), false)
+		_box(r, Vector3(1.06, 0.05, 1.06), Vector3(cx, 0.88, cz), Color(0.24, 0.18, 0.12), false)
 		var g2: Dictionary = cases[ci]
-		_gun_mesh(r, g2, Vector3(cx, 0.98, cz), 1.7, 0.0)
-		var glass: = _box(r, Vector3(1.02, 0.62, 1.02), Vector3(cx, 1.22, cz), Color(0.72, 0.86, 1.0), false)
-		var gm: = StandardMaterial3D.new()
-		gm.albedo_color = Color(0.72, 0.86, 1.0, 0.18)
-		gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		gm.cull_mode = BaseMaterial3D.CULL_DISABLED
-		glass.material_override = gm
+		_gun_mesh(r, g2, Vector3(cx, 1.02, cz), _gun_mult(g2, 0.27), 0.0)
+		for pcx in [-0.47, 0.47]:
+			for pcz in [-0.47, 0.47]:
+				_box(r, Vector3(0.05, 0.64, 0.05), Vector3(cx + pcx, 1.22, cz + pcz), Color(0.26, 0.26, 0.28), false)
+		_box(r, Vector3(1.04, 0.05, 1.04), Vector3(cx, 1.55, cz), Color(0.30, 0.30, 0.32), false)
 		var l2: = Label3D.new()
 		l2.font = font
-		l2.font_size = 36
-		l2.pixel_size = 0.0048
-		l2.outline_size = 7
+		l2.font_size = 34
+		l2.pixel_size = 0.0044
+		l2.outline_size = 8
 		l2.modulate = Color(1.0, 0.97, 0.88)
-		l2.position = Vector3(cx, 1.66, cz)
+		l2.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		l2.position = Vector3(cx, 1.78, cz)
 		l2.text = "%s  %d ج" % [String(g2["name_ar"]), int(g2["price"])]
 		r.add_child(l2)
 		gun_labels.append({"id": String(g2["id"]), "node": l2})
@@ -1888,49 +1950,63 @@ func _rack_run(r: Node3D, origin: Vector3, guns: Array, wall: String) -> void :
 		panel_pos = Vector3(0.0, 1.66, -4.40)
 		panel_size = Vector3(5.6, 2.0, 0.06)
 		_box(r, Vector3(panel_size.x + 0.14, panel_size.y + 0.14, 0.05), panel_pos + Vector3(0, 0, -0.03), Color(0.22, 0.2, 0.18), false)
-		_tbox(r, panel_size, panel_pos, "shopfront", 0.9, Color(0.6, 0.6, 0.65), false)
+		_box(r, panel_size, panel_pos, Color(0.40, 0.29, 0.18), false)
 		_box(r, Vector3(5.3, 0.05, 0.05), Vector3(0.0, 2.32, -4.36), Color(0.22, 0.22, 0.24), false)
 		_box(r, Vector3(5.3, 0.05, 0.05), Vector3(0.0, 1.74, -4.36), Color(0.22, 0.22, 0.24), false)
 	else:
 		var sx: float = -5.94 if wall == "left" else 5.94
 		yaw = 90.0 if wall == "left" else -90.0
-		_box(r, Vector3(0.05, 2.14, 9.54), Vector3(sx + (0.02 if wall == "left" else -0.02), 1.66, 0.0), Color(0.22, 0.2, 0.18), false)
-		_tbox(r, Vector3(0.06, 2.0, 9.4), Vector3(sx, 1.66, 0.0), "shopfront", 0.9, Color(0.6, 0.6, 0.65), false)
+		_box(r, Vector3(0.05, 2.14, 9.54), Vector3(sx - (0.02 if wall == "left" else -0.02), 1.66, 0.0), Color(0.22, 0.2, 0.18), false)
+		_box(r, Vector3(0.06, 2.0, 9.4), Vector3(sx, 1.66, 0.0), Color(0.40, 0.29, 0.18), false)
 		for ry in [2.32, 1.74]:
 			_box(r, Vector3(0.05, 0.05, 9.2), Vector3(sx + (0.04 if wall == "left" else -0.04), ry, 0.0), Color(0.22, 0.22, 0.24), false)
 	for i in range(n):
 		var g: Dictionary = guns[i]
 		var row: int = i / per_row
 		var col: int = i % per_row
-		var y: float = 2.10 if row == 0 else 1.52
+		var y: float = 2.06 if row == 0 else 1.50
+		# a gun hangs about the length it really is and lies flat on the wall: its
+		# long axis runs along the wall and nothing points into the room, so a
+		# pistol reads as a pistol instead of a rifle-sized slab
+		var want_len: float = _gun_len(String(g.get("kind", "")))
+		var ga: AABB = _gun_aabb(g)
+		var gx: float = ga.size.x * float(g["scale"])
+		var gz: float = ga.size.z * float(g["scale"])
+		var along_x: bool = gx >= gz
+		var want_yaw: float = 0.0
+		if wall == "back":
+			want_yaw = 0.0 if along_x else 90.0
+		else:
+			want_yaw = 90.0 if along_x else 0.0
+		var mult: float = want_len / maxf(maxf(gx, gz), 0.001)
 		var gun_pos: Vector3
 		var tag_pos: Vector3
 		var spot: Vector3
 		if wall == "back":
 			var span: float = 4.4
 			var x: float = - span * 0.5 + span * (float(col) / maxf(float(maxi(per_row - 1, 1)), 1.0))
-			gun_pos = Vector3(x, y, -4.34)
-			tag_pos = Vector3(x, y - 0.28, -4.33)
-			spot = Vector3(x, 1.0, -2.25)
+			gun_pos = Vector3(x, y, -4.19)
+			tag_pos = Vector3(x, y - 0.34, -4.12)
+			spot = Vector3(x, 1.0, -3.95)
 		else:
 			var span2: float = 8.4
 			var z: float = - span2 * 0.5 + span2 * (float(col) / maxf(float(maxi(per_row - 1, 1)), 1.0))
-			var sx2: float = -5.88 if wall == "left" else 5.88
+			var sx2: float = -5.74 if wall == "left" else 5.74
 			gun_pos = Vector3(sx2, y, z)
-			tag_pos = Vector3(sx2 + (0.06 if wall == "left" else -0.06), y - 0.28, z)
-			spot = Vector3(-5.35 if wall == "left" else 5.35, 1.0, z)
-		_gun_mesh(r, g, gun_pos, 1.35, yaw)
+			tag_pos = Vector3(sx2 + (0.16 if wall == "left" else -0.16), y - 0.34, z)
+			spot = Vector3(sx2 + (0.30 if wall == "left" else -0.30), 1.0, z)
+		_gun_mesh(r, g, gun_pos, mult, want_yaw)
 		var l: = Label3D.new()
 		l.font = font
 		l.font_size = 26
-		l.pixel_size = 0.004
-		l.outline_size = 7
+		l.pixel_size = 0.0038
+		l.outline_size = 8
 		l.modulate = Color(1.0, 0.97, 0.88)
 		l.position = tag_pos
-		l.rotation_degrees = Vector3(0.0, yaw, 0.0)
+		# the price turns to face him and stays the right way up on every wall
+		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		l.text = "%d ج" % int(g["price"])
-		l.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-		l.double_sided = false
+		l.double_sided = true
 		r.add_child(l)
 		gun_labels.append({"id": String(g["id"]), "node": l})
 		gun_spots.append({"id": "gun:" + String(g["id"]), "place": "shop", "pos": r.to_global(spot)})

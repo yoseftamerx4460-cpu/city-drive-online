@@ -3067,6 +3067,22 @@ func _run_placeshot() -> void :
 	print("PLACE inside current=", places.current, " pos=", player.global_position)
 	var t3: Dictionary = places.target_near(player.global_position)
 	print("PLACE inside_prompt=", t3.get("label_key", "none"), " kind=", t3.get("kind", "none"))
+	# the room itself, shot from inside the door. the hassan frame above only
+	# exists where there is a Hassan, so without this the only interior anybody
+	# ever sees is the shop's
+	var rdir: Vector3 = o - door
+	rdir.y = 0.0
+	if rdir.length() < 0.1:
+		rdir = Vector3(0.0, 0.0, - 1.0)
+	rdir = rdir.normalized()
+	var rside: = Vector3( - rdir.z, 0.0, rdir.x)
+	cam2.current = true
+	cam2.global_position = o - rdir * 4.1 + rside * 2.7 + Vector3(0.0, 1.72, 0.0)
+	cam2.look_at(o + rdir * 4.4 - rside * 1.2 + Vector3(0.0, 1.05, 0.0), Vector3.UP)
+	await _frames(16)
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/shots8/%s_room.png" % who)
+	print("PLACE room_shot=", who, " cam=", cam2.global_position, " room_origin=", o)
 	# does stepping through the opening put him in the room, the way walking in does?
 	player.global_position = door + Vector3(2.2, 0.2, 0.0)
 	await _frames(10)
