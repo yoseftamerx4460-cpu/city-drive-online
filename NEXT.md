@@ -214,3 +214,20 @@ No re-render: the frame from the previous restore already proved the Camper.
 
 The asset-less artifacts from 04:51 and 04:55 are retired - they were proven
 incomplete and a copy of them is a trap.
+
+### Scrap Kings draw-call cost (measured Dec 8, 05:07)
+
+Identical placed camera on an identical code path: `--perfcheck pos=-64,0,-358
+yaw=-1.5708 --lowq --phone`, the street view across the yard. The tag was
+measured in a detached worktree at 96ae6a1.
+
+| build | draw calls | objects | primitives |
+|---|---|---|---|
+| 96ae6a1 (no yard) | 455 | 819 | 581,008 |
+| scrap-kings (yard) | 558 | 922 | 673,684 |
+
+The yard costs **+103 draw calls and +92,676 primitives** at that view
+(+15.9% triangles). Cause is structural: `_build_yard` emits roughly a
+thousand individual boxes and each one is its own draw call. Merging the yard's
+static boxes per material, the way the city surface is merged, would remove
+most of that. Worth doing before this ever ships; not worth doing at 5am.
