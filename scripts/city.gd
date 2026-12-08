@@ -1209,7 +1209,9 @@ func paint_map(img: Image, tex_size: int) -> void :
 	var ppm: = float(tex_size) / map_span()
 	var org: = map_origin()
 	var land: = Color("#EDE6D8")
-	var mass: = land.darkened(0.18)
+	# 0.18 sat too close to the land tone and the blocks dissolved at corner
+	# scale; 0.34 keeps the footprints readable without turning into zoning
+	var mass: = land.darkened(0.34)
 	var road: = Color("#FFFFFF")
 	var casing: = Color("#CFC8B8")
 	var water: = Color("#7FC4E8")
@@ -1229,9 +1231,6 @@ func paint_map(img: Image, tex_size: int) -> void :
 	var rx0: = int(( - half - RIVER_W - 2.0 + org.x) * ppm)
 	var rx1: = int(( - half - 2.0 + org.x) * ppm)
 	var coast: = maxi(1, int(1.4 * ppm))
-	img.fill_rect(Rect2i(rx0, 0, maxi(2, rx1 - rx0), tex_size), water)
-	img.fill_rect(Rect2i(rx0, 0, coast, tex_size), wedge)
-	img.fill_rect(Rect2i(rx1 - coast, 0, coast, tex_size), wedge)
 
 	var bw: = int(BLOCK * ppm)
 	for i in range(GRID):
@@ -1242,6 +1241,11 @@ func paint_map(img: Image, tex_size: int) -> void :
 			var tint: = 0.55 if dn == D_PARK else 0.12
 			img.fill_rect(Rect2i(bx0, bz0, bw, bw), land.lerp(cols[dn], tint))
 
+	# the river goes on top of the block tints: painted before them, the blocks
+	# along the bank chopped it into stripes of blue with land between
+	img.fill_rect(Rect2i(rx0, 0, maxi(2, rx1 - rx0), tex_size), water)
+	img.fill_rect(Rect2i(rx0, 0, coast, tex_size), wedge)
+	img.fill_rect(Rect2i(rx1 - coast, 0, coast, tex_size), wedge)
 	# built mass: the real footprint of every building the city made
 	for f in map_footprints:
 		var fr: Rect2 = f["r"]
