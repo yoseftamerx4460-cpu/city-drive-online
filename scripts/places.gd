@@ -728,7 +728,18 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			wall_tint = Color(0.94, 0.9, 0.84)
 			wains = "mg:RedBrick"
 			wains_tint = Color(0.92, 0.88, 0.86)
-	_tbox(r, Vector3(ROOM_X + 0.6, 0.3, ROOM_Z + 0.6), Vector3(0, -0.15, 0), floor_tex, floor_uv, floor_tint)
+	# the floor is laid in slabs with joints and a tone that moves slab to slab.
+	# one quad carrying a tile texture reads as a default tile and an unfinished
+	# level, which is what every room looked like.
+	var fscols: int = 6
+	var fsrows: int = 5
+	var fsw: float = (ROOM_X + 0.6) / float(fscols)
+	var fsd: float = (ROOM_Z + 0.6) / float(fsrows)
+	for fsx in range(fscols):
+		for fsz in range(fsrows):
+			var fsv: float = 1.0 + 0.055 * float(((fsx * 7 + fsz * 13) % 5) - 2)
+			var fscol: Color = Color(floor_tint.r * fsv, floor_tint.g * fsv, floor_tint.b * fsv)
+			_box(r, Vector3(fsw - 0.03, 0.06, fsd - 0.03), Vector3( - (ROOM_X + 0.6) * 0.5 + fsw * (float(fsx) + 0.5), - 0.02, - (ROOM_Z + 0.6) * 0.5 + fsd * (float(fsz) + 0.5)), fscol, false)
 	_box(r, Vector3(ROOM_X + 0.6, 0.3, ROOM_Z + 0.6), Vector3(0, ROOM_H + 0.15, 0), Color(0.9, 0.89, 0.86))
 	_tbox(r, Vector3(ROOM_X + 0.6, ROOM_H, 0.3), Vector3(0, ROOM_H * 0.5, - hz - 0.15), wall_tex, wall_uv, wall_tint)
 	# the front wall of the room is the wall the doorway opens through, so it is
@@ -856,7 +867,7 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			_board(r, Vector3(-3.6, 2.2, -4.9), Vector3(1.0, 0.7, 0.06), "mg:RedBrick", 1.2, Color(0.9, 0.86, 0.8), 0.0, 2)
 			# a car up on a two-post lift, mid-room
 			for lx in [-2.5, 2.5]:
-				_box(r, Vector3(0.26, 2.5, 0.26), Vector3(lx, 1.25, 1.2), Color(0.52, 0.54, 0.58))
+				_box(r, Vector3(0.18, 2.5, 0.18), Vector3(lx, 1.25, 1.2), Color(0.30, 0.31, 0.34))
 				_box(r, Vector3(0.52, 0.12, 0.52), Vector3(lx, 0.06, 1.2), Color(0.3, 0.31, 0.34), false)
 			_tbox(r, Vector3(4.9, 0.14, 1.6), Vector3(0.0, 1.6, 1.2), "metal", 1.0, Color(0.75, 0.77, 0.8))
 			_box(r, Vector3(5.4, 0.12, 0.2), Vector3(0.0, 2.54, 1.2), Color(0.5, 0.52, 0.55), false)
@@ -1129,7 +1140,7 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 				_pendant(r, Vector3(px3, ROOM_H - 0.75, -2.6), 2.2)
 		"cafe":
 			# counter with a panelled front and a metal top
-			_tbox(r, Vector3(5.0, 0.95, 0.8), Vector3(3.0, 0.48, -4.2), "shopfront", 0.7, Color(0.9, 0.9, 0.95))
+			_tbox(r, Vector3(5.0, 0.95, 0.8), Vector3(3.0, 0.48, -4.2), "mg:WoodFloor", 0.7, Color(0.46, 0.30, 0.19))
 			_box(r, Vector3(5.1, 0.07, 0.9), Vector3(3.0, 0.98, -4.2), Color(0.5, 0.42, 0.34))
 			_box(r, Vector3(4.9, 0.06, 0.05), Vector3(3.0, 0.9, -3.78), Color(0.28, 0.24, 0.2), false)
 			# espresso machine: body, group head, steam wand, cup rail
@@ -1660,8 +1671,8 @@ func _npc(parent: Node3D, place: String, id: String, local: Vector3, jacket: Col
 	cs.position = Vector3(0, 0.9, 0)
 	sb.add_child(cs)
 	h.add_child(sb)
-	var gem: = _box(parent, Vector3(0.15, 0.15, 0.15), local + Vector3(0, 1.95, 0), Color(1.0, 0.85, 0.2), false, 2.0)
-	gem.rotation = Vector3(0.6, 0.0, 0.6)
+	var gem: = _box(parent, Vector3(0.14, 0.14, 0.14), local + Vector3(0, 2.25, 0), Color(1.0, 0.85, 0.2), false, 2.0)
+	gem.rotation = Vector3(PI * 0.25, PI * 0.25, 0.0)
 	props.append({"id": id, "place": place, "pos": parent.to_global(local + Vector3(0, 0, 1.0)), "label": key, "gem": gem})
 
 
@@ -1983,13 +1994,13 @@ func _rack_run(r: Node3D, origin: Vector3, guns: Array, wall: String) -> void :
 		var tag_pos: Vector3
 		var spot: Vector3
 		if wall == "back":
-			var span: float = 4.4
+			var span: float = 3.7
 			var x: float = - span * 0.5 + span * (float(col) / maxf(float(maxi(per_row - 1, 1)), 1.0))
 			gun_pos = Vector3(x, y, -4.19)
 			tag_pos = Vector3(x, y - 0.34, -4.12)
 			spot = Vector3(x, 1.0, -3.95)
 		else:
-			var span2: float = 8.4
+			var span2: float = 7.2
 			var z: float = - span2 * 0.5 + span2 * (float(col) / maxf(float(maxi(per_row - 1, 1)), 1.0))
 			var sx2: float = -5.74 if wall == "left" else 5.74
 			gun_pos = Vector3(sx2, y, z)
