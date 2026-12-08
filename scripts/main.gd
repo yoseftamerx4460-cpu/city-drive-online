@@ -3081,6 +3081,17 @@ func _run_placeshot() -> void :
 		rdir = Vector3(0.0, 0.0, - 1.0)
 	rdir = rdir.normalized()
 	var rside: = Vector3( - rdir.z, 0.0, rdir.x)
+	# name every large flat surface inside this room, so a pale plane lying on the
+	# floor is a measurement and not a guess
+	for mi in find_children("*", "MeshInstance3D", true, false):
+		var m2: = mi as MeshInstance3D
+		if m2.mesh == null:
+			continue
+		var ab: AABB = m2.mesh.get_aabb()
+		var gs: Vector3 = m2.global_transform.basis.get_scale() * ab.size
+		var gp2: Vector3 = m2.global_position
+		if absf(gp2.x - o.x) < 9.0 and absf(gp2.z - o.z) < 9.0 and gs.y < 0.7:
+			print("FLAT ", m2.name, " size=", gs, " at=", gp2, " yaw=", m2.rotation.y, " parent=", m2.get_parent().name)
 	cam2.current = true
 	cam2.global_position = o - rdir * 4.5 + rside * 1.3 + Vector3(0.0, 1.75, 0.0)
 	cam2.look_at(o + rdir * 4.2 - rside * 0.6 + Vector3(0.0, 1.05, 0.0), Vector3.UP)
