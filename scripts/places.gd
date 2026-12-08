@@ -145,18 +145,20 @@ func build(font_in: Font) -> void :
 		if String(d["id"]) != "marchetti":
 			_label(ext, d["key"], Vector3(79.5, 5.55, zc), -90.0, 92, dark)
 
-		for seg in range(6 if String(d["id"]) != "vipers" and String(d["id"]) != "marchetti" else 0):
-			var scol: Color = col if seg % 2 == 0 else cream
-			var awn: = _box(ext, Vector3(2.4, 0.1, 2.0), Vector3(79.1, 4.15, zc - 5.0 + seg * 2.0), scol, false)
-			awn.rotation.z = 0.42
-			_box(ext, Vector3(0.08, 0.42, 2.0), Vector3(78.15, 3.7, zc - 5.0 + seg * 2.0), scol, false)
-
-		for side in ([-1.0, 1.0] if String(d["id"]) != "vipers" else []):
-			var wz: float = zc + side * 4.9
-			_box(ext, Vector3(0.32, 2.2, 4.4), Vector3(79.85, 1.9, wz), Color(0.16, 0.15, 0.17), false)
-			_box(ext, Vector3(0.18, 1.9, 4.0), Vector3(79.72, 1.9, wz), Color(0.5, 0.68, 0.85), false, 0.45)
-			_box(ext, Vector3(0.2, 0.08, 4.0), Vector3(79.7, 1.9, wz), Color(0.16, 0.15, 0.17), false)
-			_box(ext, Vector3(0.2, 1.9, 0.08), Vector3(79.7, 1.9, wz), Color(0.16, 0.15, 0.17), false)
+		# every front is built from its own recipe. One shared box with one shared
+		# window rhythm made the old town cafe, the commercial shop and the
+		# residential garage read as the same building with three signs on it.
+		match String(d["id"]):
+			"shop":
+				_front_shop(ext, zc, col, cream, dark)
+			"cafe":
+				_front_cafe(ext, zc, col, cream, dark)
+			"garage":
+				_front_garage(ext, zc, col, cream, dark)
+			"vipers", "marchetti":
+				pass
+			_:
+				_front_plain(ext, zc, col, cream, dark)
 
 		# a real doorway: a hole in the facade with jambs and a lintel round it,
 		# a frame, a dark recess behind so it reads as depth, and a hinged leaf
@@ -189,8 +191,12 @@ func build(font_in: Font) -> void :
 		_box(ext, Vector3(1.4, 0.16, 3.2), Vector3(79.1, 0.08, zc), Color(0.7, 0.68, 0.64), false)
 
 		for side in [-1.0, 1.0]:
-			_box(ext, Vector3(0.25, 0.3, 0.25), Vector3(79.7, 6.55, zc + side * 6.3), Color(0.2, 0.2, 0.22), false)
-			_box(ext, Vector3(0.3, 0.16, 0.3), Vector3(79.62, 6.38, zc + side * 6.3), Color(1.0, 0.85, 0.5), false, 1.4)
+			var lz: float = zc + side * 6.3
+			# bracket and shade over the bulb: without them the bulb read as a
+			# yellow cube hanging in the air at roof height
+			_box(ext, Vector3(0.8, 0.08, 0.08), Vector3(79.45, 6.66, lz), Color(0.2, 0.2, 0.22), false)
+			_box(ext, Vector3(0.56, 0.30, 0.56), Vector3(79.30, 6.44, lz), Color(0.2, 0.2, 0.22), false)
+			_box(ext, Vector3(0.16, 0.12, 0.16), Vector3(79.30, 6.24, lz), Color(1.0, 0.85, 0.5), false, 1.4)
 
 		for side in [-1.0, 1.0]:
 			var pz: float = zc + side * 7.3
@@ -365,6 +371,72 @@ func _text3d(parent: Node3D, txt: String, pos: Vector3, yaw_deg: float, px: int,
 	l.rotation_degrees = Vector3(0, yaw_deg, 0)
 	parent.add_child(l)
 
+func _win(ext: Node3D, wz: float, w: float, h: float, sill: float, frame_col: Color, glass: = Color(0.5, 0.68, 0.85)) -> void :
+	_box(ext, Vector3(0.32, h, w), Vector3(79.85, sill + h * 0.5, wz), frame_col, false)
+	_box(ext, Vector3(0.18, h - 0.28, w - 0.34), Vector3(79.72, sill + h * 0.5, wz), glass, false, 0.35)
+	_box(ext, Vector3(0.2, 0.08, w - 0.34), Vector3(79.7, sill + h * 0.5, wz), frame_col, false)
+	_box(ext, Vector3(0.2, h - 0.28, 0.08), Vector3(79.7, sill + h * 0.5, wz), frame_col, false)
+
+func _front_shop(ext: Node3D, zc: float, col: Color, cream: Color, dark: Color) -> void :
+	# commercial: one long low glazed shopfront either side of the door, striped
+	# awning the full width, and a plinth under the glass
+	for seg in range(6):
+		var scol: Color = col if seg % 2 == 0 else cream
+		var awn: = _box(ext, Vector3(2.4, 0.1, 2.0), Vector3(79.1, 4.15, zc - 5.0 + seg * 2.0), scol, false)
+		awn.rotation.z = 0.42
+		_box(ext, Vector3(0.08, 0.42, 2.0), Vector3(78.15, 3.7, zc - 5.0 + seg * 2.0), scol, false)
+	for side in [ - 1.0, 1.0]:
+		var wz: float = zc + side * 4.9
+		_win(ext, wz, 5.2, 2.7, 0.22, Color(0.16, 0.15, 0.17))
+		_box(ext, Vector3(0.55, 0.34, 5.4), Vector3(79.6, 0.17, wz), dark, false)
+	# roof line: a cornice with a raised centre parapet, the commercial look
+	_box(ext, Vector3(0.62, 0.34, 13.2), Vector3(79.68, 6.92, zc), dark, false)
+	_box(ext, Vector3(0.52, 0.95, 5.4), Vector3(79.78, 7.45, zc), col.darkened(0.25), false)
+
+func _front_cafe(ext: Node3D, zc: float, col: Color, cream: Color, dark: Color) -> void :
+	# old town: two tall narrow windows with louvred shutters, window boxes under
+	# the sills, and a small striped canopy over the doorway only
+	for side in [ - 1.0, 1.0]:
+		var wz: float = zc + side * 4.4
+		_win(ext, wz, 1.8, 3.0, 0.68, cream)
+		for sh in [ - 1.0, 1.0]:
+			var sz: float = wz + sh * 1.25
+			_box(ext, Vector3(0.12, 3.0, 0.6), Vector3(79.55, 2.18, sz), col.darkened(0.18), false)
+			for k in range(7):
+				_box(ext, Vector3(0.14, 0.07, 0.56), Vector3(79.50, 0.80 + float(k) * 0.42, sz), cream, false)
+		_box(ext, Vector3(0.75, 0.4, 2.5), Vector3(79.2, 0.52, wz), Color(0.42, 0.3, 0.22), false)
+		_box(ext, Vector3(0.65, 0.24, 2.4), Vector3(79.2, 0.80, wz), Color(0.25, 0.5, 0.26), false)
+	for seg in range(3):
+		var csc: Color = cream if seg % 2 == 0 else col
+		var cw: = _box(ext, Vector3(1.5, 0.09, 1.1), Vector3(78.95, 3.15, zc - 1.15 + float(seg) * 1.15), csc, false)
+		cw.rotation.z = 0.5
+	# roof line: a tiled eave that overhangs the pavement, old town
+	var eave: = _box(ext, Vector3(1.5, 0.2, 13.2), Vector3(79.35, 6.95, zc), Color(0.55, 0.29, 0.22), false)
+	eave.rotation.z = 0.16
+	_box(ext, Vector3(0.5, 0.42, 13.2), Vector3(79.95, 7.18, zc), Color(0.48, 0.25, 0.19), false)
+
+func _front_garage(ext: Node3D, zc: float, col: Color, cream: Color, dark: Color) -> void :
+	# residential workshop, not a shopfront: a wide ribbed roller door on one
+	# side, one small window high on the other, a plain canopy over the way in
+	var gz: float = zc + 4.5
+	_box(ext, Vector3(0.3, 3.4, 4.9), Vector3(79.85, 1.7, gz), Color(0.20, 0.20, 0.22), false)
+	for k in range(11):
+		_box(ext, Vector3(0.2, 0.11, 4.7), Vector3(79.70, 0.20 + float(k) * 0.31, gz), Color(0.34, 0.35, 0.38), false)
+	_box(ext, Vector3(0.36, 0.3, 5.1), Vector3(79.80, 3.50, gz), dark, false)
+	_win(ext, zc - 4.7, 1.7, 1.15, 2.35, Color(0.16, 0.15, 0.17))
+	var can: = _box(ext, Vector3(1.3, 0.09, 2.9), Vector3(79.0, 2.98, zc), cream, false)
+	can.rotation.z = 0.40
+	_box(ext, Vector3(0.06, 0.34, 2.9), Vector3(78.42, 2.74, zc), cream, false)
+	# roof line: a low flat parapet that steps up over the roller door, workshop
+	_box(ext, Vector3(0.55, 0.45, 13.2), Vector3(79.78, 6.98, zc), dark, false)
+	_box(ext, Vector3(0.62, 1.05, 5.2), Vector3(79.82, 7.28, gz), col.darkened(0.22), false)
+
+func _front_plain(ext: Node3D, zc: float, col: Color, cream: Color, dark: Color) -> void :
+	for side in [ - 1.0, 1.0]:
+		var wz: float = zc + side * 4.9
+		_win(ext, wz, 4.4, 2.2, 0.8, Color(0.16, 0.15, 0.17))
+		_box(ext, Vector3(0.45, 0.18, 4.6), Vector3(79.7, 0.72, wz), cream, false)
+
 func _dress_vipers(ext: Node3D, zc: float) -> void :
 	# The Vipers corner: a closed purple iron shutter, the name on the wall with a
 	# rival's name struck through, graffiti, two purple cars parked on the pavement
@@ -387,9 +459,14 @@ func _dress_vipers(ext: Node3D, zc: float) -> void :
 	_box(ext, Vector3(0.18, 0.16, 13.2), Vector3(79.42, 2.70, zc), deep, false)
 	_box(ext, Vector3(0.16, 0.22, 13.2), Vector3(79.40, 0.11, zc), Color(0.3, 0.28, 0.3), false)
 	# name on the wall, and the rival's name struck out next to it
-	_text3d(ext, "VIPERS", Vector3(79.3, 3.35, zc - 1.1), -90.0, 150, pale)
-	_text3d(ext, "MARABOUT", Vector3(79.3, 3.35, zc + 2.2), -90.0, 96, Color(0.42, 0.42, 0.46))
-	_box(ext, Vector3(0.08, 0.09, 2.5), Vector3(79.24, 3.35, zc + 2.2), purple, false)
+	# the name goes on a cream plate with real contrast. Pale lilac on purple was
+	# unreadable from the street, and the strike bar through MARABOUT read as a
+	# beam running through the word rather than as a crossed out rival
+	_box(ext, Vector3(0.1, 1.05, 7.2), Vector3(79.42, 3.45, zc), Color(0.87, 0.83, 0.73), false)
+	_box(ext, Vector3(0.12, 0.10, 7.3), Vector3(79.40, 4.00, zc), Color(0.24, 0.06, 0.34), false)
+	_box(ext, Vector3(0.12, 0.10, 7.3), Vector3(79.40, 2.92, zc), Color(0.24, 0.06, 0.34), false)
+	_text3d(ext, "VIPERS", Vector3(79.34, 3.46, zc - 1.5), -90.0, 132, Color(0.22, 0.05, 0.32))
+	_text3d(ext, "MARABOUT", Vector3(79.34, 3.46, zc + 2.6), -90.0, 54, Color(0.55, 0.52, 0.50))
 	# neon over the door
 	_box(ext, Vector3(0.10, 0.34, 2.2), Vector3(79.35, 4.35, zc), purple, false, 2.2)
 	_box(ext, Vector3(0.14, 0.10, 2.4), Vector3(79.42, 4.55, zc), Color(0.12, 0.1, 0.14), false)
@@ -454,10 +531,12 @@ func _dress_vipers(ext: Node3D, zc: float) -> void :
 			[Vector3(76.2, 0.0, zc + 5.6), - PI * 0.5 + 0.9, Color(0.3, 0.18, 0.4)]]:
 		_gang_member(ext, m[0], float(m[1]), m[2])
 	# a bulb strung between two posts, the place has a face at night too
-	_box(ext, Vector3(0.08, 2.6, 0.08), Vector3(74.6, 1.3, zc - 4.0), Color(0.25, 0.25, 0.26), false)
-	_box(ext, Vector3(0.08, 2.6, 0.08), Vector3(74.6, 1.3, zc + 4.0), Color(0.25, 0.25, 0.26), false)
-	_box(ext, Vector3(0.05, 0.05, 8.0), Vector3(74.6, 2.6, zc), Color(0.15, 0.15, 0.15), false)
-	_box(ext, Vector3(0.16, 0.2, 0.16), Vector3(74.6, 2.4, zc), Color(1.0, 0.85, 0.5), false, 1.6)
+	# a lamp on each post instead of a cable strung between them: the cable ran
+	# across the frontage at head height and read as a black slab in the sky
+	for pz in [zc - 4.0, zc + 4.0]:
+		_box(ext, Vector3(0.10, 2.9, 0.10), Vector3(74.6, 1.45, float(pz)), Color(0.25, 0.25, 0.26), false)
+		_box(ext, Vector3(0.36, 0.14, 0.36), Vector3(74.6, 2.96, float(pz)), Color(0.2, 0.2, 0.22), false)
+		_box(ext, Vector3(0.18, 0.16, 0.18), Vector3(74.6, 2.80, float(pz)), Color(1.0, 0.85, 0.5), false, 1.6)
 
 func _dress_marchetti(ext: Node3D, zc: float) -> void :
 	# Marchetti: a restaurant on the corner, clean, money, and the only gang here

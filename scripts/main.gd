@@ -3026,12 +3026,21 @@ func _run_placeshot() -> void :
 	player.velocity = Vector3.ZERO
 	await _frames(24)
 	cam2.current = true
-	cam2.global_position = door + Vector3( - 4.6, 1.85, 1.5)
-	cam2.look_at(door + Vector3(0.0, 1.35, 0.0), Vector3.UP)
+	# back off far enough that the sign band and the roof line are inside the
+	# frame: the band is what is being judged, not the doorstep
+	cam2.global_position = door + Vector3( - 9.5, 2.6, 3.2)
+	cam2.look_at(door + Vector3(0.0, 3.85, 0.0), Vector3.UP)
 	await _frames(8)
 	print("PLACE door_prompt=", places.target_near(player.global_position).get("label_key", "none"), " near_label=", player.near_label, " text=", Locale.t(player.near_label))
 	RenderingServer.force_draw(false)
 	get_viewport().get_texture().get_image().save_png("/tmp/shots8/%s_door.png" % who)
+	# 2b. the same front from player eye height on the pavement, which is how
+	# stray geometry gets judged: a lamp or a cable reads differently from 1.7 m
+	cam2.global_position = door + Vector3( - 6.0, 1.7, 0.6)
+	cam2.look_at(door + Vector3(0.0, 1.9, 0.0), Vector3.UP)
+	await _frames(6)
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/shots8/%s_eye.png" % who)
 	# 3. inside, facing Hassan
 	if not hz.is_empty():
 		var hp2: Vector3 = hz["pos"]
