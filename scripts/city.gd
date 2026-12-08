@@ -857,7 +857,21 @@ func _shadows() -> void :
 	sh.name = "Shadows"
 	add_child(sh)
 
+## Street lights and trees keep clear of a shopfront: a pole standing a couple of
+## metres from a door reads as a slab across the front, and a tree covers the sign.
+func in_frontage_keepout(v: Vector3) -> bool:
+	var pts: Array = [Vector3(78.2, 0.0, -296.0)]
+	for r in RESERVED_LOTS:
+		var lc: = lot_center(int(r["i"]), int(r["j"]))
+		pts.append(Vector3(lc.x - 50.0, 0.0, lc.z))
+	for q in pts:
+		if Vector2(v.x - (q as Vector3).x, v.z - (q as Vector3).z).length() < 7.0:
+			return true
+	return false
+
 func _pole(p: Vector3, dir: int) -> void :
+	if in_frontage_keepout(p):
+		return
 	Blob.register_static(p, 0.55, 0.55)
 	add_box("metal", Vector3(p.x, 3.4, p.z), Vector3(0.18, 6.8, 0.18), 2.0, true)
 	if dir != 0:
@@ -1046,7 +1060,7 @@ func _trees() -> void :
 	var clear: Array = []
 	for sv in spots:
 		var d2: = Vector2((sv as Vector3).x - sp.x, (sv as Vector3).z - sp.z).length()
-		if d2 > 16.0 and not in_showroom_site(sv as Vector3):
+		if d2 > 16.0 and not in_showroom_site(sv as Vector3) and not in_frontage_keepout(sv as Vector3):
 			clear.append(sv)
 	spots = clear
 

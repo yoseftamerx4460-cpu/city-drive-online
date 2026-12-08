@@ -257,8 +257,9 @@ func _draw_left_col() -> void :
 		[_money.text, 214.0, 19, Color(1.0, 0.88, 0.4, 0.95)],
 	]
 	var centred: = [
-		[_hint.text, 34.0, 20, Color(1, 1, 1, 0.9)],
-		[_obj.text, 88.0, 22, Color(1.0, 0.88, 0.4, 0.96)],
+		# read as one block of text when they sat 54 px apart on the phone shape
+		[_hint.text, 44.0, 20, Color(1, 1, 1, 0.95)],
+		[_obj.text, 100.0, 22, Color(1.0, 0.88, 0.4, 0.98)],
 	]
 	var mid: = _left_col.size.x * 0.5
 	# room the centred lines actually have: the top line sits beside the button

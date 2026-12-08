@@ -138,7 +138,10 @@ func build(font_in: Font) -> void :
 		_box(ext, Vector3(20.6, 0.7, 16.6), Vector3(90, -0.44, zc), Color(0.25, 0.24, 0.26), false)
 		_box(ext, Vector3(20.5, 0.35, 16.5), Vector3(90, 6.62, zc), cream, false)
 
-		_box(ext, Vector3(6.0, 0.14, 17.0), Vector3(77.2, 0.07, zc), Color(0.62, 0.6, 0.57), false)
+		# the pavement was a bright hard edged card on the darker road: a darker
+		# tone that sits with the asphalt, and a kerb line along its outer edge
+		_box(ext, Vector3(6.0, 0.14, 17.0), Vector3(77.2, 0.07, zc), Color(0.47, 0.46, 0.45), false)
+		_box(ext, Vector3(0.35, 0.2, 17.0), Vector3(74.35, 0.1, zc), Color(0.56, 0.55, 0.53), false)
 
 		_box(ext, Vector3(0.35, 1.6, 12.4), Vector3(79.85, 5.55, zc), dark, false)
 		_box(ext, Vector3(0.2, 1.15, 11.6), Vector3(79.68, 5.55, zc), cream, false, 0.35)
@@ -462,11 +465,11 @@ func _dress_vipers(ext: Node3D, zc: float) -> void :
 	# the name goes on a cream plate with real contrast. Pale lilac on purple was
 	# unreadable from the street, and the strike bar through MARABOUT read as a
 	# beam running through the word rather than as a crossed out rival
-	_box(ext, Vector3(0.1, 1.05, 7.2), Vector3(79.42, 3.45, zc), Color(0.87, 0.83, 0.73), false)
-	_box(ext, Vector3(0.12, 0.10, 7.3), Vector3(79.40, 4.00, zc), Color(0.24, 0.06, 0.34), false)
-	_box(ext, Vector3(0.12, 0.10, 7.3), Vector3(79.40, 2.92, zc), Color(0.24, 0.06, 0.34), false)
-	_text3d(ext, "VIPERS", Vector3(79.34, 3.46, zc - 1.5), -90.0, 132, Color(0.22, 0.05, 0.32))
-	_text3d(ext, "MARABOUT", Vector3(79.34, 3.46, zc + 2.6), -90.0, 54, Color(0.55, 0.52, 0.50))
+	_box(ext, Vector3(0.1, 1.05, 7.2), Vector3(79.42, 3.80, zc), Color(0.87, 0.83, 0.73), false)
+	_box(ext, Vector3(0.12, 0.10, 7.3), Vector3(79.40, 4.35, zc), Color(0.24, 0.06, 0.34), false)
+	_box(ext, Vector3(0.12, 0.10, 7.3), Vector3(79.40, 3.27, zc), Color(0.24, 0.06, 0.34), false)
+	_text3d(ext, "VIPERS", Vector3(79.34, 3.81, zc - 1.5), -90.0, 132, Color(0.22, 0.05, 0.32))
+	_text3d(ext, "MARABOUT", Vector3(79.34, 3.81, zc + 2.6), -90.0, 58, Color(0.22, 0.05, 0.32))
 	# neon over the door
 	_box(ext, Vector3(0.10, 0.34, 2.2), Vector3(79.35, 4.35, zc), purple, false, 2.2)
 	_box(ext, Vector3(0.14, 0.10, 2.4), Vector3(79.42, 4.55, zc), Color(0.12, 0.1, 0.14), false)
