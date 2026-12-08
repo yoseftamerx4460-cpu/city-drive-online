@@ -1994,13 +1994,13 @@ func _rack_run(r: Node3D, origin: Vector3, guns: Array, wall: String) -> void :
 		var tag_pos: Vector3
 		var spot: Vector3
 		if wall == "back":
-			var span: float = 3.7
+			var span: float = 3.1
 			var x: float = - span * 0.5 + span * (float(col) / maxf(float(maxi(per_row - 1, 1)), 1.0))
 			gun_pos = Vector3(x, y, -4.19)
 			tag_pos = Vector3(x, y - 0.34, -4.12)
 			spot = Vector3(x, 1.0, -3.95)
 		else:
-			var span2: float = 7.2
+			var span2: float = 6.2
 			var z: float = - span2 * 0.5 + span2 * (float(col) / maxf(float(maxi(per_row - 1, 1)), 1.0))
 			var sx2: float = -5.74 if wall == "left" else 5.74
 			gun_pos = Vector3(sx2, y, z)
