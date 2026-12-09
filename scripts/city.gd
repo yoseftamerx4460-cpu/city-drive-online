@@ -1,4 +1,5 @@
 extends Node3D
+const MeshFlat = preload("res://scripts/meshflat.gd")
 
 const Blob = preload("res://scripts/blob.gd")
 
@@ -1151,6 +1152,8 @@ func _parked_cars() -> void :
 		var mesh: Mesh = load("res://assets/models/tevy/flat_%s_lod2.res" % model)
 		if mesh == null:
 			continue
+		if not ("noflat" in OS.get_cmdline_user_args()):
+			mesh = MeshFlat.flat(mesh)
 
 		var ground_y: = - mesh.get_aabb().position.y
 		var mm: = MultiMesh.new()

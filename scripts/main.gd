@@ -2335,6 +2335,54 @@ func _run_perfcheck() -> void :
 		for rB in mmrows.slice(0, 14):
 			print("CALMM ", rB["n"], " mesh=", rB["mp"], " surfaces=", rB["sc"], " instances=", rB["ic"])
 		print("CALMM total_visible=", mmrows.size(), " total_surfaces=", mmsc)
+		var suminst: int = 0
+		var sumnodes: int = 0
+		var sumsurf: int = 0
+		for mnC in find_children("*", "MultiMeshInstance3D", true, false):
+			var mmC: = mnC as MultiMeshInstance3D
+			if mmC.multimesh == null:
+				continue
+			sumnodes += 1
+			suminst += mmC.multimesh.instance_count
+			sumsurf += mmC.multimesh.mesh.get_surface_count() if mmC.multimesh.mesh != null else 1
+		print("MMPROOF nodes=", sumnodes, " instances=", suminst, " surfaces=", sumsurf)
+		var spots: int = 0
+		for mnD in find_children("*", "MultiMeshInstance3D", true, false):
+			var mmD: = mnD as MultiMeshInstance3D
+			if mmD.multimesh == null or mmD.multimesh.instance_count < 2:
+				continue
+			var t0: Transform3D = mmD.multimesh.get_instance_transform(0)
+			print("CARSPOT node=", mnD.name, " inst=", mmD.multimesh.instance_count, " surf=", (mmD.multimesh.mesh.get_surface_count() if mmD.multimesh.mesh != null else -1), " pos=", t0.origin)
+			spots += 1
+			if spots >= 8:
+				break
+		var texset: Dictionary = {}
+		for mnB in find_children("*", "MultiMeshInstance3D", true, false):
+			var mmB: = mnB as MultiMeshInstance3D
+			if mmB.multimesh == null or mmB.multimesh.mesh == null or not mmB.is_visible_in_tree():
+				continue
+			var mshB: Mesh = mmB.multimesh.mesh
+			var parts: Array = []
+			for sB in range(mshB.get_surface_count()):
+				var mB: Material = mshB.surface_get_material(sB)
+				var tB: String = "-"
+				if mB is StandardMaterial3D and (mB as StandardMaterial3D).albedo_texture != null:
+					tB = (mB as StandardMaterial3D).albedo_texture.resource_path.get_file()
+					texset[tB] = int(texset.get(tB, 0)) + 1
+				parts.append(tB)
+			if parts.size() > 1:
+				print("CALMESH ", mshB.resource_path.get_file(), " surfaces=", parts.size(), " tex=", parts)
+				if String(mshB.resource_path.get_file()).contains("minivan"):
+					for sC in range(mshB.get_surface_count()):
+						var mC: Material = mshB.surface_get_material(sC)
+						if mC is StandardMaterial3D:
+							var smC: = mC as StandardMaterial3D
+							print("CALSURF ", sC, " col=", smC.albedo_color.to_html(false), " rough=", smC.roughness, " metal=", smC.metallic, " uvs=", smC.uv1_scale, " vcol=", smC.vertex_color_use_as_albedo, " matname=", mC.resource_name)
+						else:
+							print("CALSURF ", sC, " mat=", mC)
+		var tk: Array = texset.keys()
+		tk.sort_custom(func(a, b): return int(texset[a]) > int(texset[b]))
+		print("CALMM distinct_textures_in_multimeshes=", tk.size(), " ", tk.slice(0, 20))
 		print("CALLDUMP2 multimesh_nodes=", mm7, " multimesh_surfaces=", mmsurf7, " lowq_shadows=", ((find_children("*", "DirectionalLight3D", true, false)[0] as DirectionalLight3D).shadow_enabled if find_children("*", "DirectionalLight3D", true, false).size() > 0 else false))
 		print("CALLDUMP surfaces_visible=", tot7, " multimesh_nodes=", mm7, " distinct_mats=", mats7.size())
 		var keys7: Array = buckets.keys()

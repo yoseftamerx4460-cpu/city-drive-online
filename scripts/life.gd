@@ -1,4 +1,5 @@
 extends Node3D
+const MeshFlat = preload("res://scripts/meshflat.gd")
 
 
 
@@ -235,6 +236,8 @@ func _build_traffic(car_meshes: Dictionary) -> void :
 	for m in models:
 		if not car_meshes.has(m):
 			continue
+		if not ("noflat" in OS.get_cmdline_user_args()):
+			car_meshes[m] = MeshFlat.flat(car_meshes[m] as Mesh)
 		ground_offsets[m] = - (car_meshes[m] as Mesh).get_aabb().position.y
 		var mm: = MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
