@@ -61,6 +61,8 @@ var building_bounds: Array = []
 var texcache: = {}
 var coll: StaticBody3D
 var foliage_mm: MultiMeshInstance3D
+var tree_body: StaticBody3D = null
+var tree_colliders: int = 0
 var extra_tree_spots: Array = []
 var pole_spots: Array = []
 var palm_spots: Array = []
@@ -937,6 +939,24 @@ func _tree_multimesh(mesh: Mesh, spots: Array, base_scale: float) -> void :
 			var bp: Vector3 = chunk[bi]
 			var bsc: float = base_scale * rng.randf_range(0.9, 1.15)
 			Blob.register_static(bp, 1.75 * bsc, 1.75 * bsc)
+			# trunks near the roads and the plaza get a thin collider so a player
+			# cannot walk into the inside of one; the rest of the city keeps none
+			var dxr: float = absf(bp.x - roundf(bp.x / PITCH) * PITCH)
+			var dzr: float = absf(bp.z - roundf(bp.z / PITCH) * PITCH)
+			var near_plaza: bool = Vector2(bp.x, bp.z).length() < 55.0
+			if near_plaza or minf(dxr, dzr) < 14.0:
+				if tree_body == null:
+					tree_body = StaticBody3D.new()
+					tree_body.name = "TreeTrunks"
+					add_child(tree_body)
+				var cs: = CollisionShape3D.new()
+				var cyl: = CylinderShape3D.new()
+				cyl.radius = 0.42
+				cyl.height = 4.2
+				cs.shape = cyl
+				cs.position = bp + Vector3(0, 2.1, 0)
+				tree_body.add_child(cs)
+				tree_colliders += 1
 		if foliage_mm == null:
 			foliage_mm = mmi
 
