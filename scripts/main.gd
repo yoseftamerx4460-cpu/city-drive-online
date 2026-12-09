@@ -2163,6 +2163,32 @@ func _run_perfcheck() -> void :
 	var vp: = get_viewport()
 	print("PERF msaa_3d=", vp.msaa_3d, " scaling_3d_scale=", vp.scaling_3d_scale, " screen=", vp.get_visible_rect().size)
 	print("PERF nodes=", get_tree().get_node_count())
+	if "matdump" in args2:
+		var seen: Dictionary = {}
+		for mn6 in find_children("*", "MeshInstance3D", true, false):
+			var mi6: = mn6 as MeshInstance3D
+			if mi6.mesh == null:
+				continue
+			var cnt6: = mi6.mesh.get_surface_count()
+			for si6 in range(cnt6):
+				var m6: Material = mi6.material_override
+				if m6 == null:
+					m6 = mi6.mesh.surface_get_material(si6)
+				if m6 == null:
+					continue
+				var tex6: = "-"
+				var uv6: = 1.0
+				var col6: = "-"
+				if m6 is StandardMaterial3D:
+					var sm6: = m6 as StandardMaterial3D
+					tex6 = sm6.albedo_texture.resource_path.get_file() if sm6.albedo_texture != null else "-"
+					uv6 = sm6.uv1_scale.x
+					col6 = sm6.albedo_color.to_html(false)
+				var key6: = "%s|%s|%s" % [tex6, uv6, col6]
+				seen[key6] = int(seen.get(key6, 0)) + 1
+		print("MATDUMP unique=", seen.size())
+		for k6 in seen.keys():
+			print("MAT ", k6, " surfaces=", seen[k6])
 	for a5 in args2:
 		if a5.begins_with("near="):
 			var pv5: = a5.substr(5).split(",")
