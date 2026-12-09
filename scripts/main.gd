@@ -3461,8 +3461,16 @@ func _run_placeshot() -> void :
 		RenderingServer.force_draw(false)
 		get_viewport().get_texture().get_image().save_png("/tmp/shots8/%s_hassan.png" % who)
 	# 5. the door itself: use it and look at what the player sees on the other side
+	var _cand: Array = []
 	for dd in places.doors:
 		if String(dd["place"]) == who and not bool(dd["inside"]):
+			_cand.append(dd)
+	# the last outside door of a place is the inner one (yard gate comes first,
+	# the room door after it); the landing frame should be the room
+	if _cand.size() > 0:
+		pass
+	for dd in ([_cand[_cand.size() - 1]] if _cand.size() > 0 else []):
+		if true:
 			player.global_position = Vector3((dd["pos"] as Vector3).x + 0.6, 0.2, (dd["pos"] as Vector3).z)
 			player.rotation.y = - PI * 0.5
 			await _frames(6)

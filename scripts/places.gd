@@ -103,6 +103,25 @@ func build(font_in: Font) -> void :
 			if not yl.is_empty():
 				var yc: Vector3 = city.lot_center(int(yl["i"]), int(yl["j"]))
 				_build_yard(yc, d["col"], String(d["key"]), String(d["id"]))
+				# the counting room behind the yard office: same machinery as the
+				# other four, so the office door opens into a room and not a wall
+				var yox: float = yc.x + 19.0
+				var yoz: float = yc.z - 24.0
+				# the room is turned a half turn so the doorway the builder cuts into
+				# it lands on the yard office door, and shifted across so the two line
+				# up: he walks at the office door and steps straight into the room
+				var yorigin: = Vector3(yox + 6.0, 0.14, yoz + 7.8)
+				_build_room("scrap", yorigin, d["col"], PI)
+				places[String(d["id"])] = {"origin": yorigin, "label": String(d["key"]), 
+					"ext_door": Vector3(yox + 2.9, 0.2, yoz - 2.3)}
+				doors.append({"place": String(d["id"]), "inside": false, 
+					"pos": Vector3(yox + 2.9, 0.2, yoz - 2.9), 
+					"dest": Vector3(yorigin.x, 0.25 + ROOM_LIFT, yorigin.z - 2.9), 
+					"yaw": PI, "gang": true, "leaf": null})
+				doors.append({"place": String(d["id"]), "inside": true, 
+					"pos": Vector3(yorigin.x, 0.2 + ROOM_LIFT, yorigin.z - 4.0), 
+					"dest": Vector3(yox + 2.9, 0.2, yoz - 3.4), 
+					"yaw": 0.0, "gang": true, "leaf": null})
 			continue
 		var zc: float = d["z"]
 		# every place can be moved to any lot: the whole exterior hangs off this
@@ -672,6 +691,7 @@ func _dress_marchetti(ext: Node3D, zc: float) -> void :
 		ext.add_child(wl)
 
 var rooms: = {}
+var yard_roots: = {}
 
 func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 	var r: = Node3D.new()
@@ -725,6 +745,15 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			wall_tint = Color(0.82, 0.76, 0.64)
 			wains = "mg:WoodFloor"
 			wains_tint = Color(0.34, 0.22, 0.14)
+		"scrap":
+			floor_tex = "mg:Concrete_Asphalt"
+			floor_uv = 0.28
+			floor_tint = Color(0.40, 0.37, 0.33)
+			wall_tex = "mg:Concrete"
+			wall_uv = 0.30
+			wall_tint = Color(0.56, 0.52, 0.45)
+			wains = "mg:Concrete"
+			wains_tint = Color(0.40, 0.37, 0.33)
 		"cafe":
 			floor_tex = "paving"
 			floor_uv = 0.45
@@ -844,6 +873,47 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			_pendant(r, Vector3(0.2, ROOM_H - 0.62, 1.6), 2.4)
 			_pendant(r, Vector3(3.4, ROOM_H - 0.62, -3.5), 1.8)
 			_prop(r, id, "note", Vector3(-3.6, 0.78, 2.4), Color(1, 1, 1), 0.7, "prop_note")
+		"scrap":
+			# the counting room, laid out for the way in: the doorway is on the +z
+			# wall, so the desk, the safe, the photographs and the parts are all
+			# across the room where he sees them the moment he steps through
+			_tbox(r, Vector3(3.4, 0.08, 1.1), Vector3(1.5, 0.78, -4.3), "metal", 1.1, Color(0.46, 0.44, 0.40))
+			for lx in [0.2, 2.8]:
+				for lz in [-4.65, -3.95]:
+					_box(r, Vector3(0.16, 0.78, 0.16), Vector3(lx, 0.39, lz), Color(0.22, 0.22, 0.23))
+			# the day's cash, counted into stacks, and the ledger open on it
+			_box(r, Vector3(0.62, 0.22, 0.44), Vector3(2.4, 0.93, -4.35), Color(0.30, 0.26, 0.18))
+			_box(r, Vector3(0.5, 0.10, 0.34), Vector3(2.4, 1.09, -4.35), Color(0.72, 0.66, 0.50), false)
+			for cn in range(3):
+				_disc(r, 0.07, 0.03, Vector3(0.9 + float(cn) * 0.28, 0.84, -4.4), Color(0.80, 0.66, 0.22))
+			_tbox(r, Vector3(0.9, 0.02, 0.7), Vector3(0.2, 0.83, -4.35), "paint", 1.0, Color(0.92, 0.90, 0.84), false)
+			# a chair pushed back from the desk
+			_box(r, Vector3(0.55, 0.08, 0.55), Vector3(1.5, 0.46, -3.2), Color(0.24, 0.22, 0.20))
+			_box(r, Vector3(0.55, 0.62, 0.08), Vector3(1.5, 0.80, -2.94), Color(0.24, 0.22, 0.20))
+			for cx in [1.28, 1.72]:
+				for cz in [-3.42, -2.98]:
+					_box(r, Vector3(0.06, 0.44, 0.06), Vector3(cx, 0.22, cz), Color(0.18, 0.17, 0.16))
+			# the safe, in the far corner behind the desk
+			_box(r, Vector3(1.2, 1.5, 1.0), Vector3(-4.9, 0.75, -4.4), Color(0.26, 0.27, 0.29))
+			_box(r, Vector3(1.0, 1.1, 0.06), Vector3(-4.9, 0.85, -3.88), Color(0.40, 0.42, 0.45), false)
+			_disc(r, 0.13, 0.10, Vector3(-4.9, 0.85, -3.82), Color(0.72, 0.74, 0.78))
+			# crates of parts waiting to be weighed, along the left wall
+			for ck in range(4):
+				_box(r, Vector3(0.9, 0.55, 0.7), Vector3(-4.9, 0.28 + float(ck / 2) * 0.56, -1.7 - float(ck % 2) * 1.0), Color(0.52, 0.40, 0.24))
+			_box(r, Vector3(0.7, 0.5, 0.6), Vector3(-5.0, 0.25, -3.1), Color(0.46, 0.35, 0.22))
+			# the wall of photographs, on the wall he faces
+			for px in [-1.5, -0.4, 0.7]:
+				_box(r, Vector3(0.52, 0.66, 0.06), Vector3(px, 1.9, -4.9), Color(0.30, 0.22, 0.14), false)
+				_box(r, Vector3(0.40, 0.52, 0.03), Vector3(px, 1.9, -4.85), Color(0.80, 0.74, 0.58), false)
+			_box(r, Vector3(0.7, 0.5, 0.06), Vector3(-3.5, 2.1, -4.9), Color(0.86, 0.80, 0.58), false)
+			# a filing cabinet and the yard's radio
+			_box(r, Vector3(0.8, 1.35, 0.7), Vector3(4.3, 0.68, -4.5), Color(0.34, 0.35, 0.37))
+			for fy in [0.35, 0.72, 1.09]:
+				_box(r, Vector3(0.7, 0.05, 0.06), Vector3(4.3, fy, -4.14), Color(0.5, 0.51, 0.54), false)
+			_box(r, Vector3(0.4, 0.3, 0.3), Vector3(4.3, 1.5, -4.6), Color(0.2, 0.2, 0.22), false)
+			_pendant(r, Vector3(1.4, ROOM_H - 0.7, -3.4), 2.2)
+			_pendant(r, Vector3(-2.0, ROOM_H - 0.7, -1.2), 1.7)
+			_prop(r, id, "note", Vector3(0.2, 0.86, -4.35), Color(1, 1, 1), 0.7, "prop_note")
 		"garage":
 			_tbox(r, Vector3(3.4, 0.06, 0.9), Vector3(-2.6, 0.94, -4.3), "metal", 1.2, Color(0.8, 0.82, 0.85), false)
 			_box(r, Vector3(3.4, 0.9, 0.85), Vector3(-2.6, 0.45, -4.3), Color(0.3, 0.3, 0.33))
@@ -1454,6 +1524,12 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			_pendant(r, Vector3(-4.4, ROOM_H - 0.7, -4.0), 1.6)
 
 func _build_yard(c: Vector3, col: Color, key: String, id: String) -> void :
+	# everything the yard builds hangs off one node, so the counting room can put
+	# the yard away while he is inside it, the same way a room puts the city away
+	var yr: = Node3D.new()
+	yr.name = "yard_root"
+	add_child(yr)
+	yard_roots[id] = yr
 	# Scrap Kings: a yard in the industrial belt, not a room with a sign on it.
 	# Sand underfoot, a high fence, crushed bodies in a pile, a crane that never
 	# stops, and the office counting in the corner. Yellow and orange.
@@ -1467,26 +1543,26 @@ func _build_yard(c: Vector3, col: Color, key: String, id: String) -> void :
 	var body_cols: = [Color(0.52, 0.30, 0.17), Color(0.24, 0.26, 0.30), Color(0.46, 0.44, 0.40), Color(0.40, 0.22, 0.14), Color(0.30, 0.34, 0.36), Color(0.58, 0.46, 0.26)]
 	print("YARD at=", c, " id=", id)
 	# the ground: sand, not asphalt. This is what the yard shows from a distance
-	_box(self, Vector3(H * 2.0 + 2.0, 0.34, H * 2.0 + 2.0), Vector3(c.x, 0.06, c.z), sand, false)
+	_box(yr, Vector3(H * 2.0 + 2.0, 0.34, H * 2.0 + 2.0), Vector3(c.x, 0.06, c.z), sand, false)
 	# a chain-link fence: posts, two rails, and bars on the side the street sees
 	var bars: = true
 	for side in [Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]:
 		var along: Vector3 = Vector3(side.z, 0.0, side.x)
 		for t in range(0, 21):
 			var p: Vector3 = c + side * H + along * ( - H + float(t) * (H * 0.1))
-			_box(self, Vector3(0.14, 3.1, 0.14), Vector3(p.x, 1.55, p.z), steel, true)
-		_box(self, Vector3(0.07, 0.07, H * 2.0), Vector3(c.x + side.x * H, 2.95, c.z + side.z * H), steel, false).rotation.y = 0.0 if side.x != 0.0 else PI * 0.5
-		_box(self, Vector3(0.07, 0.07, H * 2.0), Vector3(c.x + side.x * H, 1.45, c.z + side.z * H), steel, false).rotation.y = 0.0 if side.x != 0.0 else PI * 0.5
+			_box(yr, Vector3(0.14, 3.1, 0.14), Vector3(p.x, 1.55, p.z), steel, true)
+		_box(yr, Vector3(0.07, 0.07, H * 2.0), Vector3(c.x + side.x * H, 2.95, c.z + side.z * H), steel, false).rotation.y = 0.0 if side.x != 0.0 else PI * 0.5
+		_box(yr, Vector3(0.07, 0.07, H * 2.0), Vector3(c.x + side.x * H, 1.45, c.z + side.z * H), steel, false).rotation.y = 0.0 if side.x != 0.0 else PI * 0.5
 		if bars:
 			var n: = 80
 			for t in range(n):
 				var p2: Vector3 = c + side * H + along * ( - H + float(t) * (H * 2.0 / float(n)))
-				_box(self, Vector3(0.035, 2.9, 0.035), Vector3(p2.x, 1.5, p2.z), steel, false)
+				_box(yr, Vector3(0.035, 2.9, 0.035), Vector3(p2.x, 1.5, p2.z), steel, false)
 	# the back wall is corrugated steel, so the yard has a dark end to it
-	_box(self, Vector3(0.5, 4.2, H * 2.0), Vector3(c.x + H, 2.1, c.z), Color(0.33, 0.30, 0.26), true)
+	_box(yr, Vector3(0.5, 4.2, H * 2.0), Vector3(c.x + H, 2.1, c.z), Color(0.33, 0.30, 0.26), true)
 	for rb in range(26):
-		_box(self, Vector3(0.16, 4.1, 0.34), Vector3(c.x + H - 0.28, 2.1, c.z - H + 1.4 + float(rb) * (H * 2.0 - 2.8) / 25.0), Color(0.40, 0.36, 0.31), false)
-	_box(self, Vector3(0.7, 0.3, H * 2.0), Vector3(c.x + H - 0.2, 4.35, c.z), Color(0.24, 0.22, 0.20), true)
+		_box(yr, Vector3(0.16, 4.1, 0.34), Vector3(c.x + H - 0.28, 2.1, c.z - H + 1.4 + float(rb) * (H * 2.0 - 2.8) / 25.0), Color(0.40, 0.36, 0.31), false)
+	_box(yr, Vector3(0.7, 0.3, H * 2.0), Vector3(c.x + H - 0.2, 4.35, c.z), Color(0.24, 0.22, 0.20), true)
 	# the gate: two leaves swung open, and a rusty plate over them
 	for side in [-1.0, 1.0]:
 		var gl: = Node3D.new()
@@ -1505,11 +1581,11 @@ func _build_yard(c: Vector3, col: Color, key: String, id: String) -> void :
 		br.rotation.x = 0.38
 	# the sign is carried on two posts, so it does not float over the gate
 	for sp in [-6.9, 6.9]:
-		_box(self, Vector3(0.26, 4.3, 0.26), Vector3(c.x - H + 0.1, 2.15, c.z + sp), steel, true)
-		_box(self, Vector3(0.7, 0.18, 0.7), Vector3(c.x - H + 0.1, 0.12, c.z + sp), dark, false)
-	_box(self, Vector3(0.34, 0.2, 14.4), Vector3(c.x - H + 0.1, 5.28, c.z), steel, false)
-	_box(self, Vector3(0.20, 1.9, 14.0), Vector3(c.x - H + 0.1, 4.25, c.z), rust, true)
-	_text3d(self, "SCRAP KINGS", Vector3(c.x - H - 0.06, 4.25, c.z), -90.0, 220, yellow)
+		_box(yr, Vector3(0.26, 4.3, 0.26), Vector3(c.x - H + 0.1, 2.15, c.z + sp), steel, true)
+		_box(yr, Vector3(0.7, 0.18, 0.7), Vector3(c.x - H + 0.1, 0.12, c.z + sp), dark, false)
+	_box(yr, Vector3(0.34, 0.2, 14.4), Vector3(c.x - H + 0.1, 5.28, c.z), steel, false)
+	_box(yr, Vector3(0.20, 1.9, 14.0), Vector3(c.x - H + 0.1, 4.25, c.z), rust, true)
+	_text3d(yr, "SCRAP KINGS", Vector3(c.x - H - 0.06, 4.25, c.z), -90.0, 220, yellow)
 	# the pile: crushed bodies stacked, three under two
 	var pile: = [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [0, 2], [1, 2]]
 	for bi in range(pile.size()):
@@ -1519,67 +1595,67 @@ func _build_yard(c: Vector3, col: Color, key: String, id: String) -> void :
 		var bz: float = c.z + 11.0 + float(bi % 2) * 1.5
 		var by: float = 0.72 + float(row) * 1.45
 		var bh: float = 0.95 + 0.12 * float(bi % 4)
-		var body: = _box(self, Vector3(4.5 + 0.3 * float(bi % 3), bh, 1.9 + 0.2 * float(bi % 2)), Vector3(bx, by, bz), body_cols[bi % body_cols.size()], true)
+		var body: = _box(yr, Vector3(4.5 + 0.3 * float(bi % 3), bh, 1.9 + 0.2 * float(bi % 2)), Vector3(bx, by, bz), body_cols[bi % body_cols.size()], true)
 		body.rotation.y = 0.13 * float(bi % 5) - 0.26
-		_box(self, Vector3(2.9, 0.55, 1.9), Vector3(bx - 0.5, by + 0.78, bz), rust.darkened(0.26), false).rotation.y = body.rotation.y
-		_box(self, Vector3(1.5, 0.3, 1.9), Vector3(bx + 1.9, by + 0.5, bz), rust.darkened(0.2), false).rotation.y = body.rotation.y
+		_box(yr, Vector3(2.9, 0.55, 1.9), Vector3(bx - 0.5, by + 0.78, bz), rust.darkened(0.26), false).rotation.y = body.rotation.y
+		_box(yr, Vector3(1.5, 0.3, 1.9), Vector3(bx + 1.9, by + 0.5, bz), rust.darkened(0.2), false).rotation.y = body.rotation.y
 		for wz in [-0.85, 0.85]:
-			_box(self, Vector3(1.1, 0.55, 0.3), Vector3(bx + 1.7, by - 0.35, bz + wz), dark, false)
-			_box(self, Vector3(1.1, 0.55, 0.3), Vector3(bx - 1.7, by - 0.35, bz + wz), dark, false)
+			_box(yr, Vector3(1.1, 0.55, 0.3), Vector3(bx + 1.7, by - 0.35, bz + wz), dark, false)
+			_box(yr, Vector3(1.1, 0.55, 0.3), Vector3(bx - 1.7, by - 0.35, bz + wz), dark, false)
 	# loose bodies tipped against the back wall
 	for hi in range(4):
 		var hx: float = c.x + 17.0 + float(hi % 2) * 3.4
 		var hz: float = c.z + 23.0 + float(int(hi / 2)) * 2.8
-		var hb: = _box(self, Vector3(4.4, 1.1, 2.0), Vector3(hx, 0.8 + float(int(hi / 2)) * 1.3, hz), rust.darkened(0.14), true)
+		var hb: = _box(yr, Vector3(4.4, 1.1, 2.0), Vector3(hx, 0.8 + float(int(hi / 2)) * 1.3, hz), rust.darkened(0.14), true)
 		hb.rotation = Vector3(0.0, 0.3 * float(hi - 1), 0.12 if hi % 2 == 0 else - 0.1)
 	# the crane: a mast, a jib over the pile, and a car hanging off it
 	var mx: = c.x + 22.0
 	var mz: = c.z + 15.0
-	_box(self, Vector3(1.0, 15.0, 1.0), Vector3(mx, 7.5, mz), yellow, true)
-	_box(self, Vector3(2.4, 0.8, 2.4), Vector3(mx, 0.4, mz), dark, true)
-	_box(self, Vector3(1.2, 0.9, 12.0), Vector3(mx, 14.6, mz - 6.0), yellow, true)
-	_box(self, Vector3(1.6, 1.4, 2.2), Vector3(mx, 14.4, mz + 2.6), dark, true)
+	_box(yr, Vector3(1.0, 15.0, 1.0), Vector3(mx, 7.5, mz), yellow, true)
+	_box(yr, Vector3(2.4, 0.8, 2.4), Vector3(mx, 0.4, mz), dark, true)
+	_box(yr, Vector3(1.2, 0.9, 12.0), Vector3(mx, 14.6, mz - 6.0), yellow, true)
+	_box(yr, Vector3(1.6, 1.4, 2.2), Vector3(mx, 14.4, mz + 2.6), dark, true)
 	for cab in [-0.25, 0.25]:
-		_box(self, Vector3(0.05, 6.4, 0.05), Vector3(mx + cab, 11.2, mz - 11.4), dark, false)
-	_box(self, Vector3(0.9, 0.7, 0.9), Vector3(mx, 7.6, mz - 11.4), orange, false)
-	var hung: = _box(self, Vector3(3.6, 0.8, 1.6), Vector3(mx, 6.7, mz - 11.4), rust, false)
+		_box(yr, Vector3(0.05, 6.4, 0.05), Vector3(mx + cab, 11.2, mz - 11.4), dark, false)
+	_box(yr, Vector3(0.9, 0.7, 0.9), Vector3(mx, 7.6, mz - 11.4), orange, false)
+	var hung: = _box(yr, Vector3(3.6, 0.8, 1.6), Vector3(mx, 6.7, mz - 11.4), rust, false)
 	hung.rotation.z = 0.12
 	# the press: a body with a hopper, a ram, and a conveyor feeding it
-	_box(self, Vector3(7.0, 4.6, 6.0), Vector3(c.x + 16.0, 2.3, c.z - 14.0), steel.darkened(0.25), true)
+	_box(yr, Vector3(7.0, 4.6, 6.0), Vector3(c.x + 16.0, 2.3, c.z - 14.0), steel.darkened(0.25), true)
 	for lx in [-3.0, 3.0]:
 		for lz in [-2.5, 2.5]:
-			_box(self, Vector3(0.5, 8.4, 0.5), Vector3(c.x + 16.0 + lx, 4.2, c.z - 14.0 + lz), steel, true)
-	_box(self, Vector3(7.2, 0.7, 6.2), Vector3(c.x + 16.0, 8.5, c.z - 14.0), steel.darkened(0.2), true)
-	_box(self, Vector3(6.4, 2.6, 5.4), Vector3(c.x + 16.0, 10.1, c.z - 14.0), steel.darkened(0.38), true)
-	_box(self, Vector3(4.8, 0.6, 3.8), Vector3(c.x + 16.0, 11.7, c.z - 14.0), yellow.darkened(0.15), true)
-	_box(self, Vector3(1.8, 3.6, 1.3), Vector3(c.x + 16.0, 6.6, c.z - 14.0), steel.darkened(0.1), true)
-	_box(self, Vector3(4.4, 1.2, 4.0), Vector3(c.x + 16.0, 5.0, c.z - 14.0), dark, false)
-	_box(self, Vector3(1.4, 2.6, 1.4), Vector3(c.x + 16.0, 2.6, c.z - 17.4), orange, true)
-	_box(self, Vector3(3.0, 0.5, 9.0), Vector3(c.x + 11.5, 1.6, c.z - 14.0), dark, false).rotation.z = 0.22
+			_box(yr, Vector3(0.5, 8.4, 0.5), Vector3(c.x + 16.0 + lx, 4.2, c.z - 14.0 + lz), steel, true)
+	_box(yr, Vector3(7.2, 0.7, 6.2), Vector3(c.x + 16.0, 8.5, c.z - 14.0), steel.darkened(0.2), true)
+	_box(yr, Vector3(6.4, 2.6, 5.4), Vector3(c.x + 16.0, 10.1, c.z - 14.0), steel.darkened(0.38), true)
+	_box(yr, Vector3(4.8, 0.6, 3.8), Vector3(c.x + 16.0, 11.7, c.z - 14.0), yellow.darkened(0.15), true)
+	_box(yr, Vector3(1.8, 3.6, 1.3), Vector3(c.x + 16.0, 6.6, c.z - 14.0), steel.darkened(0.1), true)
+	_box(yr, Vector3(4.4, 1.2, 4.0), Vector3(c.x + 16.0, 5.0, c.z - 14.0), dark, false)
+	_box(yr, Vector3(1.4, 2.6, 1.4), Vector3(c.x + 16.0, 2.6, c.z - 17.4), orange, true)
+	_box(yr, Vector3(3.0, 0.5, 9.0), Vector3(c.x + 11.5, 1.6, c.z - 14.0), dark, false).rotation.z = 0.22
 	# the weighbridge: a plate in the sand with a kiosk beside it
-	_box(self, Vector3(12.0, 0.22, 3.6), Vector3(c.x - 13.0, 0.18, c.z - 9.0), steel, true)
+	_box(yr, Vector3(12.0, 0.22, 3.6), Vector3(c.x - 13.0, 0.18, c.z - 9.0), steel, true)
 	for wz in [-2.0, 2.0]:
-		_box(self, Vector3(12.4, 0.16, 0.22), Vector3(c.x - 13.0, 0.30, c.z - 9.0 + wz), yellow, false)
-	_box(self, Vector3(2.4, 2.6, 2.2), Vector3(c.x - 13.0, 1.3, c.z - 13.2), Color(0.55, 0.52, 0.46), true)
-	_box(self, Vector3(1.4, 0.9, 0.08), Vector3(c.x - 13.0, 1.9, c.z - 12.1), dark, false)
-	_box(self, Vector3(0.5, 0.4, 0.06), Vector3(c.x - 13.0, 1.2, c.z - 12.1), orange, false, 0.5)
+		_box(yr, Vector3(12.4, 0.16, 0.22), Vector3(c.x - 13.0, 0.30, c.z - 9.0 + wz), yellow, false)
+	_box(yr, Vector3(2.4, 2.6, 2.2), Vector3(c.x - 13.0, 1.3, c.z - 13.2), Color(0.55, 0.52, 0.46), true)
+	_box(yr, Vector3(1.4, 0.9, 0.08), Vector3(c.x - 13.0, 1.9, c.z - 12.1), dark, false)
+	_box(yr, Vector3(0.5, 0.4, 0.06), Vector3(c.x - 13.0, 1.2, c.z - 12.1), orange, false, 0.5)
 	# oil drums, a few tipped over
 	for dp in [Vector2(10.6, -19.4), Vector2(11.6, -20.8), Vector2(13.0, -19.0), Vector2(11.2, -22.0), Vector2(14.2, -20.6)]:
 		var dq: Vector2 = dp
 		var dpos: = Vector3(c.x + dq.x, 0.46, c.z + dq.y)
-		_disc(self, 0.32, 0.92, dpos, rust.darkened(0.05))
+		_disc(yr, 0.32, 0.92, dpos, rust.darkened(0.05))
 		for hy in [-0.26, 0.26]:
-			_disc(self, 0.345, 0.07, dpos + Vector3(0.0, hy, 0.0), rust.darkened(0.28))
-		_disc(self, 0.34, 0.05, dpos + Vector3(0.0, 0.46, 0.0), rust.darkened(0.2))
+			_disc(yr, 0.345, 0.07, dpos + Vector3(0.0, hy, 0.0), rust.darkened(0.28))
+		_disc(yr, 0.34, 0.05, dpos + Vector3(0.0, 0.46, 0.0), rust.darkened(0.2))
 	for dp2 in [Vector2(12.0, -23.2), Vector2(13.2, -24.4)]:
 		var dq2: Vector2 = dp2
-		var td: = _disc(self, 0.32, 0.92, Vector3(c.x + dq2.x, 0.32, c.z + dq2.y), rust.darkened(0.12))
+		var td: = _disc(yr, 0.32, 0.92, Vector3(c.x + dq2.x, 0.32, c.z + dq2.y), rust.darkened(0.12))
 		td.rotation.z = PI * 0.5
 	# tyre towers
 	for tp in [Vector2(14.0, 26.0), Vector2(16.4, 27.2), Vector2(12.4, 28.4)]:
 		var tq: Vector2 = tp
 		for ti in range(7):
-			var ty: = _disc(self, 0.36, 0.24, Vector3(c.x + tq.x + 0.03 * float(ti % 3), 0.14 + float(ti) * 0.25, c.z + tq.y), dark)
+			var ty: = _disc(yr, 0.36, 0.24, Vector3(c.x + tq.x + 0.03 * float(ti % 3), 0.14 + float(ti) * 0.25, c.z + tq.y), dark)
 			ty.rotation.y = 0.3 * float(ti)
 	# the edges are where a yard reads from the street: bodies stacked along the
 	# fence so their rooflines break above it, drums three high against the mesh,
@@ -1593,102 +1669,102 @@ func _build_yard(c: Vector3, col: Color, key: String, id: String) -> void :
 				var ez: float = c.z + ep.y + float(ec) * 0.5 + 0.35 * float((er + ec + ei) % 3) - 0.35
 				var ey: float = 0.75 + float(er) * 1.42
 				var bcol: Color = body_cols[(er * 2 + ec + ei) % body_cols.size()]
-				var eb: = _box(self, Vector3(4.1 + 0.5 * float((er + ei) % 3), 0.95 + 0.15 * float((er + ec) % 3), 1.85 + 0.25 * float(ec)), Vector3(ex, ey, ez), bcol, true)
+				var eb: = _box(yr, Vector3(4.1 + 0.5 * float((er + ei) % 3), 0.95 + 0.15 * float((er + ec) % 3), 1.85 + 0.25 * float(ec)), Vector3(ex, ey, ez), bcol, true)
 				eb.rotation = Vector3(0.0, 0.17 * float(((er + ec + ei) % 4) - 1.5), 0.07 * float((er + ec) % 3) - 0.07)
 				if (er + ec) % 2 == 0:
-					var lid: = _box(self, Vector3(2.7, 0.5, 1.8), Vector3(ex - 0.4, ey + 0.72, ez), rust.darkened(0.26), false)
+					var lid: = _box(yr, Vector3(2.7, 0.5, 1.8), Vector3(ex - 0.4, ey + 0.72, ez), rust.darkened(0.26), false)
 					lid.rotation.z = 0.06
 				else:
 					for wz2 in [-0.82, 0.82]:
-						_box(self, Vector3(1.1, 0.55, 0.3), Vector3(ex + 1.6, ey - 0.28, ez + wz2), dark, false)
+						_box(yr, Vector3(1.1, 0.55, 0.3), Vector3(ex + 1.6, ey - 0.28, ez + wz2), dark, false)
 	# drums stacked three high against the mesh
 	for dcl in [Vector2( - H + 4.0, - 30.0), Vector2( - H + 4.0, 30.0), Vector2( - H + 7.0, - 31.5)]:
 		var dq3: Vector2 = dcl
 		for dr in range(3):
 			var dp3: = Vector3(c.x + dq3.x, 0.46 + float(dr) * 0.92, c.z + dq3.y)
-			_disc(self, 0.32, 0.92, dp3, rust.darkened(0.06 * float(dr)))
+			_disc(yr, 0.32, 0.92, dp3, rust.darkened(0.06 * float(dr)))
 			for hy2 in [-0.26, 0.26]:
-				_disc(self, 0.345, 0.07, dp3 + Vector3(0.0, hy2, 0.0), rust.darkened(0.3))
+				_disc(yr, 0.345, 0.07, dp3 + Vector3(0.0, hy2, 0.0), rust.darkened(0.3))
 	# sheet steel leaning in bundles against the fence
 	for lb in range(5):
 		var lx2: float = c.x - H + 1.6
 		var lz2: float = c.z - 28.0 + float(lb) * 3.4
-		var sh3: = _box(self, Vector3(0.14, 3.4, 2.6), Vector3(lx2, 1.6, lz2), steel.darkened(0.04 * float(lb)), true)
+		var sh3: = _box(yr, Vector3(0.14, 3.4, 2.6), Vector3(lx2, 1.6, lz2), steel.darkened(0.04 * float(lb)), true)
 		sh3.rotation.z = - 0.30
 		sh3.rotation.y = 0.05 * float(lb)
 	# a tyre wall just inside the gate
 	for tw in range(8):
 		for th in range(2):
-			_box(self, Vector3(1.05, 0.42, 1.05), Vector3(c.x - H + 3.2 + float(th) * 1.0, 0.44 + float(th) * 0.44, c.z + 7.0 + float(tw) * 1.1), dark, false)
+			_box(yr, Vector3(1.05, 0.42, 1.05), Vector3(c.x - H + 3.2 + float(th) * 1.0, 0.44 + float(th) * 0.44, c.z + 7.0 + float(tw) * 1.1), dark, false)
 	# stacked sheet steel and panels, so the sand is not a bare field
 	for si in range(3):
 		var sx: float = c.x - 4.0 + float(si) * 1.3
 		var sz: float = c.z - 1.0 + float(si) * 3.2
-		_box(self, Vector3(5.2, 0.24, 2.8), Vector3(sx, 0.30, sz), rust.darkened(0.35), false)
+		_box(yr, Vector3(5.2, 0.24, 2.8), Vector3(sx, 0.30, sz), rust.darkened(0.35), false)
 		for sh2 in range(4):
-			var slab: = _box(self, Vector3(5.0, 0.22, 2.6), Vector3(sx, 0.52 + float(sh2) * 0.24, sz), steel.darkened(0.07 * float(sh2)), true)
+			var slab: = _box(yr, Vector3(5.0, 0.22, 2.6), Vector3(sx, 0.52 + float(sh2) * 0.24, sz), steel.darkened(0.07 * float(sh2)), true)
 			slab.rotation.y = 0.06 * float(si)
 	# a tyre wall along the side fence
 	for ti in range(9):
-		_box(self, Vector3(1.05, 0.42, 1.05), Vector3(c.x - 7.0 + float(ti) * 1.15, 0.44, c.z + 26.0), dark, false)
+		_box(yr, Vector3(1.05, 0.42, 1.05), Vector3(c.x - 7.0 + float(ti) * 1.15, 0.44, c.z + 26.0), dark, false)
 		if ti % 2 == 0:
-			_box(self, Vector3(1.05, 0.42, 1.05), Vector3(c.x - 6.4 + float(ti) * 1.15, 0.86, c.z + 26.0), dark, false)
+			_box(yr, Vector3(1.05, 0.42, 1.05), Vector3(c.x - 6.4 + float(ti) * 1.15, 0.86, c.z + 26.0), dark, false)
 	# oil worked into the sand
 	for oi in range(6):
-		_box(self, Vector3(3.4 + float(oi % 3), 0.03, 2.2 + float(oi % 2)), Vector3(c.x - 12.0 + float(oi) * 5.4, 0.245, c.z + 4.0 - float(oi % 3) * 7.0), sand.darkened(0.45), false)
+		_box(yr, Vector3(3.4 + float(oi % 3), 0.03, 2.2 + float(oi % 2)), Vector3(c.x - 12.0 + float(oi) * 5.4, 0.245, c.z + 4.0 - float(oi % 3) * 7.0), sand.darkened(0.45), false)
 	# a skip of loose iron by the gate, ribbed so it does not read as a plain box
-	_box(self, Vector3(3.2, 1.3, 2.0), Vector3(c.x - 16.0, 0.9, c.z + 13.0), rust.darkened(0.3), true)
+	_box(yr, Vector3(3.2, 1.3, 2.0), Vector3(c.x - 16.0, 0.9, c.z + 13.0), rust.darkened(0.3), true)
 	for kr in range(4):
-		_box(self, Vector3(0.16, 1.3, 2.06), Vector3(c.x - 17.2 + float(kr) * 0.8, 0.9, c.z + 13.0), rust.darkened(0.05), false)
+		_box(yr, Vector3(0.16, 1.3, 2.06), Vector3(c.x - 17.2 + float(kr) * 0.8, 0.9, c.z + 13.0), rust.darkened(0.05), false)
 	for ki in range(4):
-		var kb: = _box(self, Vector3(1.2, 0.28, 0.45), Vector3(c.x - 16.8 + float(ki) * 0.6, 1.62 + float(ki % 2) * 0.26, c.z + 13.0), steel, false)
+		var kb: = _box(yr, Vector3(1.2, 0.28, 0.45), Vector3(c.x - 16.8 + float(ki) * 0.6, 1.62 + float(ki % 2) * 0.26, c.z + 13.0), steel, false)
 		kb.rotation.y = 0.6 * float(ki)
 	# a fire in a drum, the one warm thing in the yard
-	_disc(self, 0.34, 0.95, Vector3(c.x - 8.0, 0.47, c.z + 14.0), rust.darkened(0.2))
-	_disc(self, 0.30, 0.06, Vector3(c.x - 8.0, 0.92, c.z + 14.0), Color(1.0, 0.55, 0.15), -1.0).set_meta("ember", true)
-	_box(self, Vector3(0.5, 0.35, 0.5), Vector3(c.x - 8.0, 1.05, c.z + 14.0), Color(1.0, 0.62, 0.22), false, 1.6)
+	_disc(yr, 0.34, 0.95, Vector3(c.x - 8.0, 0.47, c.z + 14.0), rust.darkened(0.2))
+	_disc(yr, 0.30, 0.06, Vector3(c.x - 8.0, 0.92, c.z + 14.0), Color(1.0, 0.55, 0.15), -1.0).set_meta("ember", true)
+	_box(yr, Vector3(0.5, 0.35, 0.5), Vector3(c.x - 8.0, 1.05, c.z + 14.0), Color(1.0, 0.62, 0.22), false, 1.6)
 	# the office: a portacabin with a window, warm inside, a man counting
 	var ox: = c.x + 19.0
 	var oz: = c.z - 24.0
-	_box(self, Vector3(9.0, 0.5, 3.6), Vector3(ox, 0.25, oz), dark, true)
-	_box(self, Vector3(9.0, 2.9, 3.4), Vector3(ox, 1.95, oz), Color(0.45, 0.42, 0.36), true)
-	_box(self, Vector3(9.1, 0.55, 3.45), Vector3(ox, 0.66, oz), Color(0.30, 0.28, 0.25), true)
-	_box(self, Vector3(9.4, 0.22, 3.8), Vector3(ox, 3.45, oz), Color(0.26, 0.25, 0.23), true)
+	_box(yr, Vector3(9.0, 0.5, 3.6), Vector3(ox, 0.25, oz), dark, true)
+	_box(yr, Vector3(9.0, 2.9, 3.4), Vector3(ox, 1.95, oz), Color(0.45, 0.42, 0.36), true)
+	_box(yr, Vector3(9.1, 0.55, 3.45), Vector3(ox, 0.66, oz), Color(0.30, 0.28, 0.25), true)
+	_box(yr, Vector3(9.4, 0.22, 3.8), Vector3(ox, 3.45, oz), Color(0.26, 0.25, 0.23), true)
 	for wx in [-2.6, 0.2]:
-		_box(self, Vector3(2.4, 1.2, 0.10), Vector3(ox + wx, 2.30, oz - 1.68), Color(1.0, 0.80, 0.46), false)
-		_box(self, Vector3(2.6, 0.14, 0.16), Vector3(ox + wx, 1.62, oz - 1.70), Color(0.30, 0.28, 0.25), false)
-		_box(self, Vector3(0.12, 1.2, 0.16), Vector3(ox + wx, 2.30, oz - 1.70), Color(0.30, 0.28, 0.25), false)
+		_box(yr, Vector3(2.4, 1.2, 0.10), Vector3(ox + wx, 2.30, oz - 1.68), Color(1.0, 0.80, 0.46), false)
+		_box(yr, Vector3(2.6, 0.14, 0.16), Vector3(ox + wx, 1.62, oz - 1.70), Color(0.30, 0.28, 0.25), false)
+		_box(yr, Vector3(0.12, 1.2, 0.16), Vector3(ox + wx, 2.30, oz - 1.70), Color(0.30, 0.28, 0.25), false)
 	# the door, with a lamp over it
-	_box(self, Vector3(1.1, 2.1, 0.10), Vector3(ox + 2.9, 1.60, oz - 1.68), Color(0.34, 0.31, 0.27), false)
-	_box(self, Vector3(0.8, 0.5, 0.06), Vector3(ox + 2.9, 2.05, oz - 1.74), Color(1.0, 0.78, 0.42), false)
-	_box(self, Vector3(0.5, 0.18, 0.3), Vector3(ox + 2.9, 3.05, oz - 1.86), Color(1.0, 0.86, 0.55), false)
-	_box(self, Vector3(1.4, 0.9, 0.08), Vector3(ox, 2.30, oz + 1.72), Color(1.0, 0.80, 0.46), false)
-	_box(self, Vector3(1.0, 2.2, 0.12), Vector3(ox + 3.9, 1.55, oz - 1.68), Color(0.28, 0.26, 0.24), false)
-	_box(self, Vector3(1.1, 0.12, 0.6), Vector3(ox + 3.9, 0.36, oz - 1.9), steel, false)
-	_box(self, Vector3(1.2, 0.9, 0.8), Vector3(ox - 3.6, 3.9, oz + 0.6), steel, false)
-	_text3d(self, "OFFICE", Vector3(ox - 1.0, 3.05, oz - 1.72), 0.0, 90, yellow)
-	_box(self, Vector3(0.10, 1.0, 1.9), Vector3(ox - 4.52, 2.35, oz + 0.2), Color(0.86, 0.78, 0.60), false, 0.55)
-	_box(self, Vector3(0.14, 1.2, 2.1), Vector3(ox - 4.56, 2.35, oz + 0.2), Color(0.35, 0.32, 0.28), false)
-	_box(self, Vector3(0.12, 1.0, 0.12), Vector3(ox - 4.50, 2.35, oz + 0.2), Color(0.35, 0.32, 0.28), false)
+	_box(yr, Vector3(1.1, 2.1, 0.10), Vector3(ox + 2.9, 1.60, oz - 1.68), Color(0.34, 0.31, 0.27), false)
+	_box(yr, Vector3(0.8, 0.5, 0.06), Vector3(ox + 2.9, 2.05, oz - 1.74), Color(1.0, 0.78, 0.42), false)
+	_box(yr, Vector3(0.5, 0.18, 0.3), Vector3(ox + 2.9, 3.05, oz - 1.86), Color(1.0, 0.86, 0.55), false)
+	_box(yr, Vector3(1.4, 0.9, 0.08), Vector3(ox, 2.30, oz + 1.72), Color(1.0, 0.80, 0.46), false)
+	_box(yr, Vector3(1.0, 2.2, 0.12), Vector3(ox + 3.9, 1.55, oz - 1.68), Color(0.28, 0.26, 0.24), false)
+	_box(yr, Vector3(1.1, 0.12, 0.6), Vector3(ox + 3.9, 0.36, oz - 1.9), steel, false)
+	_box(yr, Vector3(1.2, 0.9, 0.8), Vector3(ox - 3.6, 3.9, oz + 0.6), steel, false)
+	_text3d(yr, "OFFICE", Vector3(ox - 1.0, 3.05, oz - 1.72), 0.0, 90, yellow)
+	_box(yr, Vector3(0.10, 1.0, 1.9), Vector3(ox - 4.52, 2.35, oz + 0.2), Color(0.86, 0.78, 0.60), false, 0.55)
+	_box(yr, Vector3(0.14, 1.2, 2.1), Vector3(ox - 4.56, 2.35, oz + 0.2), Color(0.35, 0.32, 0.28), false)
+	_box(yr, Vector3(0.12, 1.0, 0.12), Vector3(ox - 4.50, 2.35, oz + 0.2), Color(0.35, 0.32, 0.28), false)
 	# spray-painted prices on the inside of the fence, by the gate
 	for pr in [["CAR", "4000"], ["TRUCK", "9000"], ["VAN", "5500"]]:
 		var pn: Array = pr
-		_text3d(self, String(pn[0]) + "  " + String(pn[1]), Vector3(c.x - H + 0.3, 2.3 - 0.0, c.z - 14.0 - 3.2 * float(pr.find(pn))), 90.0, 110, Color(0.95, 0.88, 0.72))
+		_text3d(yr, String(pn[0]) + "  " + String(pn[1]), Vector3(c.x - H + 0.3, 2.3 - 0.0, c.z - 14.0 - 3.2 * float(pr.find(pn))), 90.0, 110, Color(0.95, 0.88, 0.72))
 	# two cars in the yard with parts out of them
 	for cp in [Vector2(-6.0, -20.0), Vector2(-1.0, -22.0)]:
 		var cq: Vector2 = cp
-		var cb: = _box(self, Vector3(4.2, 0.8, 1.8), Vector3(c.x + cq.x, 0.62, c.z + cq.y), Color(0.30, 0.36, 0.40), true)
+		var cb: = _box(yr, Vector3(4.2, 0.8, 1.8), Vector3(c.x + cq.x, 0.62, c.z + cq.y), Color(0.30, 0.36, 0.40), true)
 		cb.rotation.y = 0.2
-		_box(self, Vector3(2.0, 0.6, 1.6), Vector3(c.x + cq.x - 0.2, 1.25, c.z + cq.y), Color(0.34, 0.40, 0.44), false)
+		_box(yr, Vector3(2.0, 0.6, 1.6), Vector3(c.x + cq.x - 0.2, 1.25, c.z + cq.y), Color(0.34, 0.40, 0.44), false)
 		for wz in [-0.7, 0.7]:
 			for wx in [-1.3, 1.3]:
-				_box(self, Vector3(0.7, 0.55, 0.2), Vector3(c.x + cq.x + wx, 0.3, c.z + cq.y + wz), dark, false)
-	_box(self, Vector3(1.2, 0.6, 1.0), Vector3(c.x - 3.6, 0.35, c.z - 21.0), steel, false)
+				_box(yr, Vector3(0.7, 0.55, 0.2), Vector3(c.x + cq.x + wx, 0.3, c.z + cq.y + wz), dark, false)
+	_box(yr, Vector3(1.2, 0.6, 1.0), Vector3(c.x - 3.6, 0.35, c.z - 21.0), steel, false)
 	# the crew, in their colours, where a crew actually stands
 	if not ("noyardcrew" in OS.get_cmdline_user_args()):
-		_gang_member(self, Vector3(c.x - H + 4.0, 0.0, c.z + 8.5), deg_to_rad(90.0), yellow)
-		_gang_member(self, Vector3(c.x - H + 6.5, 0.0, c.z - 6.0), deg_to_rad(70.0), orange)
-		_gang_member(self, Vector3(c.x + 16.0, 0.0, c.z - 14.0), deg_to_rad(-40.0), yellow)
+		_gang_member(yr, Vector3(c.x - H + 4.0, 0.0, c.z + 8.5), deg_to_rad(90.0), yellow)
+		_gang_member(yr, Vector3(c.x - H + 6.5, 0.0, c.z - 6.0), deg_to_rad(70.0), orange)
+		_gang_member(yr, Vector3(c.x + 16.0, 0.0, c.z - 14.0), deg_to_rad(-40.0), yellow)
 	places[id] = {"origin": c + Vector3(0.0, 0.14, 0.0), "label": key, "ext_door": c + Vector3( - H + 1.6, 0.2, 0.0)}
 
 func _prop(parent: Node3D, place: String, id: String, local: Vector3, _col: Color, _glow: float, key: String) -> void :
@@ -1873,6 +1949,11 @@ func _process(delta: float) -> void :
 			var want_city: bool = current == ""
 			if city.visible != want_city:
 				city.visible = want_city
+		for yid in yard_roots.keys():
+			var yr2: Node3D = yard_roots[yid]
+			var want_yard: bool = current != String(yid)
+			if yr2.visible != want_yard:
+				yr2.visible = want_yard
 		if current != "" and current != _visited_last:
 			Story.mark_visited(current)
 		_visited_last = current
