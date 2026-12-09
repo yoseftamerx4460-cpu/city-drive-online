@@ -2163,6 +2163,22 @@ func _run_perfcheck() -> void :
 	var vp: = get_viewport()
 	print("PERF msaa_3d=", vp.msaa_3d, " scaling_3d_scale=", vp.scaling_3d_scale, " screen=", vp.get_visible_rect().size)
 	print("PERF nodes=", get_tree().get_node_count())
+	for a5 in args2:
+		if a5.begins_with("near="):
+			var pv5: = a5.substr(5).split(",")
+			var q5: = Vector3(float(pv5[0]), float(pv5[1]), float(pv5[2]))
+			var found5: Array = []
+			for mn5 in find_children("*", "MeshInstance3D", true, false):
+				var mi5: = mn5 as MeshInstance3D
+				if mi5.mesh == null or not mi5.is_visible_in_tree():
+					continue
+				var aabb5: = mi5.global_transform * mi5.get_aabb()
+				var d5: = q5.distance_to(aabb5.get_center())
+				if d5 < 12.0:
+					found5.append({"d": d5, "n": String(mi5.name), "sz": aabb5.size, "c": aabb5.get_center()})
+			found5.sort_custom(func(a, b): return float(a["d"]) < float(b["d"]))
+			for r5 in found5.slice(0, 10):
+				print("NEAR ", r5["n"], " dist=", snappedf(float(r5["d"]), 0.01), " size=", r5["sz"], " centre=", r5["c"])
 	if "meshtop" in args2:
 		var rows3: Array = []
 		var mats3: Dictionary = {}
