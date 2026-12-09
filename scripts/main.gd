@@ -840,11 +840,14 @@ func _run_steertest() -> void :
 	get_tree().quit()
 
 func _run_steershot() -> void :
+	game_active = true
+	_control_frame = Engine.get_process_frames()
 	var boot_tries: = 0
 	while not _boot_closed and boot_tries < 1200:
 		await _frames(1)
 		boot_tries += 1
-	game_active = true
+	print("STEER boot_closed=", _boot_closed, " frames=", boot_tries)
+	await _frames(10)
 	player.enter_car()
 	var pad: = get_node("/root/Pad")
 	await _frames(30)
