@@ -2270,6 +2270,65 @@ func _run_perfcheck() -> void :
 		print("MATDUMP unique=", seen.size())
 		for k6 in seen.keys():
 			print("MAT ", k6, " surfaces=", seen[k6])
+	if "calldump" in args2:
+		var cam7: Camera3D = get_viewport().get_camera_3d()
+		var buckets: Dictionary = {}
+		var mats7: Dictionary = {}
+		var tot7: int = 0
+		var mm7: int = 0
+		for mn8 in find_children("*", "MeshInstance3D", true, false):
+			var mi8: = mn8 as MeshInstance3D
+			if mi8.mesh == null or not mi8.is_visible_in_tree():
+				continue
+			var ab8: AABB = mi8.global_transform * mi8.get_aabb()
+			if cam7 != null:
+				var vis8: bool = cam7.is_position_in_frustum(ab8.get_center())
+				if not vis8:
+					for ci8 in range(8):
+						if cam7.is_position_in_frustum(ab8.get_endpoint(ci8)):
+							vis8 = true
+							break
+				if not vis8:
+					continue
+			var path8: String = String(mi8.get_path())
+			var mr8: String = String(mi8.mesh.resource_path)
+			var origin8: String = "places"
+			if String(mi8.name).begins_with("Merged"):
+				origin8 = "merged"
+			elif mr8.to_lower().ends_with(".glb") or mr8.to_lower().contains(".glb::"):
+				origin8 = "glb"
+			if path8.contains("Showroom"):
+				origin8 = "showroom"
+			var sc8: int = mi8.mesh.get_surface_count()
+			for si8 in range(sc8):
+				var m8: Material = mi8.material_override
+				if m8 == null:
+					m8 = mi8.mesh.surface_get_material(si8)
+				var tex8: bool = false
+				var key8: String = "none"
+				if m8 is StandardMaterial3D:
+					var sm8: = m8 as StandardMaterial3D
+					tex8 = sm8.albedo_texture != null
+					key8 = "%s|%s" % [sm8.albedo_texture.resource_path.get_file() if tex8 else "-", sm8.albedo_color.to_html(false)]
+				elif m8 != null:
+					key8 = m8.resource_path.get_file()
+				var bk: String = origin8 + (("|tex" if tex8 else "|col"))
+				buckets[bk] = int(buckets.get(bk, 0)) + 1
+				mats7[key8] = int(mats7.get(key8, 0)) + 1
+				tot7 += 1
+		for mn9 in find_children("*", "MultiMeshInstance3D", true, false):
+			var mm9: = mn9 as MultiMeshInstance3D
+			if mm9.multimesh != null and mm9.is_visible_in_tree():
+				mm7 += 1
+		print("CALLDUMP surfaces_visible=", tot7, " multimesh_nodes=", mm7, " distinct_mats=", mats7.size())
+		var keys7: Array = buckets.keys()
+		keys7.sort()
+		for k9 in keys7:
+			print("CALL ", k9, " = ", buckets[k9])
+		var mk7: Array = mats7.keys()
+		mk7.sort_custom(func(a, b): return int(mats7[a]) > int(mats7[b]))
+		for r9 in mk7.slice(0, 12):
+			print("CALLMAT ", r9, " = ", mats7[r9])
 	for a5 in args2:
 		if a5.begins_with("near="):
 			var pv5: = a5.substr(5).split(",")
