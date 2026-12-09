@@ -2316,10 +2316,26 @@ func _run_perfcheck() -> void :
 				buckets[bk] = int(buckets.get(bk, 0)) + 1
 				mats7[key8] = int(mats7.get(key8, 0)) + 1
 				tot7 += 1
+		var mmsurf7: int = 0
 		for mn9 in find_children("*", "MultiMeshInstance3D", true, false):
 			var mm9: = mn9 as MultiMeshInstance3D
 			if mm9.multimesh != null and mm9.is_visible_in_tree():
 				mm7 += 1
+				mmsurf7 += mm9.multimesh.mesh.get_surface_count() if mm9.multimesh.mesh != null else 1
+		var mmrows: Array = []
+		for mnA in find_children("*", "MultiMeshInstance3D", true, false):
+			var mmA: = mnA as MultiMeshInstance3D
+			if mmA.multimesh == null or not mmA.is_visible_in_tree():
+				continue
+			mmrows.append({"n": String(mmA.name), "sc": mmA.multimesh.mesh.get_surface_count() if mmA.multimesh.mesh != null else 1, "ic": mmA.multimesh.instance_count, "mp": String(mmA.multimesh.mesh.resource_path.get_file()) if mmA.multimesh.mesh != null else "-"})
+		var mmsc: int = 0
+		for rA in mmrows:
+			mmsc += int(rA["sc"])
+		mmrows.sort_custom(func(a, b): return int(a["sc"]) * int(a["ic"]) > int(b["sc"]) * int(b["ic"]))
+		for rB in mmrows.slice(0, 14):
+			print("CALMM ", rB["n"], " mesh=", rB["mp"], " surfaces=", rB["sc"], " instances=", rB["ic"])
+		print("CALMM total_visible=", mmrows.size(), " total_surfaces=", mmsc)
+		print("CALLDUMP2 multimesh_nodes=", mm7, " multimesh_surfaces=", mmsurf7, " lowq_shadows=", ((find_children("*", "DirectionalLight3D", true, false)[0] as DirectionalLight3D).shadow_enabled if find_children("*", "DirectionalLight3D", true, false).size() > 0 else false))
 		print("CALLDUMP surfaces_visible=", tot7, " multimesh_nodes=", mm7, " distinct_mats=", mats7.size())
 		var keys7: Array = buckets.keys()
 		keys7.sort()
