@@ -1791,6 +1791,25 @@ func _build_yard(c: Vector3, col: Color, key: String, id: String) -> void :
 	_tbox(yr, Vector3(0.08, 0.55, 2.10), Vector3(owx, 2.92, oz - 0.4), "paint", 1.0, Color(0.86, 0.72, 0.20), false)
 	_text3d(yr, "SCRAP KINGS", Vector3(owx - 0.06, 2.95, oz - 0.4), - 90.0, 44, Color(0.12, 0.10, 0.08))
 	_box(yr, Vector3(0.10, 2.9, 0.10), Vector3(owx - 0.02, 1.45, oz + 1.62), Color(0.30, 0.30, 0.28), false)
+	# the band of the street-facing end between the last vent and the corner
+	# downpipe is the blank strip: give it depth, a meter cabinet with its conduit,
+	# pallets leaning on the wall and tyres stacked on the ground
+	var bz: float = oz + 1.02
+	_box(yr, Vector3(0.18, 0.72, 0.56), Vector3(owx - 0.10, 1.78, bz), Color(0.42, 0.43, 0.41), false)
+	_box(yr, Vector3(0.05, 0.60, 0.44), Vector3(owx - 0.19, 1.78, bz), Color(0.50, 0.51, 0.48), false)
+	_box(yr, Vector3(0.06, 0.05, 0.10), Vector3(owx - 0.22, 1.62, bz + 0.14), Color(0.14, 0.14, 0.15), false)
+	_box(yr, Vector3(0.07, 1.44, 0.07), Vector3(owx - 0.09, 0.70, bz - 0.22), Color(0.34, 0.35, 0.33), false)
+	_box(yr, Vector3(0.07, 0.07, 0.24), Vector3(owx - 0.09, 1.44, bz - 0.11), Color(0.34, 0.35, 0.33), false)
+	for pn2 in range(2):
+		var px2: float = owx - 0.20 - float(pn2) * 0.13
+		var pz2: float = bz + 0.02 + float(pn2) * 0.03
+		for sb2 in range(5):
+			_box(yr, Vector3(0.05, 0.86, 0.13), Vector3(px2, 0.50, pz2 - 0.36 + float(sb2) * 0.18), Color(0.48, 0.39, 0.26).darkened(0.04 * float(pn2)), false)
+		for bt2 in range(3):
+			_box(yr, Vector3(0.06, 0.12, 0.92), Vector3(px2 - 0.02, 0.14 + float(bt2) * 0.36, pz2), Color(0.40, 0.32, 0.21), false)
+	for ty in range(3):
+		_disc(yr, 0.33, 0.19, Vector3(owx - 0.44, 0.10 + float(ty) * 0.20, bz - 0.46), Color(0.13, 0.13, 0.14))
+		_disc(yr, 0.19, 0.02, Vector3(owx - 0.44, 0.10 + float(ty) * 0.20 + 0.10, bz - 0.46), Color(0.23, 0.23, 0.24))
 	_box(yr, Vector3(0.16, 0.18, 3.6), Vector3(owx - 0.02, 3.36, oz), Color(0.26, 0.25, 0.23), false)
 	# and the long flank the street looks straight at: a roller shutter and a painted
 	# sign at the west end of it, so the wall is not one flat slab of colour
