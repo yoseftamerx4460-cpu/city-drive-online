@@ -2163,6 +2163,70 @@ func _run_perfcheck() -> void :
 	var vp: = get_viewport()
 	print("PERF msaa_3d=", vp.msaa_3d, " scaling_3d_scale=", vp.scaling_3d_scale, " screen=", vp.get_visible_rect().size)
 	print("PERF nodes=", get_tree().get_node_count())
+	if "treetest" in args2:
+		var tb7 = city.tree_body
+		if tb7 == null:
+			print("TREETEST no_tree_body")
+		else:
+			var shs: Array = tb7.get_children()
+			print("TREETEST collider_count=", shs.size())
+			var ok_hit: int = 0
+			var ok_miss: int = 0
+			for i7 in range(mini(5, shs.size())):
+				var cs7: = shs[i7] as CollisionShape3D
+				var o7: Vector3 = cs7.global_position + Vector3(0, 6.0, 0)
+				var q7: = PhysicsRayQueryParameters3D.create(o7, o7 + Vector3(0, -12.0, 0))
+				var r7: Dictionary = get_world_3d().direct_space_state.intersect_ray(q7)
+				var hit_y: float = float((r7["position"] as Vector3).y) if r7.has("position") else -999.0
+				var d_top: float = (float((r7["position"] as Vector3).y) - cs7.global_position.y) if r7.has("position") else -999.0
+				if r7.has("position") and d_top > 1.0:
+					ok_hit += 1
+				print("TREETEST trunk at=", cs7.global_position, " hit=", r7.has("position"), " hit_y=", snappedf(hit_y, 0.01), " above_base=", snappedf(d_top, 0.01))
+				var o8: Vector3 = cs7.global_position + Vector3(3.0, 6.0, 0)
+				var q8: = PhysicsRayQueryParameters3D.create(o8, o8 + Vector3(0, -12.0, 0))
+				var r8: Dictionary = get_world_3d().direct_space_state.intersect_ray(q8)
+				var d8: float = (float((r8["position"] as Vector3).y) - cs7.global_position.y) if r8.has("position") else -999.0
+				if (not r8.has("position")) or d8 < 1.0:
+					ok_miss += 1
+				print("TREETEST beside at=", o8, " hit=", r8.has("position"), " above_base=", snappedf(d8, 0.01))
+			print("TREETEST trunk_hits=", ok_hit, " beside_misses=", ok_miss)
+	if "mergeaudit" in args2:
+		var reasons: Dictionary = {}
+		var badw: = ["door", "rig", "player", "car", "ped", "npc", "dyn", "wheel", "prop"]
+		for mn7 in find_children("*", "MeshInstance3D", true, false):
+			var mi7: = mn7 as MeshInstance3D
+			if mi7.mesh == null:
+				continue
+			var mo7: Material = mi7.material_override
+			if mo7 == null and mi7.mesh.get_surface_count() > 0:
+				mo7 = mi7.mesh.surface_get_material(0)
+			if mo7 == null or not (mo7 is StandardMaterial3D):
+				continue
+			var sm7: = mo7 as StandardMaterial3D
+			if sm7.albedo_texture != null:
+				continue
+			var why: = "mergeable"
+			if String(mi7.name).begins_with("Merged"):
+				why = "already_merged"
+			elif not (mi7.mesh is ArrayMesh):
+				why = "not_arraymesh"
+			elif mi7.mesh.get_surface_count() != 1:
+				why = "multisurface"
+			else:
+				var p7: = mi7.get_parent()
+				while p7 != null and p7 != self and p7 != places:
+					var pn7: String = String(p7.name).to_lower()
+					for b7 in badw:
+						if pn7.contains(b7):
+							why = "parent:" + b7
+							break
+					if why != "mergeable":
+						break
+					p7 = p7.get_parent()
+			reasons[why] = int(reasons.get(why, 0)) + 1
+		print("MERGEAUDIT colour_only_total=", reasons.values().reduce(func(a, b): return int(a) + int(b), 0))
+		for k7 in reasons.keys():
+			print("MERGEAUDIT ", k7, " = ", reasons[k7])
 	if "matdump" in args2:
 		var seen: Dictionary = {}
 		for mn6 in find_children("*", "MeshInstance3D", true, false):
