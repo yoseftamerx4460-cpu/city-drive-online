@@ -90,7 +90,7 @@ func build(font_in: Font) -> void :
 		{"id": "garage", "z": -372.0, "col": Color(0.42, 0.45, 0.5), "key": "place_garage", "fac": "facade_res3", "lot": "garage"}, 
 		{"id": "shop", "z": -348.0, "col": Color(0.78, 0.35, 0.28), "key": "place_shop", "fac": "facade_com1", "lot": "shop"}, 
 		{"id": "cafe", "z": -325.0, "col": Color(0.3, 0.5, 0.45), "key": "place_cafe", "fac": "facade_old1", "lot": "cafe"}, 
-		{"id": "vipers", "z": -296.0, "col": Color(0.42, 0.16, 0.55), "key": "place_vipers", "gang": true, "fac": "facade_old1"}, 
+		{"id": "vipers", "z": -296.0, "col": Color(0.42, 0.16, 0.55), "key": "place_vipers", "gang": true, "fac": "facade_old1", "lot": "vipers"}, 
 		{"id": "marchetti", "z": -320.0, "col": Color(0.16, 0.34, 0.2), "key": "place_marchetti", "gang": true, "fac": "facade_old1", "lot": "marchetti"}, 
 		{"id": "scrap", "z": -320.0, "col": Color(0.80, 0.56, 0.12), "key": "place_scrap", "gang": true, "fac": "facade_com1", "lot": "scrap", "yard": true}, 
 	]
@@ -887,12 +887,14 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			_box(r, Vector3(0.4, 0.12, 0.24), Vector3(-1.15, 0.12, -2.8), Color(0.35, 0.35, 0.38), false)
 			_disc(r, 0.7, 0.02, Vector3(1.1, 0.02, -3.0), Color(0.09, 0.09, 0.1))
 			_board(r, Vector3(-3.6, 2.2, -4.9), Vector3(1.0, 0.7, 0.06), "mg:RedBrick", 1.2, Color(0.9, 0.86, 0.8), 0.0, 2)
-			# a car up on a two-post lift, mid-room
+			# a car up on a two-post lift, set back from the doorway so you do not
+			# walk in underneath it
+			var lift_z: float = -0.8
 			for lx in [-2.5, 2.5]:
-				_box(r, Vector3(0.18, 2.5, 0.18), Vector3(lx, 1.25, 1.2), Color(0.30, 0.31, 0.34))
-				_box(r, Vector3(0.52, 0.12, 0.52), Vector3(lx, 0.06, 1.2), Color(0.3, 0.31, 0.34), false)
-			_tbox(r, Vector3(4.4, 0.14, 1.42), Vector3(0.0, 1.6, 1.2), "metal", 1.0, Color(0.34, 0.35, 0.37))
-			_box(r, Vector3(5.4, 0.12, 0.2), Vector3(0.0, 2.54, 1.2), Color(0.32, 0.33, 0.35), false)
+				_box(r, Vector3(0.18, 2.5, 0.18), Vector3(lx, 1.25, lift_z), Color(0.30, 0.31, 0.34))
+				_box(r, Vector3(0.52, 0.12, 0.52), Vector3(lx, 0.06, lift_z), Color(0.3, 0.31, 0.34), false)
+			_tbox(r, Vector3(4.4, 0.14, 1.42), Vector3(0.0, 1.6, lift_z), "metal", 1.0, Color(0.34, 0.35, 0.37))
+			_box(r, Vector3(5.4, 0.12, 0.2), Vector3(0.0, 2.54, lift_z), Color(0.32, 0.33, 0.35), false)
 			# a car, not a box: wheels first, then the body built above the axle line so
 			# they stay visible, a bonnet and a boot lower than the cabin, glass set
 			# into the cabin, lamps at both ends. The lift deck is at 1.67.
@@ -901,25 +903,25 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			var glass_c: = Color(0.12, 0.15, 0.18)
 			var deck: float = 1.67
 			for wx2 in [-1.30, 1.30]:
-				for wz3 in [0.52, 1.88]:
+				for wz3 in [lift_z - 0.68, lift_z + 0.68]:
 					var wh: = _disc(r, 0.33, 0.22, Vector3(wx2, deck + 0.33, wz3), Color(0.09, 0.09, 0.10))
 					wh.rotation.x = PI * 0.5
-					var hub: = _disc(r, 0.14, 0.04, Vector3(wx2, deck + 0.33, wz3 + (0.12 if wz3 < 1.2 else - 0.12)), Color(0.58, 0.60, 0.63))
+					var hub: = _disc(r, 0.14, 0.04, Vector3(wx2, deck + 0.33, wz3 + (0.12 if wz3 < lift_z else - 0.12)), Color(0.58, 0.60, 0.63))
 					hub.rotation.x = PI * 0.5
-			_tbox(r, Vector3(3.90, 0.10, 1.46), Vector3(0.0, deck + 0.48, 1.2), "paint", 1.1, body_d)
-			_tbox(r, Vector3(4.00, 0.34, 1.70), Vector3(0.0, deck + 0.70, 1.2), "paint", 1.2, body_c)
-			_tbox(r, Vector3(1.25, 0.14, 1.62), Vector3(1.32, deck + 0.94, 1.2), "paint", 1.4, body_c.lightened(0.07))
-			_tbox(r, Vector3(1.10, 0.16, 1.62), Vector3( - 1.42, deck + 0.95, 1.2), "paint", 1.4, body_c.darkened(0.05))
-			_tbox(r, Vector3(1.90, 0.44, 1.52), Vector3( - 0.12, deck + 1.09, 1.2), "paint", 1.4, body_c)
-			for wz2 in [0.45, 1.95]:
+			_tbox(r, Vector3(3.90, 0.10, 1.46), Vector3(0.0, deck + 0.48, lift_z), "paint", 1.1, body_d)
+			_tbox(r, Vector3(4.00, 0.34, 1.70), Vector3(0.0, deck + 0.70, lift_z), "paint", 1.2, body_c)
+			_tbox(r, Vector3(1.25, 0.14, 1.62), Vector3(1.32, deck + 0.94, lift_z), "paint", 1.4, body_c.lightened(0.07))
+			_tbox(r, Vector3(1.10, 0.16, 1.62), Vector3( - 1.42, deck + 0.95, lift_z), "paint", 1.4, body_c.darkened(0.05))
+			_tbox(r, Vector3(1.90, 0.44, 1.52), Vector3( - 0.12, deck + 1.09, lift_z), "paint", 1.4, body_c)
+			for wz2 in [lift_z - 0.75, lift_z + 0.75]:
 				_box(r, Vector3(1.58, 0.30, 0.04), Vector3( - 0.12, deck + 1.11, wz2), glass_c, false)
-			_box(r, Vector3(0.04, 0.28, 1.28), Vector3(0.84, deck + 1.11, 1.2), glass_c, false)
-			_box(r, Vector3(0.04, 0.26, 1.28), Vector3( - 1.08, deck + 1.11, 1.2), glass_c, false)
-			_tbox(r, Vector3(1.70, 0.07, 1.44), Vector3( - 0.12, deck + 1.34, 1.2), "paint", 1.6, body_c.lightened(0.10))
-			for lz in [0.60, 1.80]:
+			_box(r, Vector3(0.04, 0.28, 1.28), Vector3(0.84, deck + 1.11, lift_z), glass_c, false)
+			_box(r, Vector3(0.04, 0.26, 1.28), Vector3( - 1.08, deck + 1.11, lift_z), glass_c, false)
+			_tbox(r, Vector3(1.70, 0.07, 1.44), Vector3( - 0.12, deck + 1.34, lift_z), "paint", 1.6, body_c.lightened(0.10))
+			for lz in [lift_z - 0.6, lift_z + 0.6]:
 				_box(r, Vector3(0.06, 0.15, 0.32), Vector3(1.99, deck + 0.72, lz), Color(0.92, 0.90, 0.62), false, 0.6)
 				_box(r, Vector3(0.06, 0.13, 0.28), Vector3( - 1.99, deck + 0.74, lz), Color(0.62, 0.10, 0.10), false)
-			_box(r, Vector3(0.04, 0.15, 0.42), Vector3( - 2.01, deck + 0.56, 1.2), Color(0.90, 0.90, 0.88), false)
+			_box(r, Vector3(0.04, 0.15, 0.42), Vector3( - 2.01, deck + 0.56, lift_z), Color(0.90, 0.90, 0.88), false)
 			# a second tyre stack, and parts on the wall by the bench
 			for ty2 in range(6):
 				_disc(r, 0.33, 0.21, Vector3(-4.3, 0.11 + ty2 * 0.22, -1.6), Color(0.11, 0.11, 0.12))
