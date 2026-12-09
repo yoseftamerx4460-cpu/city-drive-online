@@ -253,3 +253,60 @@ func build(c: Vector3, front_z: float, width: float, cars: Array) -> void:
 	pylon.modulate = Color(1.0, 0.93, 0.72)
 	pylon.position = Vector3(c.x + half_w + 8.0, y0 + 7.6, front_z + 12.0)
 	add_child(pylon)
+
+## Merge the hall's boxes by material instance: every box here shares a material from
+## the _mat cache, so all boxes of one material can go into a single surface and cost
+## one draw call instead of one each. Boxes with a collider keep their node and their
+## collider; only the mesh is cleared. Glass (transparent) and anything textured stays out.
+func merge_boxes() -> void :
+	if "nosrmerge" in OS.get_cmdline_user_args():
+		return
+	var inv: Transform3D = global_transform.affine_inverse()
+	var groups: Dictionary = {}
+	var sources: Array = []
+	for n in find_children("*", "MeshInstance3D", true, false):
+		var mi: = n as MeshInstance3D
+		if mi.mesh == null or not (mi.mesh is BoxMesh):
+			continue
+		var mo: Material = mi.material_override
+		if mo == null or not (mo is StandardMaterial3D):
+			continue
+		var sm: = mo as StandardMaterial3D
+		if sm.albedo_texture != null:
+			continue
+		if sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+			continue
+		var key: int = mo.get_instance_id()
+		if not groups.has(key):
+			groups[key] = {"mat": mo, "st": null}
+		var g: Dictionary = groups[key]
+		if g["st"] == null:
+			var st: = SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			g["st"] = st
+		(g["st"] as SurfaceTool).append_from(mi.mesh, 0, inv * mi.global_transform)
+		sources.append(mi)
+	var made: = 0
+	var consumed: = 0
+	for k in groups.keys():
+		var g2: Dictionary = groups[k]
+		if g2["st"] == null:
+			continue
+		var arr: Array = (g2["st"] as SurfaceTool).commit_to_arrays()
+		if arr.size() < Mesh.ARRAY_MAX or arr[Mesh.ARRAY_VERTEX] == null:
+			continue
+		var am: = ArrayMesh.new()
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		var out: = MeshInstance3D.new()
+		out.name = "SrMerged%d" % made
+		out.mesh = am
+		out.material_override = g2["mat"]
+		add_child(out)
+		made += 1
+	for src in sources:
+		var smi: = src as MeshInstance3D
+		if smi == null or not is_instance_valid(smi):
+			continue
+		smi.mesh = null
+		consumed += 1
+	print("SRMERGE consumed=", consumed, " merged_nodes=", made)

@@ -2915,6 +2915,7 @@ func _place_showroom() -> void :
 	add_child(showroom)
 	showroom.build(Vector3(cx, 0.0, 0.0), showroom_front_z, 43.0, cars)
 	print("SHOWROOM built at x=", cx, " front_z=", showroom_front_z, " cars=", cars.size())
+	showroom.merge_boxes()
 
 func _run_showroomshot() -> void :
 	DirAccess.make_dir_recursive_absolute("/tmp/sr")
