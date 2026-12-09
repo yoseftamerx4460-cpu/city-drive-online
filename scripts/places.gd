@@ -1795,31 +1795,28 @@ func _build_yard(c: Vector3, col: Color, key: String, id: String) -> void :
 	# downpipe is the blank strip: give it depth, a meter cabinet with its conduit,
 	# pallets leaning on the wall and tyres stacked on the ground
 	var bz: float = oz + 1.02
-	_box(yr, Vector3(0.18, 0.72, 0.56), Vector3(owx - 0.10, 1.78, bz), Color(0.42, 0.43, 0.41), false)
-	_box(yr, Vector3(0.05, 0.60, 0.44), Vector3(owx - 0.19, 1.78, bz), Color(0.50, 0.51, 0.48), false)
-	_box(yr, Vector3(0.06, 0.05, 0.10), Vector3(owx - 0.22, 1.62, bz + 0.14), Color(0.14, 0.14, 0.15), false)
-	_box(yr, Vector3(0.07, 1.44, 0.07), Vector3(owx - 0.09, 0.70, bz - 0.22), Color(0.34, 0.35, 0.33), false)
-	_box(yr, Vector3(0.07, 0.07, 0.24), Vector3(owx - 0.09, 1.44, bz - 0.11), Color(0.34, 0.35, 0.33), false)
+	_box(yr, Vector3(0.22, 0.80, 0.56), Vector3(owx - 0.04, 1.77, bz + 0.18), Color(0.13, 0.13, 0.14), false)
+	_box(yr, Vector3(0.20, 0.05, 0.50), Vector3(owx - 0.10, 1.36, bz + 0.18), Color(0.11, 0.11, 0.12), false)
+	_box(yr, Vector3(0.18, 0.72, 0.46), Vector3(owx - 0.10, 1.78, bz + 0.18), Color(0.42, 0.43, 0.41), false)
+	_box(yr, Vector3(0.05, 0.60, 0.36), Vector3(owx - 0.19, 1.78, bz + 0.18), Color(0.50, 0.51, 0.48), false)
+	_box(yr, Vector3(0.06, 0.05, 0.10), Vector3(owx - 0.22, 1.62, bz + 0.30), Color(0.14, 0.14, 0.15), false)
+	_box(yr, Vector3(0.07, 0.80, 0.07), Vector3(owx - 0.09, 2.52, bz + 0.18), Color(0.34, 0.35, 0.33), false)
+	_box(yr, Vector3(0.07, 0.07, 0.22), Vector3(owx - 0.09, 2.90, bz + 0.10), Color(0.34, 0.35, 0.33), false)
+	for ck in range(3):
+		_box(yr, Vector3(0.09, 0.05, 0.12), Vector3(owx - 0.08, 2.28 + float(ck) * 0.30, bz + 0.18), Color(0.30, 0.31, 0.30), false)
+	# pallets leaning on the wall, tall enough to clear the on-screen buttons, and
+	# one spare tyre hung flat on the wall above them
 	for pn2 in range(2):
-		var px2: float = owx - 0.20 - float(pn2) * 0.13
-		var pz2: float = bz + 0.02 + float(pn2) * 0.03
+		var px2: float = owx - 0.18 - float(pn2) * 0.12
+		var pz2: float = bz - 0.60 + float(pn2) * 0.03
 		for sb2 in range(5):
-			_box(yr, Vector3(0.05, 0.86, 0.13), Vector3(px2, 0.50, pz2 - 0.36 + float(sb2) * 0.18), Color(0.48, 0.39, 0.26).darkened(0.04 * float(pn2)), false)
+			_box(yr, Vector3(0.05, 1.40, 0.13), Vector3(px2, 0.70, pz2 - 0.28 + float(sb2) * 0.15), Color(0.48, 0.39, 0.26).darkened(0.05 * float(pn2)), false)
 		for bt2 in range(3):
-			_box(yr, Vector3(0.06, 0.12, 0.92), Vector3(px2 - 0.02, 0.14 + float(bt2) * 0.36, pz2), Color(0.40, 0.32, 0.21), false)
-	for ty in range(3):
-		_disc(yr, 0.33, 0.19, Vector3(owx - 0.44, 0.10 + float(ty) * 0.20, bz - 0.46), Color(0.13, 0.13, 0.14))
-		_disc(yr, 0.19, 0.02, Vector3(owx - 0.44, 0.10 + float(ty) * 0.20 + 0.10, bz - 0.46), Color(0.23, 0.23, 0.24))
-	_box(yr, Vector3(0.16, 0.18, 3.6), Vector3(owx - 0.02, 3.36, oz), Color(0.26, 0.25, 0.23), false)
-	# and the long flank the street looks straight at: a roller shutter and a painted
-	# sign at the west end of it, so the wall is not one flat slab of colour
-	var ofz: float = oz - 1.74
-	_tbox(yr, Vector3(2.40, 2.20, 0.10), Vector3(ox - 3.1, 1.10, ofz), "metal", 1.1, Color(0.50, 0.52, 0.55), false)
-	for sb3 in range(8):
-		_box(yr, Vector3(2.40, 0.06, 0.12), Vector3(ox - 3.1, 0.16 + float(sb3) * 0.27, ofz - 0.02), Color(0.30, 0.32, 0.34), false)
-	_box(yr, Vector3(2.60, 0.22, 0.14), Vector3(ox - 3.1, 2.30, ofz), steel, false)
-	_tbox(yr, Vector3(2.10, 0.50, 0.08), Vector3(ox - 3.1, 2.70, ofz), "paint", 1.0, Color(0.86, 0.72, 0.20), false)
-	_text3d(yr, "ملوك الخردة", Vector3(ox - 3.1, 2.73, ofz - 0.06), 180.0, 38, Color(0.12, 0.10, 0.08))
+			_box(yr, Vector3(0.06, 0.10, 0.74), Vector3(px2 - 0.02, 0.30 + float(bt2) * 0.52, pz2 + 0.02), Color(0.40, 0.32, 0.21), false)
+	var tyr: = _disc(yr, 0.30, 0.17, Vector3(owx - 0.14, 1.62, bz - 0.60), Color(0.15, 0.15, 0.16))
+	tyr.rotation.z = PI * 0.5
+	var tyh: = _disc(yr, 0.14, 0.18, Vector3(owx - 0.16, 1.62, bz - 0.60), Color(0.09, 0.09, 0.10))
+	tyh.rotation.z = PI * 0.5
 	# the door, with a lamp over it
 	_box(yr, Vector3(1.1, 2.1, 0.10), Vector3(ox + 2.9, 1.60, oz - 1.68), Color(0.34, 0.31, 0.27), false)
 	_box(yr, Vector3(0.8, 0.5, 0.06), Vector3(ox + 2.9, 2.05, oz - 1.74), Color(1.0, 0.78, 0.42), false)
