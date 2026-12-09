@@ -914,6 +914,33 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			_pendant(r, Vector3(1.4, ROOM_H - 0.7, -3.4), 2.2)
 			_pendant(r, Vector3(-2.0, ROOM_H - 0.7, -1.2), 1.7)
 			_prop(r, id, "note", Vector3(0.2, 0.86, -4.35), Color(1, 1, 1), 0.7, "prop_note")
+			# the outside of the room: the street sees its east wall, so that wall gets
+			# a roller shutter, the yard's sign over it, vents and a downpipe, and the
+			# roofline gets a coping, so it reads as the workshop it is and not a slab
+			var fx: float = - ROOM_X * 0.5 - 0.36
+			var steel2: = Color(0.34, 0.36, 0.38)
+			_tbox(r, Vector3(0.10, 2.30, 2.70), Vector3(fx, 1.15, 0.6), "metal", 1.1, Color(0.50, 0.52, 0.55), false)
+			for sb in range(9):
+				_box(r, Vector3(0.12, 0.06, 2.70), Vector3(fx - 0.02, 0.14 + float(sb) * 0.27, 0.6), Color(0.30, 0.32, 0.34), false)
+			_box(r, Vector3(0.14, 0.24, 2.90), Vector3(fx, 2.42, 0.6), steel2, false)
+			_tbox(r, Vector3(0.08, 0.85, 3.30), Vector3(fx, 2.98, 0.6), "paint", 1.0, Color(0.86, 0.72, 0.20), false)
+			_text3d(r, "SCRAP KINGS", Vector3(fx - 0.06, 3.02, 0.6), - 90.0, 60, Color(0.12, 0.10, 0.08))
+			for vz in [-3.2, -1.4]:
+				_box(r, Vector3(0.10, 0.55, 0.75), Vector3(fx, 2.55, vz), Color(0.22, 0.23, 0.24), false)
+				for vf in range(4):
+					_box(r, Vector3(0.13, 0.05, 0.65), Vector3(fx - 0.01, 2.34 + float(vf) * 0.13, vz), Color(0.42, 0.43, 0.45), false)
+			_box(r, Vector3(0.12, ROOM_H, 0.12), Vector3(fx + 0.02, ROOM_H * 0.5, 3.4), Color(0.30, 0.30, 0.28), false)
+			var fz2: float = ROOM_Z * 0.5 + 0.36
+			_tbox(r, Vector3(2.70, 2.30, 0.10), Vector3(3.6, 1.15, fz2), "metal", 1.1, Color(0.50, 0.52, 0.55), false)
+			for sb2 in range(9):
+				_box(r, Vector3(2.70, 0.06, 0.12), Vector3(3.6, 0.14 + float(sb2) * 0.27, fz2 + 0.02), Color(0.30, 0.32, 0.34), false)
+			_box(r, Vector3(2.90, 0.24, 0.14), Vector3(3.6, 2.42, fz2), steel2, false)
+			_tbox(r, Vector3(3.30, 0.85, 0.08), Vector3(0.0, 2.98, fz2), "paint", 1.0, Color(0.86, 0.72, 0.20), false)
+			_text3d(r, "SCRAP KINGS", Vector3(0.0, 3.02, fz2 + 0.06), 0.0, 60, Color(0.12, 0.10, 0.08))
+			for vx2 in [-3.2, -1.4]:
+				_box(r, Vector3(0.75, 0.55, 0.10), Vector3(vx2, 2.55, fz2), Color(0.22, 0.23, 0.24), false)
+			_box(r, Vector3(0.12, ROOM_H, 0.12), Vector3(5.4, ROOM_H * 0.5, fz2 + 0.02), Color(0.30, 0.30, 0.28), false)
+			_tbox(r, Vector3(ROOM_X + 1.0, 0.20, ROOM_Z + 1.0), Vector3(0, ROOM_H + 0.42, 0), "mg:Concrete", 0.4, Color(0.44, 0.43, 0.41), false)
 		"garage":
 			_tbox(r, Vector3(3.4, 0.06, 0.9), Vector3(-2.6, 0.94, -4.3), "metal", 1.2, Color(0.8, 0.82, 0.85), false)
 			_box(r, Vector3(3.4, 0.9, 0.85), Vector3(-2.6, 0.45, -4.3), Color(0.3, 0.3, 0.33))
@@ -1734,6 +1761,30 @@ func _build_yard(c: Vector3, col: Color, key: String, id: String) -> void :
 		_box(yr, Vector3(2.4, 1.2, 0.10), Vector3(ox + wx, 2.30, oz - 1.68), Color(1.0, 0.80, 0.46), false)
 		_box(yr, Vector3(2.6, 0.14, 0.16), Vector3(ox + wx, 1.62, oz - 1.70), Color(0.30, 0.28, 0.25), false)
 		_box(yr, Vector3(0.12, 1.2, 0.16), Vector3(ox + wx, 2.30, oz - 1.70), Color(0.30, 0.28, 0.25), false)
+	# the end of the office that faces the street reads as a plain slab from a
+	# distance, so it gets its own treatment: a steel side door, vents, a sign, a
+	# downpipe and a roof edge band
+	var owx: float = ox - 4.62
+	_tbox(yr, Vector3(0.10, 2.05, 0.95), Vector3(owx, 1.02, oz - 0.5), "metal", 1.1, Color(0.34, 0.36, 0.38), false)
+	_box(yr, Vector3(0.12, 0.10, 0.30), Vector3(owx - 0.02, 1.05, oz - 0.18), Color(0.62, 0.62, 0.60), false)
+	_box(yr, Vector3(0.12, 0.24, 1.05), Vector3(owx, 2.12, oz - 0.5), steel, false)
+	for vv in [-1.05, 0.55]:
+		_box(yr, Vector3(0.10, 0.38, 0.58), Vector3(owx, 2.55, oz + vv), Color(0.24, 0.25, 0.26), false)
+		for vf2 in range(3):
+			_box(yr, Vector3(0.13, 0.05, 0.60), Vector3(owx - 0.01, 2.40 + float(vf2) * 0.14, oz + vv), Color(0.44, 0.45, 0.47), false)
+	_tbox(yr, Vector3(0.08, 0.55, 2.10), Vector3(owx, 2.92, oz - 0.4), "paint", 1.0, Color(0.86, 0.72, 0.20), false)
+	_text3d(yr, "SCRAP KINGS", Vector3(owx - 0.06, 2.95, oz - 0.4), - 90.0, 44, Color(0.12, 0.10, 0.08))
+	_box(yr, Vector3(0.10, 2.9, 0.10), Vector3(owx - 0.02, 1.45, oz + 1.62), Color(0.30, 0.30, 0.28), false)
+	_box(yr, Vector3(0.16, 0.18, 3.6), Vector3(owx - 0.02, 3.36, oz), Color(0.26, 0.25, 0.23), false)
+	# and the long flank the street looks straight at: a roller shutter and a painted
+	# sign at the west end of it, so the wall is not one flat slab of colour
+	var ofz: float = oz - 1.74
+	_tbox(yr, Vector3(2.40, 2.20, 0.10), Vector3(ox - 3.1, 1.10, ofz), "metal", 1.1, Color(0.50, 0.52, 0.55), false)
+	for sb3 in range(8):
+		_box(yr, Vector3(2.40, 0.06, 0.12), Vector3(ox - 3.1, 0.16 + float(sb3) * 0.27, ofz - 0.02), Color(0.30, 0.32, 0.34), false)
+	_box(yr, Vector3(2.60, 0.22, 0.14), Vector3(ox - 3.1, 2.30, ofz), steel, false)
+	_tbox(yr, Vector3(2.10, 0.50, 0.08), Vector3(ox - 3.1, 2.70, ofz), "paint", 1.0, Color(0.86, 0.72, 0.20), false)
+	_text3d(yr, "ملوك الخردة", Vector3(ox - 3.1, 2.73, ofz - 0.06), 180.0, 38, Color(0.12, 0.10, 0.08))
 	# the door, with a lamp over it
 	_box(yr, Vector3(1.1, 2.1, 0.10), Vector3(ox + 2.9, 1.60, oz - 1.68), Color(0.34, 0.31, 0.27), false)
 	_box(yr, Vector3(0.8, 0.5, 0.06), Vector3(ox + 2.9, 2.05, oz - 1.74), Color(1.0, 0.78, 0.42), false)
