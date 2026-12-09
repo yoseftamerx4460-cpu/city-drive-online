@@ -280,6 +280,8 @@ func _ready() -> void :
 		await _run_perfcheck()
 	elif "--looktest" in args:
 		await _run_looktest()
+	elif "--walkshot" in args:
+		await _run_walkshot()
 	elif "--vipersshot" in args:
 		await _run_vipersshot()
 	elif "--startprobe" in args:
@@ -931,6 +933,31 @@ func _dump_left_edge(n: Node, depth: int) -> void :
 			print("LEFTEDGE ", c.get_path(), " rect=", r, " txt=", tx)
 	for ch in n.get_children():
 		_dump_left_edge(ch, depth + 1)
+
+func _run_walkshot() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/shots4")
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var wt: = 0
+	while not _boot_closed and wt < 1200:
+		await _frames(1)
+		wt += 1
+	await _frames(10)
+	player.global_position = Vector3(60.0, 0.25, -300.0)
+	player.rotation.y = 0.0
+	await _frames(6)
+	var pad_w: = get_node_or_null("/root/Pad")
+	print("WALKSHOT start pos=", player.global_position, " yaw=", player.rotation.y)
+	for k in range(3):
+		if pad_w != null:
+			pad_w.move_vec = Vector2(0.0, 1.0)
+		await _frames(30)
+		RenderingServer.force_draw(false)
+		get_viewport().get_texture().get_image().save_png("/tmp/shots4/walk_%d.png" % k)
+		print("WALKSHOT k=", k, " pos=", player.global_position)
+	if pad_w != null:
+		pad_w.move_vec = Vector2.ZERO
+	get_tree().quit()
 
 func _run_vipersshot() -> void :
 	game_active = true
