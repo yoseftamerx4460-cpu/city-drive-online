@@ -2192,6 +2192,7 @@ func _run_perfcheck() -> void :
 			print("TREETEST trunk_hits=", ok_hit, " beside_misses=", ok_miss)
 	if "mergeaudit" in args2:
 		var reasons: Dictionary = {}
+		var anc: Dictionary = {}
 		var badw: = ["door", "rig", "player", "car", "ped", "npc", "dyn", "wheel", "prop"]
 		for mn7 in find_children("*", "MeshInstance3D", true, false):
 			var mi7: = mn7 as MeshInstance3D
@@ -2224,9 +2225,24 @@ func _run_perfcheck() -> void :
 						break
 					p7 = p7.get_parent()
 			reasons[why] = int(reasons.get(why, 0)) + 1
+			var owner8: String = "main"
+			var pn9: Node = mi7.get_parent()
+			while pn9 != null and pn9 != self:
+				owner8 = String(pn9.name)
+				pn9 = pn9.get_parent()
+			var ok8: String = owner8 + "|" + why
+			anc[ok8] = int(anc.get(ok8, 0)) + 1
+			if why.begins_with("parent:"):
+				var pn8: String = String((mi7.get_parent() as Node).name)
+				var ch8: = String(mi7.get_parent().get_path()).split("/")
+				var trail: String = "/".join(ch8.slice(maxi(0, ch8.size() - 4), ch8.size() - 1))
+				var kk: String = why + " via " + trail
+				anc[kk] = int(anc.get(kk, 0)) + 1
 		print("MERGEAUDIT colour_only_total=", reasons.values().reduce(func(a, b): return int(a) + int(b), 0))
 		for k7 in reasons.keys():
 			print("MERGEAUDIT ", k7, " = ", reasons[k7])
+		for k8 in anc.keys():
+			print("MERGEAUDITANC ", k8, " = ", anc[k8])
 	if "matdump" in args2:
 		var seen: Dictionary = {}
 		for mn6 in find_children("*", "MeshInstance3D", true, false):
