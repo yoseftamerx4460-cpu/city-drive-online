@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b8o0eaxhsnsqy"
-path="res://.godot/imported/casini-75-retro-styled-model-52d1fddd66ce4edfb360b09aa0a1b039_6.png-079dc81938a1ff3c9fb18c6dec606183.ctex"
+path.s3tc="res://.godot/imported/casini-75-retro-styled-model-52d1fddd66ce4edfb360b09aa0a1b039_6.png-079dc81938a1ff3c9fb18c6dec606183.s3tc.ctex"
+path.etc2="res://.godot/imported/casini-75-retro-styled-model-52d1fddd66ce4edfb360b09aa0a1b039_6.png-079dc81938a1ff3c9fb18c6dec606183.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "8e38cfe060312bc2f617b779314e9894"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/cars/casini-75-retro-styled-model-52d1fddd66ce4edfb360b09aa0a1b039_6.png"
-dest_files=["res://.godot/imported/casini-75-retro-styled-model-52d1fddd66ce4edfb360b09aa0a1b039_6.png-079dc81938a1ff3c9fb18c6dec606183.ctex"]
+dest_files=["res://.godot/imported/casini-75-retro-styled-model-52d1fddd66ce4edfb360b09aa0a1b039_6.png-079dc81938a1ff3c9fb18c6dec606183.s3tc.ctex", "res://.godot/imported/casini-75-retro-styled-model-52d1fddd66ce4edfb360b09aa0a1b039_6.png-079dc81938a1ff3c9fb18c6dec606183.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

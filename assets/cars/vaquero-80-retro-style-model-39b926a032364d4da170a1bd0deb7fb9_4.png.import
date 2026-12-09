@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dcso8bv5tvyy0"
-path="res://.godot/imported/vaquero-80-retro-style-model-39b926a032364d4da170a1bd0deb7fb9_4.png-049b4a69f77b3a08131d151cf21501ea.ctex"
+path.s3tc="res://.godot/imported/vaquero-80-retro-style-model-39b926a032364d4da170a1bd0deb7fb9_4.png-049b4a69f77b3a08131d151cf21501ea.s3tc.ctex"
+path.etc2="res://.godot/imported/vaquero-80-retro-style-model-39b926a032364d4da170a1bd0deb7fb9_4.png-049b4a69f77b3a08131d151cf21501ea.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ee878537420f98491c9ff6ee5c6d339a"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/cars/vaquero-80-retro-style-model-39b926a032364d4da170a1bd0deb7fb9_4.png"
-dest_files=["res://.godot/imported/vaquero-80-retro-style-model-39b926a032364d4da170a1bd0deb7fb9_4.png-049b4a69f77b3a08131d151cf21501ea.ctex"]
+dest_files=["res://.godot/imported/vaquero-80-retro-style-model-39b926a032364d4da170a1bd0deb7fb9_4.png-049b4a69f77b3a08131d151cf21501ea.s3tc.ctex", "res://.godot/imported/vaquero-80-retro-style-model-39b926a032364d4da170a1bd0deb7fb9_4.png-049b4a69f77b3a08131d151cf21501ea.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

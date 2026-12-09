@@ -82,11 +82,16 @@ func _ready() -> void :
 	places.city = city
 	add_child(places)
 	places.build(font)
+	var t_placebuild: = Time.get_ticks_msec()
 	if not ("--nomerge" in OS.get_cmdline_user_args()):
 		if not ("nomerge" in OS.get_cmdline_user_args()):
+			var t_mb: = Time.get_ticks_msec()
 			places.merge_static_boxes()
-		places.merge_static_surfaces()
-	print("LOAD places ms=", Time.get_ticks_msec() - t_env)
+			print("LOAD merge_boxes ms=", Time.get_ticks_msec() - t_mb)
+			var t_ms: = Time.get_ticks_msec()
+			places.merge_static_surfaces()
+			print("LOAD merge_surfaces ms=", Time.get_ticks_msec() - t_ms)
+	print("LOAD places_build ms=", t_placebuild - t_env, " places_total ms=", Time.get_ticks_msec() - t_env)
 	boot.step("places")
 	props = PropsScript.new()
 	add_child(props)
@@ -2158,6 +2163,51 @@ func _run_perfcheck() -> void :
 	var vp: = get_viewport()
 	print("PERF msaa_3d=", vp.msaa_3d, " scaling_3d_scale=", vp.scaling_3d_scale, " screen=", vp.get_visible_rect().size)
 	print("PERF nodes=", get_tree().get_node_count())
+	if "meshtop" in args2:
+		var rows3: Array = []
+		var mats3: Dictionary = {}
+		var tot_mi: int = 0
+		var tot_surf: int = 0
+		var tot_tri: int = 0
+		for mn3 in find_children("*", "MeshInstance3D", true, false):
+			var mi3: = mn3 as MeshInstance3D
+			if mi3.mesh == null or not mi3.is_visible_in_tree():
+				continue
+			tot_mi += 1
+			var sc3: = mi3.mesh.get_surface_count()
+			tot_surf += sc3
+			var tri3: int = 0
+			if mi3.mesh is ArrayMesh:
+				for si3 in range(sc3):
+					var ar3: = (mi3.mesh as ArrayMesh).surface_get_arrays(si3)
+					if ar3.size() > Mesh.ARRAY_INDEX and ar3[Mesh.ARRAY_INDEX] != null:
+						tri3 += int((ar3[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3)
+					elif ar3.size() > Mesh.ARRAY_VERTEX and ar3[Mesh.ARRAY_VERTEX] != null:
+						tri3 += int((ar3[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3)
+					var m3: = (mi3.mesh as ArrayMesh).surface_get_material(si3)
+					if m3 != null:
+						mats3[m3.get_instance_id()] = true
+			elif mi3.mesh is PrimitiveMesh:
+				tri3 = int((mi3.mesh as PrimitiveMesh).get_faces().size() / 3)
+			tot_tri += tri3
+			rows3.append({"n": String(mi3.name), "t": tri3, "s": sc3, "p": mi3.global_position})
+		rows3.sort_custom(func(a, b): return int(a["t"]) > int(b["t"]))
+		print("MESHTOP meshes=", tot_mi, " surfaces=", tot_surf, " tris=", tot_tri, " materials=", mats3.size())
+		var k3: int = 0
+		for r3 in rows3:
+			if k3 >= 18:
+				break
+			print("MESHTOP ", r3["n"], " tris=", r3["t"], " surfaces=", r3["s"], " at=", r3["p"])
+			k3 += 1
+		var lights3: int = 0
+		for ln3 in find_children("*", "OmniLight3D", true, false):
+			if (ln3 as OmniLight3D).is_visible_in_tree():
+				lights3 += 1
+		var spots3: int = 0
+		for sn3 in find_children("*", "SpotLight3D", true, false):
+			if (sn3 as SpotLight3D).is_visible_in_tree():
+				spots3 += 1
+		print("MESHTOP omni_visible=", lights3, " spot_visible=", spots3)
 	if places != null and "marchetti" in places.places:
 		print("PERF origin_marchetti=", places.places["marchetti"])
 	if places != null and "vipers" in places.places:

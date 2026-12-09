@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dhn7o3gncppox"
-path="res://.godot/imported/paragon-95-retro-styled-model-8109fdf5b4104e3299fe1738e1a349d5_6.png-b645ce7150fc760a74beb820ed0e7b1c.ctex"
+path.s3tc="res://.godot/imported/paragon-95-retro-styled-model-8109fdf5b4104e3299fe1738e1a349d5_6.png-b645ce7150fc760a74beb820ed0e7b1c.s3tc.ctex"
+path.etc2="res://.godot/imported/paragon-95-retro-styled-model-8109fdf5b4104e3299fe1738e1a349d5_6.png-b645ce7150fc760a74beb820ed0e7b1c.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "3d7b486c2989170f415ae9bc845807c4"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/cars/paragon-95-retro-styled-model-8109fdf5b4104e3299fe1738e1a349d5_6.png"
-dest_files=["res://.godot/imported/paragon-95-retro-styled-model-8109fdf5b4104e3299fe1738e1a349d5_6.png-b645ce7150fc760a74beb820ed0e7b1c.ctex"]
+dest_files=["res://.godot/imported/paragon-95-retro-styled-model-8109fdf5b4104e3299fe1738e1a349d5_6.png-b645ce7150fc760a74beb820ed0e7b1c.s3tc.ctex", "res://.godot/imported/paragon-95-retro-styled-model-8109fdf5b4104e3299fe1738e1a349d5_6.png-b645ce7150fc760a74beb820ed0e7b1c.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

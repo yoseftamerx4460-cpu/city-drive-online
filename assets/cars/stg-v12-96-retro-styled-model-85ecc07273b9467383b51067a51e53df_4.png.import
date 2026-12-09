@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b0phaqx6up36h"
-path="res://.godot/imported/stg-v12-96-retro-styled-model-85ecc07273b9467383b51067a51e53df_4.png-5a8fb0b2d2f8171baa4ec8037cbf1d6d.ctex"
+path.s3tc="res://.godot/imported/stg-v12-96-retro-styled-model-85ecc07273b9467383b51067a51e53df_4.png-5a8fb0b2d2f8171baa4ec8037cbf1d6d.s3tc.ctex"
+path.etc2="res://.godot/imported/stg-v12-96-retro-styled-model-85ecc07273b9467383b51067a51e53df_4.png-5a8fb0b2d2f8171baa4ec8037cbf1d6d.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "aac77fb57395eb53996995ad77a1fed8"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/cars/stg-v12-96-retro-styled-model-85ecc07273b9467383b51067a51e53df_4.png"
-dest_files=["res://.godot/imported/stg-v12-96-retro-styled-model-85ecc07273b9467383b51067a51e53df_4.png-5a8fb0b2d2f8171baa4ec8037cbf1d6d.ctex"]
+dest_files=["res://.godot/imported/stg-v12-96-retro-styled-model-85ecc07273b9467383b51067a51e53df_4.png-5a8fb0b2d2f8171baa4ec8037cbf1d6d.s3tc.ctex", "res://.godot/imported/stg-v12-96-retro-styled-model-85ecc07273b9467383b51067a51e53df_4.png-5a8fb0b2d2f8171baa4ec8037cbf1d6d.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

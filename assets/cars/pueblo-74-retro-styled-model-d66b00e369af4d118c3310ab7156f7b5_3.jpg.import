@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dn8chsdxcofok"
-path="res://.godot/imported/pueblo-74-retro-styled-model-d66b00e369af4d118c3310ab7156f7b5_3.jpg-c4c5ea461fd4bf75f778bb0aaf98d943.ctex"
+path.s3tc="res://.godot/imported/pueblo-74-retro-styled-model-d66b00e369af4d118c3310ab7156f7b5_3.jpg-c4c5ea461fd4bf75f778bb0aaf98d943.s3tc.ctex"
+path.etc2="res://.godot/imported/pueblo-74-retro-styled-model-d66b00e369af4d118c3310ab7156f7b5_3.jpg-c4c5ea461fd4bf75f778bb0aaf98d943.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e41599341e565678e3a4540a85214d60"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/cars/pueblo-74-retro-styled-model-d66b00e369af4d118c3310ab7156f7b5_3.jpg"
-dest_files=["res://.godot/imported/pueblo-74-retro-styled-model-d66b00e369af4d118c3310ab7156f7b5_3.jpg-c4c5ea461fd4bf75f778bb0aaf98d943.ctex"]
+dest_files=["res://.godot/imported/pueblo-74-retro-styled-model-d66b00e369af4d118c3310ab7156f7b5_3.jpg-c4c5ea461fd4bf75f778bb0aaf98d943.s3tc.ctex", "res://.godot/imported/pueblo-74-retro-styled-model-d66b00e369af4d118c3310ab7156f7b5_3.jpg-c4c5ea461fd4bf75f778bb0aaf98d943.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

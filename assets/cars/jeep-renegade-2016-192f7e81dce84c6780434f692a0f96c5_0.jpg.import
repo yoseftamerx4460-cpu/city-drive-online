@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bnf5patxd1utt"
-path="res://.godot/imported/jeep-renegade-2016-192f7e81dce84c6780434f692a0f96c5_0.jpg-b93e8054a1603eb851645b992094a3ff.ctex"
+path.s3tc="res://.godot/imported/jeep-renegade-2016-192f7e81dce84c6780434f692a0f96c5_0.jpg-b93e8054a1603eb851645b992094a3ff.s3tc.ctex"
+path.etc2="res://.godot/imported/jeep-renegade-2016-192f7e81dce84c6780434f692a0f96c5_0.jpg-b93e8054a1603eb851645b992094a3ff.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "774838f9caef9092cf508c4dc525ef6d"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/cars/jeep-renegade-2016-192f7e81dce84c6780434f692a0f96c5_0.jpg"
-dest_files=["res://.godot/imported/jeep-renegade-2016-192f7e81dce84c6780434f692a0f96c5_0.jpg-b93e8054a1603eb851645b992094a3ff.ctex"]
+dest_files=["res://.godot/imported/jeep-renegade-2016-192f7e81dce84c6780434f692a0f96c5_0.jpg-b93e8054a1603eb851645b992094a3ff.s3tc.ctex", "res://.godot/imported/jeep-renegade-2016-192f7e81dce84c6780434f692a0f96c5_0.jpg-b93e8054a1603eb851645b992094a3ff.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://5sywk2x4lc2q"
-path="res://.godot/imported/french-delivery-van-low-poly-model-a350a422d200485ea57778dc42139edc_1.png-710e6a06cf8f9ea9fdae23789baf86bd.ctex"
+path.s3tc="res://.godot/imported/french-delivery-van-low-poly-model-a350a422d200485ea57778dc42139edc_1.png-710e6a06cf8f9ea9fdae23789baf86bd.s3tc.ctex"
+path.etc2="res://.godot/imported/french-delivery-van-low-poly-model-a350a422d200485ea57778dc42139edc_1.png-710e6a06cf8f9ea9fdae23789baf86bd.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "530b67458a1f82dccd9de4a672cab91f"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/cars/french-delivery-van-low-poly-model-a350a422d200485ea57778dc42139edc_1.png"
-dest_files=["res://.godot/imported/french-delivery-van-low-poly-model-a350a422d200485ea57778dc42139edc_1.png-710e6a06cf8f9ea9fdae23789baf86bd.ctex"]
+dest_files=["res://.godot/imported/french-delivery-van-low-poly-model-a350a422d200485ea57778dc42139edc_1.png-710e6a06cf8f9ea9fdae23789baf86bd.s3tc.ctex", "res://.godot/imported/french-delivery-van-low-poly-model-a350a422d200485ea57778dc42139edc_1.png-710e6a06cf8f9ea9fdae23789baf86bd.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

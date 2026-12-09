@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bvd4oqla7papq"
-path="res://.godot/imported/tanner-72-retro-styled-model-65fb7560bdad4f49b9aa19b9b5ea7162_10.png-cb25b494579100d59ca3a68a812eb613.ctex"
+path.s3tc="res://.godot/imported/tanner-72-retro-styled-model-65fb7560bdad4f49b9aa19b9b5ea7162_10.png-cb25b494579100d59ca3a68a812eb613.s3tc.ctex"
+path.etc2="res://.godot/imported/tanner-72-retro-styled-model-65fb7560bdad4f49b9aa19b9b5ea7162_10.png-cb25b494579100d59ca3a68a812eb613.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "56158294953eac2e5ac504d16b78de10"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/cars/tanner-72-retro-styled-model-65fb7560bdad4f49b9aa19b9b5ea7162_10.png"
-dest_files=["res://.godot/imported/tanner-72-retro-styled-model-65fb7560bdad4f49b9aa19b9b5ea7162_10.png-cb25b494579100d59ca3a68a812eb613.ctex"]
+dest_files=["res://.godot/imported/tanner-72-retro-styled-model-65fb7560bdad4f49b9aa19b9b5ea7162_10.png-cb25b494579100d59ca3a68a812eb613.s3tc.ctex", "res://.godot/imported/tanner-72-retro-styled-model-65fb7560bdad4f49b9aa19b9b5ea7162_10.png-cb25b494579100d59ca3a68a812eb613.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

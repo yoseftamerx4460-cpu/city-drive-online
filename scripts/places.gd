@@ -1867,6 +1867,10 @@ func _process(delta: float) -> void :
 			if absf(p.x - o.x) < 5.0 and absf(p.z - o.z) < 6.0 and p.y < ROOM_H + 0.6:
 				current = String(id)
 				break
+		if city != null:
+			var want_city: bool = current == ""
+			if city.visible != want_city:
+				city.visible = want_city
 		if current != "" and current != _visited_last:
 			Story.mark_visited(current)
 		_visited_last = current
@@ -2109,11 +2113,14 @@ func gun_label_for(gun_id: String) -> Label3D:
 # and drop the source meshes. Collision bodies are children of those nodes, so
 # they stay exactly where they are.
 var MERGE_CELL: = 50.0
+var ONEMAT: bool = false
 
 func merge_static_boxes() -> void :
 	for a3 in OS.get_cmdline_user_args():
 		if a3.begins_with("cell="):
 			MERGE_CELL = float(a3.substr(5))
+		if a3 == "onemat":
+			ONEMAT = true
 	var inv: Transform3D = global_transform.affine_inverse()
 	var bad: = ["door", "rig", "player", "car", "ped", "npc", "dyn", "wheel", "prop"]
 	var cells: = {}
@@ -2266,6 +2273,8 @@ func merge_static_surfaces() -> void :
 		if msig == "" and mat is StandardMaterial3D:
 			var sm2: = mat as StandardMaterial3D
 			msig = "tex:" + (sm2.albedo_texture.resource_path if sm2.albedo_texture != null else "-") + "|col:" + sm2.albedo_color.to_html(false) + "|uv:" + str(sm2.uv1_scale)
+		if ONEMAT:
+			msig = "one"
 		var key: String = "%s_%d_%d" % [msig, floori(ctr.x / MERGE_CELL), floori(ctr.z / MERGE_CELL)]
 		if not groups.has(key):
 			groups[key] = {"mat": mat, "items": []}

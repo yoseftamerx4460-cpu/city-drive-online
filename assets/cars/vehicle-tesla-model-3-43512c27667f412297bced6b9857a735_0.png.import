@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://wiy8xwfo0p8"
-path="res://.godot/imported/vehicle-tesla-model-3-43512c27667f412297bced6b9857a735_0.png-1677b8b5410095e6f1053d51e87692e6.ctex"
+path.s3tc="res://.godot/imported/vehicle-tesla-model-3-43512c27667f412297bced6b9857a735_0.png-1677b8b5410095e6f1053d51e87692e6.s3tc.ctex"
+path.etc2="res://.godot/imported/vehicle-tesla-model-3-43512c27667f412297bced6b9857a735_0.png-1677b8b5410095e6f1053d51e87692e6.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b9308ea35ecd1e847a9bc936fac0a0c2"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/cars/vehicle-tesla-model-3-43512c27667f412297bced6b9857a735_0.png"
-dest_files=["res://.godot/imported/vehicle-tesla-model-3-43512c27667f412297bced6b9857a735_0.png-1677b8b5410095e6f1053d51e87692e6.ctex"]
+dest_files=["res://.godot/imported/vehicle-tesla-model-3-43512c27667f412297bced6b9857a735_0.png-1677b8b5410095e6f1053d51e87692e6.s3tc.ctex", "res://.godot/imported/vehicle-tesla-model-3-43512c27667f412297bced6b9857a735_0.png-1677b8b5410095e6f1053d51e87692e6.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

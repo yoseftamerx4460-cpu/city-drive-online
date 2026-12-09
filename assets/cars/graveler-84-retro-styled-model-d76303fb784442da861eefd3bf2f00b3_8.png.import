@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://jr00dkkmr3ou"
-path="res://.godot/imported/graveler-84-retro-styled-model-d76303fb784442da861eefd3bf2f00b3_8.png-3902655888dc9522a999f0e85d3d9279.ctex"
+path.s3tc="res://.godot/imported/graveler-84-retro-styled-model-d76303fb784442da861eefd3bf2f00b3_8.png-3902655888dc9522a999f0e85d3d9279.s3tc.ctex"
+path.etc2="res://.godot/imported/graveler-84-retro-styled-model-d76303fb784442da861eefd3bf2f00b3_8.png-3902655888dc9522a999f0e85d3d9279.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "7a6830f8e0319e1ec3d2aadc8e695ee0"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/cars/graveler-84-retro-styled-model-d76303fb784442da861eefd3bf2f00b3_8.png"
-dest_files=["res://.godot/imported/graveler-84-retro-styled-model-d76303fb784442da861eefd3bf2f00b3_8.png-3902655888dc9522a999f0e85d3d9279.ctex"]
+dest_files=["res://.godot/imported/graveler-84-retro-styled-model-d76303fb784442da861eefd3bf2f00b3_8.png-3902655888dc9522a999f0e85d3d9279.s3tc.ctex", "res://.godot/imported/graveler-84-retro-styled-model-d76303fb784442da861eefd3bf2f00b3_8.png-3902655888dc9522a999f0e85d3d9279.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

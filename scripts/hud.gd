@@ -35,6 +35,7 @@ var _hint_time: = 0.0
 var _row: HBoxContainer
 var _root: Control
 var _left_col: Control
+var _left_sig: String = ""
 var _pad_left: = 0.0
 
 func _ready() -> void :
@@ -314,7 +315,10 @@ func _apply_safe_area() -> void :
 
 func _process(delta: float) -> void :
 	if _left_col != null:
-		_left_col.queue_redraw()
+		var sig: String = _speed.text + "|" + _unit.text + "|" + _mode.text + "|" + _stage.text + "|" + _money.text + "|" + _hint.text + "|" + _obj.text + "|" + str(_pad_left) + "|" + str(_left_col.size)
+		if sig != _left_sig:
+			_left_sig = sig
+			_left_col.queue_redraw()
 	if show_fps and _fps_lbl != null:
 		_fps_acc += delta
 		_fps_n += 1

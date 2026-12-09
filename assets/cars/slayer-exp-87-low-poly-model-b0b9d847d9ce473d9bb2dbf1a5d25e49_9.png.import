@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b37n7cl2e0s6k"
-path="res://.godot/imported/slayer-exp-87-low-poly-model-b0b9d847d9ce473d9bb2dbf1a5d25e49_9.png-03505d5d19c00fd80022751a51bc834d.ctex"
+path.s3tc="res://.godot/imported/slayer-exp-87-low-poly-model-b0b9d847d9ce473d9bb2dbf1a5d25e49_9.png-03505d5d19c00fd80022751a51bc834d.s3tc.ctex"
+path.etc2="res://.godot/imported/slayer-exp-87-low-poly-model-b0b9d847d9ce473d9bb2dbf1a5d25e49_9.png-03505d5d19c00fd80022751a51bc834d.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "11c44a73cb3ce93c949474c0918787e2"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/cars/slayer-exp-87-low-poly-model-b0b9d847d9ce473d9bb2dbf1a5d25e49_9.png"
-dest_files=["res://.godot/imported/slayer-exp-87-low-poly-model-b0b9d847d9ce473d9bb2dbf1a5d25e49_9.png-03505d5d19c00fd80022751a51bc834d.ctex"]
+dest_files=["res://.godot/imported/slayer-exp-87-low-poly-model-b0b9d847d9ce473d9bb2dbf1a5d25e49_9.png-03505d5d19c00fd80022751a51bc834d.s3tc.ctex", "res://.godot/imported/slayer-exp-87-low-poly-model-b0b9d847d9ce473d9bb2dbf1a5d25e49_9.png-03505d5d19c00fd80022751a51bc834d.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

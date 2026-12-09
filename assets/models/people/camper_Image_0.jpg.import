@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dlulv267py6mn"
-path="res://.godot/imported/camper_Image_0.jpg-9b6eac87e15ba6fe1702bf12c3fdf920.ctex"
+path.s3tc="res://.godot/imported/camper_Image_0.jpg-9b6eac87e15ba6fe1702bf12c3fdf920.s3tc.ctex"
+path.etc2="res://.godot/imported/camper_Image_0.jpg-9b6eac87e15ba6fe1702bf12c3fdf920.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "7b8059ef3856c9a871906159e5c5f298"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/people/camper_Image_0.jpg"
-dest_files=["res://.godot/imported/camper_Image_0.jpg-9b6eac87e15ba6fe1702bf12c3fdf920.ctex"]
+dest_files=["res://.godot/imported/camper_Image_0.jpg-9b6eac87e15ba6fe1702bf12c3fdf920.s3tc.ctex", "res://.godot/imported/camper_Image_0.jpg-9b6eac87e15ba6fe1702bf12c3fdf920.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dee67hxr5jlwc"
-path="res://.godot/imported/hyper-turbo-90-retro-style-model-5f2ecf9df12d42758a20ddffc469fbf8_8.png-045d188af83897790939e68bc27157b2.ctex"
+path.s3tc="res://.godot/imported/hyper-turbo-90-retro-style-model-5f2ecf9df12d42758a20ddffc469fbf8_8.png-045d188af83897790939e68bc27157b2.s3tc.ctex"
+path.etc2="res://.godot/imported/hyper-turbo-90-retro-style-model-5f2ecf9df12d42758a20ddffc469fbf8_8.png-045d188af83897790939e68bc27157b2.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "696491006acecf0356887c6a3775b929"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/cars/hyper-turbo-90-retro-style-model-5f2ecf9df12d42758a20ddffc469fbf8_8.png"
-dest_files=["res://.godot/imported/hyper-turbo-90-retro-style-model-5f2ecf9df12d42758a20ddffc469fbf8_8.png-045d188af83897790939e68bc27157b2.ctex"]
+dest_files=["res://.godot/imported/hyper-turbo-90-retro-style-model-5f2ecf9df12d42758a20ddffc469fbf8_8.png-045d188af83897790939e68bc27157b2.s3tc.ctex", "res://.godot/imported/hyper-turbo-90-retro-style-model-5f2ecf9df12d42758a20ddffc469fbf8_8.png-045d188af83897790939e68bc27157b2.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

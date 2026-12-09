@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b5jg2hrnna27t"
-path="res://.godot/imported/venom-90-retro-styled-model-178014a09458423c9547712c6c09cd82_5.png-b9da3ec76b01b77a0a2d4de709b2e43c.ctex"
+path.s3tc="res://.godot/imported/venom-90-retro-styled-model-178014a09458423c9547712c6c09cd82_5.png-b9da3ec76b01b77a0a2d4de709b2e43c.s3tc.ctex"
+path.etc2="res://.godot/imported/venom-90-retro-styled-model-178014a09458423c9547712c6c09cd82_5.png-b9da3ec76b01b77a0a2d4de709b2e43c.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "143d435c8a7d5b2e829515e6672ab2a6"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/cars/venom-90-retro-styled-model-178014a09458423c9547712c6c09cd82_5.png"
-dest_files=["res://.godot/imported/venom-90-retro-styled-model-178014a09458423c9547712c6c09cd82_5.png-b9da3ec76b01b77a0a2d4de709b2e43c.ctex"]
+dest_files=["res://.godot/imported/venom-90-retro-styled-model-178014a09458423c9547712c6c09cd82_5.png-b9da3ec76b01b77a0a2d4de709b2e43c.s3tc.ctex", "res://.godot/imported/venom-90-retro-styled-model-178014a09458423c9547712c6c09cd82_5.png-b9da3ec76b01b77a0a2d4de709b2e43c.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

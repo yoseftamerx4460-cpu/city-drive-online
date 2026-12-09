@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://2jel68wesgx5"
-path="res://.godot/imported/nevada-special-92-retro-styled-model-f4ef1099f7de41d2a9867c6eae5d5275_7.png-e25faae68ef15d62dd3c1a0d258b2f8d.ctex"
+path.s3tc="res://.godot/imported/nevada-special-92-retro-styled-model-f4ef1099f7de41d2a9867c6eae5d5275_7.png-e25faae68ef15d62dd3c1a0d258b2f8d.s3tc.ctex"
+path.etc2="res://.godot/imported/nevada-special-92-retro-styled-model-f4ef1099f7de41d2a9867c6eae5d5275_7.png-e25faae68ef15d62dd3c1a0d258b2f8d.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "348901f33d65f3c7f79897691bdbf4aa"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/cars/nevada-special-92-retro-styled-model-f4ef1099f7de41d2a9867c6eae5d5275_7.png"
-dest_files=["res://.godot/imported/nevada-special-92-retro-styled-model-f4ef1099f7de41d2a9867c6eae5d5275_7.png-e25faae68ef15d62dd3c1a0d258b2f8d.ctex"]
+dest_files=["res://.godot/imported/nevada-special-92-retro-styled-model-f4ef1099f7de41d2a9867c6eae5d5275_7.png-e25faae68ef15d62dd3c1a0d258b2f8d.s3tc.ctex", "res://.godot/imported/nevada-special-92-retro-styled-model-f4ef1099f7de41d2a9867c6eae5d5275_7.png-e25faae68ef15d62dd3c1a0d258b2f8d.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

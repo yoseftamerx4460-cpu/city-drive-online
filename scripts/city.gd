@@ -1345,7 +1345,9 @@ func _process(_dt: float) -> void :
 			lod_shown[grp] = false
 			(lod_groups[grp] as Node3D).visible = true
 			if lod_kit.get(grp) != null:
-				(lod_kit[grp] as Node3D).visible = false
+				var kn_old: Node3D = lod_kit[grp]
+				lod_kit.erase(grp)
+				kn_old.queue_free()
 	_pump_kit()
 
 func _kit_request(grp: String) -> void :
