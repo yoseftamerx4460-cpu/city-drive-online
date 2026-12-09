@@ -1765,9 +1765,25 @@ func _build_yard(c: Vector3, col: Color, key: String, id: String) -> void :
 	# distance, so it gets its own treatment: a steel side door, vents, a sign, a
 	# downpipe and a roof edge band
 	var owx: float = ox - 4.62
-	_tbox(yr, Vector3(0.10, 2.05, 0.95), Vector3(owx, 1.02, oz - 0.5), "metal", 1.1, Color(0.34, 0.36, 0.38), false)
-	_box(yr, Vector3(0.12, 0.10, 0.30), Vector3(owx - 0.02, 1.05, oz - 0.18), Color(0.62, 0.62, 0.60), false)
-	_box(yr, Vector3(0.12, 0.24, 1.05), Vector3(owx, 2.12, oz - 0.5), steel, false)
+	# a door, not a cabinet: frame and jambs round the leaf, a threshold and a step
+	# at the base, hinges on one side, a lever bar at hand height, a kick plate
+	_box(yr, Vector3(0.14, 2.22, 0.10), Vector3(owx, 1.11, oz - 0.97), Color(0.24, 0.25, 0.26), false)
+	_box(yr, Vector3(0.14, 2.22, 0.10), Vector3(owx, 1.11, oz - 0.03), Color(0.24, 0.25, 0.26), false)
+	_box(yr, Vector3(0.14, 0.12, 1.04), Vector3(owx, 2.24, oz - 0.5), Color(0.24, 0.25, 0.26), false)
+	_tbox(yr, Vector3(0.10, 2.05, 0.86), Vector3(owx + 0.01, 1.02, oz - 0.5), "metal", 1.1, Color(0.34, 0.36, 0.38), false)
+	_box(yr, Vector3(0.16, 0.07, 1.00), Vector3(owx - 0.02, 0.03, oz - 0.5), Color(0.20, 0.20, 0.21), false)
+	_box(yr, Vector3(0.34, 0.14, 1.10), Vector3(owx - 0.16, 0.07, oz - 0.5), Color(0.42, 0.41, 0.39), false)
+	_box(yr, Vector3(0.12, 0.10, 0.28), Vector3(owx - 0.02, 0.30, oz - 0.5), Color(0.24, 0.25, 0.26), false)
+	for hg in [0.45, 1.70]:
+		_box(yr, Vector3(0.13, 0.16, 0.07), Vector3(owx - 0.01, hg, oz - 0.06), Color(0.52, 0.52, 0.50), false)
+	_box(yr, Vector3(0.13, 0.34, 0.06), Vector3(owx - 0.03, 1.06, oz - 0.16), Color(0.66, 0.66, 0.62), false)
+	_box(yr, Vector3(0.13, 0.06, 0.16), Vector3(owx - 0.03, 1.06, oz - 0.22), Color(0.66, 0.66, 0.62), false)
+	# the right flank gets a pipe run and a service box so it is not a blank face
+	_box(yr, Vector3(0.10, 2.90, 0.10), Vector3(ox + 4.30, 1.45, oz - 1.80), Color(0.32, 0.33, 0.32), false)
+	_box(yr, Vector3(0.10, 0.10, 0.30), Vector3(ox + 4.30, 2.86, oz - 1.94), Color(0.32, 0.33, 0.32), false)
+	_box(yr, Vector3(0.42, 0.52, 0.26), Vector3(ox + 3.55, 1.32, oz - 1.88), Color(0.46, 0.47, 0.45), false)
+	_box(yr, Vector3(0.46, 0.05, 0.30), Vector3(ox + 3.55, 1.60, oz - 1.88), Color(0.28, 0.29, 0.28), false)
+	_box(yr, Vector3(0.30, 0.06, 0.06), Vector3(ox + 3.55, 1.32, oz - 2.02), Color(0.62, 0.62, 0.58), false)
 	for vv in [-1.05, 0.55]:
 		_box(yr, Vector3(0.10, 0.38, 0.58), Vector3(owx, 2.55, oz + vv), Color(0.24, 0.25, 0.26), false)
 		for vf2 in range(3):
