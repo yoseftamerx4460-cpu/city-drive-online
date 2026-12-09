@@ -90,6 +90,7 @@ func _ready() -> void :
 			print("LOAD merge_boxes ms=", Time.get_ticks_msec() - t_mb)
 			var t_ms: = Time.get_ticks_msec()
 			places.merge_static_surfaces()
+			places.merge_surfaces_per_surface()
 			print("LOAD merge_surfaces ms=", Time.get_ticks_msec() - t_ms)
 	print("LOAD places_build ms=", t_placebuild - t_env, " places_total ms=", Time.get_ticks_msec() - t_env)
 	boot.step("places")

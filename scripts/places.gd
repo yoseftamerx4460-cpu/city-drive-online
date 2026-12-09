@@ -2114,6 +2114,7 @@ func gun_label_for(gun_id: String) -> Label3D:
 # they stay exactly where they are.
 var MERGE_CELL: = 50.0
 var ONEMAT: bool = false
+var PSCELL: float = 50.0
 
 func merge_static_boxes() -> void :
 	for a3 in OS.get_cmdline_user_args():
@@ -2250,6 +2251,122 @@ func cull_lights(eye: Vector3) -> void :
 		var want: bool = i < LIGHT_BUDGET
 		if l2.visible != want:
 			l2.visible = want
+
+func _matkey(m: Material) -> String:
+	if m is StandardMaterial3D:
+		var sm: = m as StandardMaterial3D
+		var tx: String = sm.albedo_texture.resource_path if sm.albedo_texture != null else "-"
+		return "%s|%s|%s" % [tx, sm.albedo_color.to_html(false), str(sm.uv1_scale)]
+	return "res:" + m.resource_path
+
+# Multi-surface models (a car with eight materials, a prop with three) are refused
+# by merge_static_surfaces, so every one of their surfaces is a draw call at every
+# cell. This pass merges surface by surface instead: a surface joins the group of
+# surfaces that share its material in the same cell. A mesh is only consumed when
+# every one of its surfaces finds at least one partner, so nothing is left half
+# merged and no geometry is drawn twice.
+func merge_surfaces_per_surface() -> void :
+	if "nops" in OS.get_cmdline_user_args():
+		return
+	var inv: Transform3D = global_transform.affine_inverse()
+	var bad: = ["door", "rig", "player", "car", "ped", "npc", "dyn", "wheel"]
+	var cands: Array = []
+	for n in find_children("*", "MeshInstance3D", true, false):
+		var mi: = n as MeshInstance3D
+		if mi.mesh == null or not (mi.mesh is ArrayMesh):
+			continue
+		if String(mi.name).begins_with("Merged"):
+			continue
+		var sc: int = mi.mesh.get_surface_count()
+		if sc == 0:
+			continue
+		var skip: = false
+		var p: = mi.get_parent()
+		while p != null and p != self:
+			var pn: String = String(p.name).to_lower()
+			for b in bad:
+				if pn.contains(b):
+					skip = true
+					break
+			if skip:
+				break
+			if p is CharacterBody3D or p is VehicleBody3D or p is RigidBody3D or p is AnimatableBody3D:
+				skip = true
+				break
+			p = p.get_parent()
+		if skip:
+			continue
+		var mats: Array = []
+		var ok: = true
+		for si in range(sc):
+			var m: Material = mi.material_override
+			if m == null:
+				m = mi.mesh.surface_get_material(si)
+			if m == null or not (m is StandardMaterial3D):
+				ok = false
+				break
+			mats.append(m)
+		if not ok:
+			continue
+		var ctr: Vector3 = inv * (mi.global_transform * mi.get_aabb().get_center())
+		var cell: String = "%d_%d" % [floori(ctr.x / PSCELL), floori(ctr.z / PSCELL)]
+		cands.append({"mi": mi, "mats": mats, "cell": cell, "keys": []})
+	var groups: Dictionary = {}
+	for c in cands:
+		var keys: Array = []
+		for si in range((c["mats"] as Array).size()):
+			var k: String = _matkey(c["mats"][si] as Material) + "_" + String(c["cell"])
+			keys.append(k)
+			if not groups.has(k):
+				groups[k] = {"mat": c["mats"][si], "n": 0}
+			groups[k]["n"] = int(groups[k]["n"]) + 1
+		c["keys"] = keys
+	var alive: Array = []
+	for c in cands:
+		var all_ok: bool = true
+		for k in (c["keys"] as Array):
+			if int((groups[k] as Dictionary)["n"]) < 2:
+				all_ok = false
+				break
+		if all_ok:
+			alive.append(c)
+	var consumed: Array = []
+	for c in alive:
+		var mi2: MeshInstance3D = c["mi"]
+		var sc2: int = mi2.mesh.get_surface_count()
+		var key0: String = String((c["keys"] as Array)[0])
+		var g0: Dictionary = groups[key0]
+		if not g0.has("st"):
+			g0["st"] = SurfaceTool.new()
+			(g0["st"] as SurfaceTool).begin(Mesh.PRIMITIVE_TRIANGLES)
+		for si in range(sc2):
+			var k2: String = String((c["keys"] as Array)[si])
+			var g2: Dictionary = groups[k2]
+			if not g2.has("st"):
+				g2["st"] = SurfaceTool.new()
+				(g2["st"] as SurfaceTool).begin(Mesh.PRIMITIVE_TRIANGLES)
+			(g2["st"] as SurfaceTool).append_from(mi2.mesh, si, inv * mi2.global_transform)
+		consumed.append(mi2)
+	var made: int = 0
+	for k3 in groups.keys():
+		var g3: Dictionary = groups[k3]
+		if not g3.has("st"):
+			continue
+		var am: = (g3["st"] as SurfaceTool).commit()
+		if am == null or am.get_surface_count() == 0:
+			continue
+		am.surface_set_material(0, g3["mat"] as Material)
+		var out: = MeshInstance3D.new()
+		out.name = "MergedSurface"
+		out.mesh = am
+		out.visibility_range_end = 110.0
+		out.visibility_range_end_margin = 15.0
+		out.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		add_child(out)
+		made += 1
+	for m4 in consumed:
+		(m4 as MeshInstance3D).mesh = null
+	print("MERGED per_surface consumed=", consumed.size(), " groups_made=", made)
 
 func merge_static_surfaces() -> void :
 	var inv: Transform3D = global_transform.affine_inverse()
