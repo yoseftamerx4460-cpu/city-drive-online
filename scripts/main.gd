@@ -48,6 +48,7 @@ func _ready() -> void :
 	if OS.get_name() == "Android":
 		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_SENSOR_LANDSCAPE)
 	var t_start: = Time.get_ticks_msec()
+	print("PHASE engine_init_ms=", t_start)
 	var args: = OS.get_cmdline_args() + OS.get_cmdline_user_args()
 	if "--phone" in args:
 		get_window().size = Vector2i(1600, 720)
@@ -70,13 +71,17 @@ func _ready() -> void :
 	await get_tree().process_frame
 	boot.step("world")
 	_setup_environment()
+	await get_tree().process_frame
 	var t_env: = Time.get_ticks_msec()
 	city = CityScript.new()
 	add_child(city)
 	city.build(Spec.WORLD_SEED)
 	print("LOAD city ms=", Time.get_ticks_msec() - t_env)
 	boot.step("city")
+	await get_tree().process_frame
+	var t_sr: = Time.get_ticks_msec()
 	_place_showroom()
+	print("PHASE showroom ms=", Time.get_ticks_msec() - t_sr)
 	var font: Font = load("res://assets/fonts/NotoSansArabic-Regular.ttf")
 	places = PlacesScript.new()
 	places.city = city
@@ -94,6 +99,7 @@ func _ready() -> void :
 			print("LOAD merge_surfaces ms=", Time.get_ticks_msec() - t_ms)
 	print("LOAD places_build ms=", t_placebuild - t_env, " places_total ms=", Time.get_ticks_msec() - t_env)
 	boot.step("places")
+	await get_tree().process_frame
 	props = PropsScript.new()
 	add_child(props)
 	props.build(font, places)
@@ -102,6 +108,7 @@ func _ready() -> void :
 	props.restore(Story.saved.get("properties", {}))
 	print("boot: environment %d ms, city+places %d ms" % [t_env - t_start, Time.get_ticks_msec() - t_env])
 	boot.step("properties")
+	await get_tree().process_frame
 
 	car = CarScript.new()
 	add_child(car)
@@ -152,7 +159,9 @@ func _ready() -> void :
 	map = MapScript.new()
 	add_child(map)
 	map.city = city
+	var t_map0: = Time.get_ticks_msec()
 	map._ensure_texture()
+	print("PHASE map_texture ms=", Time.get_ticks_msec() - t_map0)
 	boot.step("map")
 	map.player = player
 	map.places = places
@@ -402,20 +411,32 @@ func _ready() -> void :
 		game_active = true
 		places.enter_instant("apartment")
 		player.frozen = true
+		var t_intro: = Time.get_ticks_msec()
 		await intro.play()
+		print("PHASE intro ms=", Time.get_ticks_msec() - t_intro)
 		player.frozen = false
 		cam.snap_now()
 		_control_frame = Engine.get_process_frames()
 		print("BOOT t=%d control granted (after intro)" % [Time.get_ticks_msec() - t_start])
 	else:
 		game_active = true
+		var t_rest: = Time.get_ticks_msec()
 		_restore()
+		print("PHASE restore ms=", Time.get_ticks_msec() - t_rest)
 		cam.snap_now()
 		_control_frame = Engine.get_process_frames()
 		print("BOOT t=%d control granted (restored save)" % [Time.get_ticks_msec() - t_start])
 	await get_tree().process_frame
 	await get_tree().process_frame
 	print("BOOT t=%d first 2 frames after control" % [Time.get_ticks_msec() - t_start])
+	if "--boottime" in args:
+		var bt_guard: = 0
+		while not _boot_closed and bt_guard < 4000:
+			await _frames(1)
+			bt_guard += 1
+		print("BOOTTIME total_ms=", Time.get_ticks_msec() - t_start, " after_control_frames=", bt_guard, " nodes=", get_tree().get_node_count())
+		get_tree().quit()
+		return
 
 func _mat_info() -> void :
 	var sigs: = {}
@@ -555,7 +576,7 @@ func _process(_d: float) -> void :
 		if player_anim.has_animation(want) and player_anim.current_animation != want:
 			player_anim.play(want)
 		player_anim.speed_scale = clampf(sp / 3.0, 0.35, 1.8)
-	if not Story.finished() and not places.inside():
+	if not Story.finished() and places != null and not places.inside():
 		var tp = Story.target_pos()
 		if tp != null:
 			var flat: = Vector2(player.global_position.x - (tp as Vector3).x, player.global_position.z - (tp as Vector3).z).length()
@@ -564,7 +585,7 @@ func _process(_d: float) -> void :
 				Story.advance()
 	if _warm_cam != null and game_active:
 		_warm_step()
-	if not _boot_closed and _control_frame >= 0 and _warm_cam == null \
+	if not _boot_closed and _control_frame >= 0 \
 	and Engine.get_process_frames() - _control_frame >= 3:
 		_boot_closed = true
 		boot.done()
@@ -5018,18 +5039,28 @@ func _run_movecheck() -> void :
 
 var _warm_cam: Camera3D = null
 var _warm_queue: Array = []
-var _warm_prev: Camera3D = null
+var _warm_vp: SubViewport = null
 var _warm_t: = 0
 
 func _warm_begin() -> void :
 	if places == null or places.places.is_empty():
 		return
 	_warm_queue = places.places.keys()
-	_warm_prev = get_viewport().get_camera_3d()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("warmmax="):
+			var wm: = int(a.substr(8))
+			if wm > 0 and _warm_queue.size() > wm:
+				_warm_queue = _warm_queue.slice(0, wm)
+	_warm_vp = SubViewport.new()
+	_warm_vp.size = Vector2i(64, 64)
+	_warm_vp.world_3d = get_viewport().world_3d
+	_warm_vp.own_world_3d = false
+	_warm_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(_warm_vp)
 	_warm_cam = Camera3D.new()
 	_warm_cam.far = 80.0
 	_warm_cam.fov = 70.0
-	add_child(_warm_cam)
+	_warm_vp.add_child(_warm_cam)
 	_warm_cam.current = true
 	_warm_t = Time.get_ticks_msec()
 
@@ -5037,16 +5068,17 @@ func _warm_step() -> bool:
 	if _warm_cam == null:
 		return true
 	if _warm_queue.is_empty():
-		_warm_cam.queue_free()
+		if _warm_vp != null:
+			_warm_vp.queue_free()
+			_warm_vp = null
 		_warm_cam = null
-		if _warm_prev != null and is_instance_valid(_warm_prev):
-			_warm_prev.current = true
-		print("WARM done total_ms=", Time.get_ticks_msec() - _warm_t)
+		print("WARM done total_ms=", Time.get_ticks_msec() - _warm_t, " boot_closed=", _boot_closed)
 		return true
 	var id: = String(_warm_queue.pop_front())
 	var o: Vector3 = (places.places[id] as Dictionary)["origin"]
 	_warm_cam.global_position = Vector3(o.x - 3.0, o.y + 1.7, o.z)
 	_warm_cam.look_at(Vector3(o.x + 3.0, o.y + 1.2, o.z), Vector3.UP)
-	RenderingServer.force_draw(false)
+	if _warm_vp != null:
+		_warm_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	print("WARM ", id, " at_ms=", Time.get_ticks_msec() - _warm_t)
 	return false
