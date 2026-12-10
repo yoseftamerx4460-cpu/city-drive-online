@@ -23,6 +23,7 @@ var marker_beam: MeshInstance3D
 var busy: = false
 var current: = ""
 var _mats: = {}
+var _room_ms: = 0
 var _t: = 0.0
 
 const WeaponRegScript = preload("res://scripts/weapon_registry.gd")
@@ -94,6 +95,8 @@ var city: Node3D
 
 func build(font_in: Font) -> void :
 	font = font_in
+	_room_ms = 0
+	var _tb: = Time.get_ticks_msec()
 	var defs: = [
 		{"id": "apartment", "z": -395.0, "col": Color(0.74, 0.62, 0.48), "key": "place_apartment", "fac": "facade_res1"}, 
 		{"id": "garage", "z": -372.0, "col": Color(0.42, 0.45, 0.5), "key": "place_garage", "fac": "facade_res3", "lot": "garage"}, 
@@ -120,7 +123,9 @@ func build(font_in: Font) -> void :
 				# it lands on the yard office door, and shifted across so the two line
 				# up: he walks at the office door and steps straight into the room
 				var yorigin: = Vector3(yox + 6.0, 0.14, yoz + 7.8)
+				var _tq2: = Time.get_ticks_msec()
 				_build_room("scrap", yorigin, d["col"], PI)
+				_room_ms += Time.get_ticks_msec() - _tq2
 				places[String(d["id"])] = {"origin": yorigin, "label": String(d["key"]), 
 					"ext_door": Vector3(yox + 2.9, 0.2, yoz - 2.3)}
 				doors.append({"place": String(d["id"]), "inside": false, 
@@ -255,7 +260,9 @@ func build(font_in: Font) -> void :
 			"pos": Vector3(origin.x - 4.3, 0.2 + ROOM_LIFT, origin.z), 
 			"dest": Vector3(78.9 + ox - 1.4, 0.2, zc + oz), "yaw": PI * 0.5, 
 			"gang": bool(d.get("gang", false)), "leaf": leaf_pivot})
+		var _tq: = Time.get_ticks_msec()
 		_build_room(d["id"], origin, d["col"], - PI * 0.5)
+		_room_ms += Time.get_ticks_msec() - _tq
 		idx += 1
 
 	# the waypoint is a lit disc on the pavement where he has to stand, with a thin
@@ -278,6 +285,8 @@ func build(font_in: Font) -> void :
 	marker_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(marker_beam)
 	Locale.changed.connect(_relabel)
+
+	print("PLACES build total=", Time.get_ticks_msec() - _tb, " rooms=", _room_ms)
 
 func _marker_mat(alpha: float) -> StandardMaterial3D:
 	var mm: = StandardMaterial3D.new()

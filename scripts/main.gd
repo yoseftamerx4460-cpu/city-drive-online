@@ -78,7 +78,14 @@ func _ready() -> void :
 	var t_env: = Time.get_ticks_msec()
 	city = CityScript.new()
 	add_child(city)
-	city.build(Spec.WORLD_SEED)
+	if ("--usebake" in args) and CityScript.has_bake():
+		var t_bk: = Time.get_ticks_msec()
+		city.load_bake()
+		print("BAKE city load ms=", Time.get_ticks_msec() - t_bk)
+	else:
+		city.build(Spec.WORLD_SEED)
+		if "--bake" in args:
+			city.save_bake()
 	print("LOAD city ms=", Time.get_ticks_msec() - t_env)
 	boot.phase("city", Time.get_ticks_msec() - t_env)
 	boot.step("city")
@@ -3513,6 +3520,7 @@ func _run_placeshot() -> void :
 			cam2.rotation = Vector3(0.0, player.rotation.y, 0.0)
 			await _frames(10)
 			RenderingServer.force_draw(false)
+			print("SHOTPOS player=", player.global_position, " cam=", cam2.global_position, " in_room=", places.inside())
 			get_viewport().get_texture().get_image().save_png("/tmp/shots8/%s_after_door.png" % who)
 			# and back at the inside door, so the way out has a prompt of its own
 			player.rotation.y = PI * 0.5

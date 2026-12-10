@@ -1432,3 +1432,63 @@ func _step(nm: String, f: Callable) -> void :
 	var t: = Time.get_ticks_msec()
 	f.call()
 	print("CITY ", nm, " ms=", Time.get_ticks_msec() - t)
+
+const BAKE_SCN: = "res://assets/baked/city.scn"
+const BAKE_ST: = "res://assets/baked/city_state.txt"
+
+static func has_bake() -> bool:
+	return ResourceLoader.exists(BAKE_SCN) and FileAccess.file_exists(BAKE_ST)
+
+func _own_all(n: Node, root: Node) -> void:
+	for c in n.get_children():
+		c.owner = root
+		_own_all(c, root)
+
+func save_bake() -> void:
+	DirAccess.make_dir_recursive_absolute("res://assets/baked")
+	var n: = Node3D.new()
+	n.name = "CityBaked"
+	var kids: = get_children()
+	for c in kids:
+		remove_child(c)
+		n.add_child(c)
+	_own_all(n, n)
+	var ps: = PackedScene.new()
+	var err: = ps.pack(n)
+	var serr: = ResourceSaver.save(ps, BAKE_SCN)
+	for c in n.get_children():
+		n.remove_child(c)
+		add_child(c)
+	n.free()
+	var f: = FileAccess.open(BAKE_ST, FileAccess.WRITE)
+	f.store_string(var_to_str({"total": total, "half": half, "map_footprints": map_footprints, "building_bounds": building_bounds, "pole_spots": pole_spots, "palm_spots": palm_spots, "extra_tree_spots": extra_tree_spots, "tree_colliders": tree_colliders}))
+	f.close()
+	print("BAKE city pack_err=", err, " save_err=", serr, " scn_bytes=", FileAccess.get_file_as_bytes(BAKE_SCN).size())
+
+func load_bake() -> void:
+	var ps: PackedScene = load(BAKE_SCN)
+	var n: Node3D = ps.instantiate()
+	for c in n.get_children():
+		n.remove_child(c)
+		add_child(c)
+	n.free()
+	var f: = FileAccess.open(BAKE_ST, FileAccess.READ)
+	var d = str_to_var(f.get_as_text())
+	f.close()
+	total = d["total"]
+	half = d["half"]
+	map_footprints = d["map_footprints"]
+	building_bounds = d["building_bounds"]
+	pole_spots = d["pole_spots"]
+	palm_spots = d["palm_spots"]
+	extra_tree_spots = d["extra_tree_spots"]
+	tree_colliders = int(d["tree_colliders"])
+	coll = get_node_or_null("CityCollision")
+	tree_body = get_node_or_null("TreeTrunks")
+	foliage_mm = null
+	for c in get_children():
+		if c is MultiMeshInstance3D:
+			foliage_mm = c
+			break
+	_make_materials()
+	print("BAKE city loaded children=", get_child_count(), " poles=", pole_spots.size(), " footprints=", map_footprints.size())
