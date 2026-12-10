@@ -43,11 +43,13 @@ var _perf_slow: = 0
 var _perf_done: = false
 var _control_frame: = -1
 var _boot_closed: = false
+var t_boot0: = 0
 
 func _ready() -> void :
 	if OS.get_name() == "Android":
 		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_SENSOR_LANDSCAPE)
 	var t_start: = Time.get_ticks_msec()
+	t_boot0 = t_start
 	print("PHASE engine_init_ms=", t_start)
 	var args: = OS.get_cmdline_args() + OS.get_cmdline_user_args()
 	if "--phone" in args:
@@ -68,6 +70,7 @@ func _ready() -> void :
 		Story.reset()
 	boot = BootScript.new()
 	add_child(boot)
+	boot.phase("init", t_start)
 	await get_tree().process_frame
 	boot.step("world")
 	_setup_environment()
@@ -77,6 +80,7 @@ func _ready() -> void :
 	add_child(city)
 	city.build(Spec.WORLD_SEED)
 	print("LOAD city ms=", Time.get_ticks_msec() - t_env)
+	boot.phase("city", Time.get_ticks_msec() - t_env)
 	boot.step("city")
 	await get_tree().process_frame
 	var t_sr: = Time.get_ticks_msec()
@@ -98,8 +102,13 @@ func _ready() -> void :
 			places.merge_surfaces_per_surface()
 			print("LOAD merge_surfaces ms=", Time.get_ticks_msec() - t_ms)
 	print("LOAD places_build ms=", t_placebuild - t_env, " places_total ms=", Time.get_ticks_msec() - t_env)
+	boot.phase("places", Time.get_ticks_msec() - t_placebuild)
 	boot.step("places")
 	await get_tree().process_frame
+	if "--loadshot" in args:
+		await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png("/tmp/loadscreen.png")
+		print("LOADSHOT saved")
 	props = PropsScript.new()
 	add_child(props)
 	props.build(font, places)
@@ -588,6 +597,7 @@ func _process(_d: float) -> void :
 	if not _boot_closed and _control_frame >= 0 \
 	and Engine.get_process_frames() - _control_frame >= 3:
 		_boot_closed = true
+		boot.phase("first frame", Time.get_ticks_msec() - t_boot0)
 		boot.done()
 		print("BOOT t=%d loading screen down (scene complete)" % Time.get_ticks_msec())
 	if game_active and _perf_t < 1.2:
@@ -5041,11 +5051,18 @@ var _warm_cam: Camera3D = null
 var _warm_queue: Array = []
 var _warm_vp: SubViewport = null
 var _warm_t: = 0
+var _warm_done: = 0
 
 func _warm_begin() -> void :
 	if places == null or places.places.is_empty():
 		return
-	_warm_queue = places.places.keys()
+	var anchor: Vector3 = player.global_position if player != null else Vector3.ZERO
+	var keys: Array = places.places.keys()
+	keys.sort_custom(func(x, y):
+		var ox: Vector3 = (places.places[x] as Dictionary)["origin"]
+		var oy: Vector3 = (places.places[y] as Dictionary)["origin"]
+		return ox.distance_to(anchor) < oy.distance_to(anchor))
+	_warm_queue = keys
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("warmmax="):
 			var wm: = int(a.substr(8))
@@ -5073,7 +5090,12 @@ func _warm_step() -> bool:
 			_warm_vp = null
 		_warm_cam = null
 		print("WARM done total_ms=", Time.get_ticks_msec() - _warm_t, " boot_closed=", _boot_closed)
+		if boot != null:
+			boot.phase("warm", Time.get_ticks_msec() - _warm_t)
 		return true
+	if not _boot_closed and _warm_done >= 3:
+		return false
+	_warm_done += 1
 	var id: = String(_warm_queue.pop_front())
 	var o: Vector3 = (places.places[id] as Dictionary)["origin"]
 	_warm_cam.global_position = Vector3(o.x - 3.0, o.y + 1.7, o.z)

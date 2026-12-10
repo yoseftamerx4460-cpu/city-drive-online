@@ -49,11 +49,20 @@ func _m(c: Color, emissive: = 0.0) -> StandardMaterial3D:
 	_mats[key] = m
 	return m
 
-func _box(parent: Node3D, size: Vector3, pos: Vector3, c: Color, solid: = true, emissive: = 0.0) -> MeshInstance3D:
-	var mi: = MeshInstance3D.new()
+var _boxmeshes: Dictionary = {}
+
+func _bmesh(size: Vector3) -> BoxMesh:
+	var k: Vector3 = size
+	if _boxmeshes.has(k):
+		return _boxmeshes[k]
 	var bm: = BoxMesh.new()
 	bm.size = size
-	mi.mesh = bm
+	_boxmeshes[k] = bm
+	return bm
+
+func _box(parent: Node3D, size: Vector3, pos: Vector3, c: Color, solid: = true, emissive: = 0.0) -> MeshInstance3D:
+	var mi: = MeshInstance3D.new()
+	mi.mesh = _bmesh(size)
 	mi.material_override = _m(c, emissive)
 	mi.position = pos
 	parent.add_child(mi)
@@ -309,9 +318,7 @@ func _texmat(key: String, uv: float, tint: Color) -> StandardMaterial3D:
 
 func _tbox(parent: Node3D, size: Vector3, pos: Vector3, key: String, uv: float, tint: Color, solid: = true) -> MeshInstance3D:
 	var mi: = MeshInstance3D.new()
-	var bm: = BoxMesh.new()
-	bm.size = size
-	mi.mesh = bm
+	mi.mesh = _bmesh(size)
 	mi.material_override = _texmat(key, uv, tint)
 	mi.position = pos
 	parent.add_child(mi)

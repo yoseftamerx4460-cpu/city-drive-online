@@ -6,6 +6,13 @@ var _stage: Label
 var _t0: int
 var _log: FileAccess
 var _last: = 0
+var _phases: Label = null
+var _phase_txt: = ""
+
+func phase(label: String, ms: int) -> void :
+	_phase_txt += "%s %.1fs   " % [label, float(ms) / 1000.0]
+	if _phases != null:
+		_phases.text = _phase_txt
 
 func _read_last_ms() -> int:
 	if not FileAccess.file_exists("user://boot.log"):
@@ -60,6 +67,15 @@ func _ready() -> void :
 	prev.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	prev.text = "" if _last <= 0 else "Last start: %d.%d s" % [_last / 1000, (_last % 1000) / 100]
 	bg.add_child(prev)
+	_phases = Label.new()
+	_phases.add_theme_font_override("font", _font)
+	_phases.add_theme_font_size_override("font_size", 17)
+	_phases.add_theme_color_override("font_color", Color(0.60, 0.64, 0.72))
+	_phases.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_phases.position = Vector2(20, -34)
+	_phases.custom_minimum_size = Vector2(760, 20)
+	_phases.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	bg.add_child(_phases)
 	_log = FileAccess.open("user://boot.log", FileAccess.WRITE)
 	if _log != null:
 		_log.store_line("renderer=%s adapter=%s" % [ProjectSettings.get_setting("rendering/renderer/rendering_method", "?"), RenderingServer.get_video_adapter_name()])
