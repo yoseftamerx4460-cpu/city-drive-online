@@ -3520,7 +3520,6 @@ func _run_placeshot() -> void :
 			cam2.rotation = Vector3(0.0, player.rotation.y, 0.0)
 			await _frames(10)
 			RenderingServer.force_draw(false)
-			print("SHOTPOS player=", player.global_position, " cam=", cam2.global_position, " in_room=", places.inside())
 			get_viewport().get_texture().get_image().save_png("/tmp/shots8/%s_after_door.png" % who)
 			# and back at the inside door, so the way out has a prompt of its own
 			player.rotation.y = PI * 0.5
