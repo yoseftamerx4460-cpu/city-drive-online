@@ -78,14 +78,7 @@ func _ready() -> void :
 	var t_env: = Time.get_ticks_msec()
 	city = CityScript.new()
 	add_child(city)
-	if ("--usebake" in args) and CityScript.has_bake():
-		var t_bk: = Time.get_ticks_msec()
-		city.load_bake()
-		print("BAKE city load ms=", Time.get_ticks_msec() - t_bk)
-	else:
-		city.build(Spec.WORLD_SEED)
-		if "--bake" in args:
-			city.save_bake()
+	city.build(Spec.WORLD_SEED)
 	print("LOAD city ms=", Time.get_ticks_msec() - t_env)
 	boot.phase("city", Time.get_ticks_msec() - t_env)
 	boot.step("city")
