@@ -25,6 +25,7 @@ var peds: Array = []
 
 var car_mms: = {}
 var cars: Array = []
+var _car_lanes: Dictionary = {}
 
 var player: Node3D = null
 var _t: = 0.0
@@ -262,7 +263,20 @@ func _build_traffic(car_meshes: Dictionary) -> void :
 				"last_turn": -9999.0, 
 				"far": false, 
 			})
-	_update_car(cars.size() - 1, 0.0)
+	for i in range(cars.size()):
+		_add_to_lane(i, _lane_key(cars[i]))
+	if not cars.is_empty():
+		_update_car(cars.size() - 1, 0.0)
+
+func _lane_key(c: Dictionary) -> Vector3i:
+	# The traffic generator and turns both choose exact grid lines and ±2.6 lanes.
+	return Vector3i(int(c["axis"]), roundi((float(c["line"]) - _road_c(0)) / pitch), 1 if float(c["lane"]) > 0.0 else -1)
+
+func _add_to_lane(i: int, key: Vector3i) -> void:
+	if not _car_lanes.has(key):
+		_car_lanes[key] = []
+	(_car_lanes[key] as Array).append(i)
+
 
 func _update_car(i: int, _dt: float) -> void :
 	var c: Dictionary = cars[i]
@@ -341,12 +355,11 @@ func _process(dt: float) -> void :
 			if ahead > 0.0 and ahead < 14.0 and side < 3.0:
 				speed = maxf(0.0, speed * (ahead / 14.0))
 
-		for j in range(cars.size()):
+		var lane_key: Vector3i = _lane_key(c)
+		for j in _car_lanes[lane_key]:
 			if j == i:
 				continue
 			var o: Dictionary = cars[j]
-			if o["axis"] != c["axis"] or not is_equal_approx(float(o["line"]), float(c["line"])) or sign(float(o["lane"])) != sign(float(c["lane"])):
-				continue
 			var gap: float = (float(o["pos"]) - float(c["pos"])) * float(c["dir"])
 			if gap > 0.0 and gap < 10.0:
 				speed = minf(speed, maxf(0.0, float(c["speed"]) * (gap / 10.0) * 0.8))
@@ -368,4 +381,6 @@ func _process(dt: float) -> void :
 				c["dir"] = 1.0 if float(c["lane"]) > 0.0 else -1.0
 				c["pos"] = old_perp
 				c["last_turn"] = old_perp
+				(_car_lanes[lane_key] as Array).erase(i)
+				_add_to_lane(i, _lane_key(c))
 		_update_car(i, dt)
