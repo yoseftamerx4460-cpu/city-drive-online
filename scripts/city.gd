@@ -8,6 +8,13 @@ const ROAD_W: = 16.0
 const BLOCK: = 104.0
 const GRID: = 9
 const SIDEWALK_W: = 3.0
+const PARK_BAY_DEPTH: = 3.5
+const PARK_BAY_X: = (BLOCK + 2.0 * SIDEWALK_W - PARK_BAY_DEPTH) * 0.5
+var parking_bays: Dictionary = {}
+var _parking_obstacles: Array = []
+var parked_count: int = 0
+var parking_min_lane_clearance: float = INF
+var _parking_walls: Array[Rect2] = []
 const FLOOR_H: = 3.4
 const BAY_W: = 3.6
 const RIVER_W: = 150.0
@@ -108,6 +115,7 @@ func build(seed_value: int) -> void :
 	_step("streetlights", _streetlights)
 	_step("trees", _trees)
 	_step("parked_cars", _parked_cars)
+	_step("sidewalks", _sidewalks)
 	_step("props", _street_props)
 	_step("shadows", _shadows)
 	_step("commit", _commit)
@@ -382,9 +390,6 @@ func _build_block(i: int, j: int) -> void :
 	district_counts[dist_name] = int(district_counts.get(dist_name, 0)) + 1
 	var cx: = road_x(i) + ROAD_W * 0.5 + BLOCK * 0.5
 	var cz: = road_x(j) + ROAD_W * 0.5 + BLOCK * 0.5
-	var sw: = BLOCK + SIDEWALK_W * 2.0
-	add_box("sidewalk", Vector3(cx, 0.06, cz), Vector3(sw, 0.24, sw), 1.6)
-	_add_collision(Vector3(cx, 0.06, cz), Vector3(sw, 0.24, sw))
 	if dist_name == D_PLAZA or dist_name == D_PARK:
 		return
 	if is_reserved_lot(i, j):
@@ -939,6 +944,7 @@ func _pole(p: Vector3, dir: int) -> void :
 	pole_spots.append(p)
 	if in_frontage_keepout(p):
 		return
+	_parking_obstacles.append(p)
 	Blob.register_static(p, 0.55, 0.55)
 	add_box("metal", Vector3(p.x, 3.4, p.z), Vector3(0.18, 6.8, 0.18), 2.0, true)
 	if dir != 0:
@@ -1148,6 +1154,8 @@ func _trees() -> void :
 		if d2 > 16.0 and not in_showroom_site(sv as Vector3) and not in_frontage_keepout(sv as Vector3):
 			clear.append(sv)
 	spots = clear
+	_parking_obstacles.append_array(spots)
+	_parking_obstacles.append_array(palm_spots)
 
 	var spots_a: Array = []
 	var spots_b: Array = []
@@ -1161,10 +1169,86 @@ func _trees() -> void :
 	_tree_multimesh(palm_mesh, palm_spots, 4.0)
 
 
+func _parking_point(cx: float, cz: float, side: int, depth: float, t: float, y: float) -> Vector3:
+	var sg: float = 1.0 if side % 2 == 0 else -1.0
+	return Vector3(cx + t, y, cz + sg * depth) if side < 2 else Vector3(cx + sg * depth, y, cz + t)
+
+func _parking_size(side: int, span: float, depth: float, h: float) -> Vector3:
+	return Vector3(span, h, depth) if side < 2 else Vector3(depth, h, span)
+
+func _sidewalks() -> void:
+	var outer: float = BLOCK * 0.5 + SIDEWALK_W
+	var inner: float = outer - PARK_BAY_DEPTH
+	for i in range(GRID):
+		for j in range(GRID):
+			var c: Vector3 = lot_center(i, j)
+			var core: Vector3 = Vector3(inner * 2.0, 0.24, inner * 2.0)
+			var key: Vector2i = Vector2i(i, j)
+			if not parking_bays.has(key):
+				core = Vector3(outer * 2.0, 0.24, outer * 2.0)
+			var base: Vector3 = c + Vector3(0.0, 0.06, 0.0)
+			add_box("sidewalk", base, core, 1.6)
+			_add_collision(base, core)
+			if not parking_bays.has(key):
+				continue
+			for side in range(4):
+				var extent: float = outer if side < 2 else inner
+				var row: Array = parking_bays[key].get(side, [])
+				row.sort_custom(func(a, b): return a.x < b.x)
+				var cursor: float = -extent
+				for bay in row:
+					_sidewalk_band(c, side, cursor, bay.x)
+					cursor = bay.y
+				_sidewalk_band(c, side, cursor, extent)
+
+func _sidewalk_band(c: Vector3, side: int, start: float, end: float) -> void:
+	if end - start < 0.05:
+		return
+	var pos: Vector3 = _parking_point(c.x, c.z, side, PARK_BAY_X, (start + end) * 0.5, 0.06)
+	var size: Vector3 = _parking_size(side, end - start, PARK_BAY_DEPTH, 0.24)
+	add_box("sidewalk", pos, size, 1.6)
+	_add_collision(pos, size)
+
+func _parking_clear(pos: Vector3, side: int, half_span: float) -> bool:
+	# The bay cuts into the curb strip. Keep an unobstructed walk behind it.
+	var back: Vector3 = pos
+	var inward: float = (PARK_BAY_DEPTH + 1.8) * 0.5 * (-1.0 if side % 2 == 0 else 1.0)
+	if side < 2:
+		back.z += inward
+	else:
+		back.x += inward
+	var path_size: Vector2 = Vector2(half_span * 2.0 + 0.5, 1.8) if side < 2 else Vector2(1.8, half_span * 2.0 + 0.5)
+	var walking_strip: Rect2 = Rect2(Vector2(back.x, back.z) - path_size * 0.5, path_size)
+	for wall in _parking_walls:
+		if walking_strip.intersects(wall):
+			return false
+	var pocket_size: Vector2 = Vector2(half_span * 2.0, PARK_BAY_DEPTH) if side < 2 else Vector2(PARK_BAY_DEPTH, half_span * 2.0)
+	var pocket: Rect2 = Rect2(Vector2(pos.x, pos.z) - pocket_size * 0.5, pocket_size)
+	var clear_area: Rect2 = pocket.merge(walking_strip).grow(0.48)
+	for item in _parking_obstacles:
+		var obstacle: Vector3 = item
+		if clear_area.has_point(Vector2(obstacle.x, obstacle.z)):
+			return false
+	return true
+
+func _mark_bay(cx: float, cz: float, side: int, t: float, length: float) -> void:
+	var ground: Vector3 = _parking_point(cx, cz, side, PARK_BAY_X, t, 0.001)
+	var size: Vector3 = _parking_size(side, length, PARK_BAY_DEPTH, 0.09)
+	add_box("asphalt", ground, size, 6.0, true)
+	_add_collision(ground, size)
+	var mark: Color = Color(0.81, 0.81, 0.71)
+	for sign_t in [-1.0, 1.0]:
+		add_box("paint", _parking_point(cx, cz, side, PARK_BAY_X, t + sign_t * (length * 0.5 - 0.15), 0.071), _parking_size(side, 0.09, PARK_BAY_DEPTH - 0.26, 0.008), 1.0, true, mark)
+	add_box("paint", _parking_point(cx, cz, side, PARK_BAY_X + PARK_BAY_DEPTH * 0.5 - 0.15, t, 0.071), _parking_size(side, length - 0.24, 0.09, 0.008), 1.0, true, mark)
+
 func _parked_cars() -> void :
-
-
-
+	# Collect building footprints from the real box colliders, including wings.
+	for node in coll.get_children():
+		var cs: CollisionShape3D = node
+		var box: BoxShape3D = cs.shape as BoxShape3D
+		if box != null and box.size.y > 1.0:
+			var width: Vector2 = Vector2(box.size.x, box.size.z)
+			_parking_walls.append(Rect2(Vector2(cs.position.x, cs.position.z) - width * 0.5, width))
 	var pools: = {
 		D_OLD: ["estate-car", "delivery-van"], 
 		D_RES: ["family-sedan", "family-minivan", "estate-car"], 
@@ -1185,29 +1269,53 @@ func _parked_cars() -> void :
 			for k in range(count):
 				var model_name: String = pool[rng.randi() % pool.size()]
 				var side: = rng.randi() % 4
-				var off: = BLOCK * 0.5 + 3.4
-				var t: = rng.randf_range( - BLOCK * 0.5 + 10.0, BLOCK * 0.5 - 10.0)
-				var pos: = Vector3.ZERO
-				var yaw: = 0.0
-				match side:
-					0:
-						pos = Vector3(cx + t, 0.0, cz + off)
-						yaw = PI / 2.0
-					1:
-						pos = Vector3(cx + t, 0.0, cz - off)
-						yaw = - PI / 2.0
-					2:
-						pos = Vector3(cx + off, 0.0, cz + t)
-						yaw = 0.0
-					_:
-						pos = Vector3(cx - off, 0.0, cz + t)
-						yaw = PI
-				var rkey: = "%s@%d" % [model_name, _region_of(pos)]
+				var t: float = rng.randf_range(-32.0, 32.0)
+				if is_reserved_lot(i, j):
+					continue
+				var parked_mesh: Mesh = _vehicle_mesh(model_name)
+				if parked_mesh == null:
+					continue
+				var bounds: AABB = parked_mesh.get_aabb()
+				var length: float = maxf(6.2, bounds.size.z + 1.4)
+				var key: Vector2i = Vector2i(i, j)
+				var block: Dictionary = parking_bays.get(key, {})
+				var row: Array = block.get(side, [])
+				var chosen: bool = false
+				for shift in [0.0, -13.0, 13.0, -26.0, 26.0]:
+					var probe: float = clampf(t + shift, -34.0, 34.0)
+					var ends: Vector2 = Vector2(probe - length * 0.5, probe + length * 0.5)
+					var overlap: bool = false
+					for prev in row:
+						if ends.x < prev.y + 1.0 and ends.y > prev.x - 1.0:
+							overlap = true
+							break
+					if overlap or not _parking_clear(_parking_point(cx, cz, side, PARK_BAY_X, probe, 0.0), side, length * 0.5):
+						continue
+					row.append(ends)
+					block[side] = row
+					parking_bays[key] = block
+					t = probe
+					chosen = true
+					break
+				if not chosen:
+					continue
+				var pos: Vector3 = _parking_point(cx, cz, side, PARK_BAY_X, t, 0.046)
+				var yaw: float = [PI * 0.5, -PI * 0.5, 0.0, PI][side]
+				var basis: Basis = Basis(Vector3.UP, yaw)
+				var mid: Vector3 = bounds.get_center()
+				var model_origin: Vector3 = pos - basis * Vector3(mid.x, 0.0, mid.z)
+				var rkey: String = "%s@%d" % [model_name, _region_of(pos)]
 				if not by_model.has(rkey):
 					by_model[rkey] = []
-				by_model[rkey].append(Transform3D(Basis(Vector3.UP, yaw), pos))
-				bodies.append([pos, yaw, _region_of(pos)])
-				Blob.register_static(pos, 2.2, 0.95, yaw)
+				by_model[rkey].append(Transform3D(basis, model_origin))
+				bodies.append([pos + Vector3(0, bounds.size.y * 0.5, 0), yaw, _region_of(pos), bounds.size])
+				Blob.register_static(pos, bounds.size.z * 0.5, bounds.size.x * 0.5, yaw)
+				_mark_bay(cx, cz, side, t, length)
+				parked_count += 1
+				parking_min_lane_clearance = minf(parking_min_lane_clearance, PITCH * 0.5 - PARK_BAY_X - bounds.size.x * 0.5 - 4.0)
+	_parking_walls.clear()
+	_parking_obstacles.clear()
+	print("PARKBAYS cars=", parked_count, " blocks=", parking_bays.size(), " min_to_lane_center=", parking_min_lane_clearance)
 	for rkey in by_model.keys():
 		var model: String = String(rkey).split("@")[0]
 		var mesh: Mesh = _vehicle_mesh(model)
@@ -1243,7 +1351,7 @@ func _parked_cars() -> void :
 			region_bodies[r] = sb
 		var cs: = CollisionShape3D.new()
 		var bs: = BoxShape3D.new()
-		bs.size = Vector3(2.4, 1.6, 4.4)
+		bs.size = b[3]
 		cs.shape = bs
 		cs.position = pos
 		cs.rotation.y = yaw

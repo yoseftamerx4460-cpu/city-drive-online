@@ -320,6 +320,8 @@ func _ready() -> void :
 		sc.run(self)
 	elif "--roomregress" in args:
 		await _run_roomregress()
+	elif "--bayshot" in args:
+		await _run_bayshot()
 	elif "--driveshot" in args:
 		await _run_driveshot()
 	elif "--storytest" in args:
@@ -2062,6 +2064,45 @@ func _run_avshot() -> void :
 	get_viewport().get_texture().get_image().save_png("/tmp/shots5/driver_front.png")
 	car.set_driver(false)
 	print("AVSHOT done")
+	get_tree().quit()
+
+func _run_bayshot() -> void:
+	game_active = true
+	player.frozen = true
+	_control_frame = Engine.get_process_frames()
+	var point: = Vector3.ZERO
+	var best: float = INF
+	for i in range(city.GRID):
+		for j in range(city.GRID):
+			var center: Vector3 = city.lot_center(i, j)
+			# Use actual bay centers where available; use the same shot in the baseline.
+			if city.get("parking_bays") == null:
+				continue
+			var rows: Dictionary = city.parking_bays.get(Vector2i(i,j), {})
+			for row in rows.get(2, []):
+				var pick: Vector3 = center + Vector3(city.PARK_BAY_X, 0.0, (row.x + row.y) * 0.5)
+				var dst: float = pick.distance_squared_to(Vector3(55, 0, -350))
+				if dst < best:
+					point = pick
+					best = dst
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("baypos="):
+			var parts = arg.substr(7).split(",")
+			point = Vector3(float(parts[0]), 0.0, float(parts[1]))
+	print("BAYSHOT point=", point)
+	player.global_position = point + Vector3(0, 0.4, -10)
+	player.reset_physics_interpolation()
+	while not _boot_closed or _warm_cam != null:
+		await get_tree().process_frame
+	var c: = Camera3D.new()
+	add_child(c)
+	c.current = true
+	c.position = point + Vector3(7.5, 3.4, -11.0)
+	c.look_at(point + Vector3(-1.3, 0.8, 1.5))
+	for f in range(5):
+		await RenderingServer.frame_post_draw
+	print("BAYSHOT calls=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " prims=", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+	get_viewport().get_texture().get_image().save_png("/tmp/city-bays.png")
 	get_tree().quit()
 
 func _run_proberoads() -> void :
