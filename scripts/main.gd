@@ -2071,20 +2071,23 @@ func _run_proberoads() -> void :
 	var space: = get_world_3d().direct_space_state
 	var bad: = 0
 	var total_p: = 0
+	var showroom_hits: int = 0
 	for k in range(10):
 		var rx: float = city.road_x(k)
 		var t: = -540.0
 		while t <= 540.0:
-			for p in [Vector3(rx, 60.0, t), Vector3(t, 60.0, rx)]:
+			for p in [Vector3(rx - 4.0, 60.0, t), Vector3(rx + 4.0, 60.0, t), Vector3(t, 60.0, rx - 4.0), Vector3(t, 60.0, rx + 4.0)]:
 				total_p += 1
 				var q: = PhysicsRayQueryParameters3D.create(p, p + Vector3(0, -120, 0))
 				var h: = space.intersect_ray(q)
 				if not h.is_empty() and (h["position"] as Vector3).y > 0.4:
 					bad += 1
+					if showroom.is_ancestor_of(h["collider"]):
+						showroom_hits += 1
 					if bad <= 40:
 						print("PROBEROADS hit at ", p, " y=", snappedf((h["position"] as Vector3).y, 0.01))
 			t += 4.0
-	print("PROBEROADS done bad=", bad, " of ", total_p)
+	print("PROBEROADS done bad=", bad, " of ", total_p, " showroom=", showroom_hits)
 	get_tree().quit()
 
 func _run_inputtest() -> void :
@@ -3145,7 +3148,9 @@ func _place_showroom() -> void :
 	var j: = 1
 	var cx: float = city.road_x(i) + 8.0 + 52.0
 	var cz: float = city.road_x(j) + 8.0 + 52.0
-	showroom_front_z = cz - 52.0 + 14.0
+	# The hall extends back 20 m. Its old 14 m setback put the rear wall
+	# and roof through the travel lane. Leave the rear sidewalk clear.
+	showroom_front_z = cz - 52.0 + 23.0
 	# display row: the vendor cars for this district's tier, from the registry
 	var tier: String = "expensive"
 	var cars: Array = []
@@ -3175,7 +3180,11 @@ func _run_showroomshot() -> void :
 	game_active = true
 	player.frozen = true
 	var cx: float = city.road_x(6) + 8.0 + 52.0
+	_control_frame = Engine.get_process_frames()
+	while not _boot_closed or _warm_cam != null:
+		await get_tree().process_frame
 	var shots: = [
+		["rear-road", Vector3(cx - 34.0, 2.5, -416.0), Vector3(cx, 2.2, -415.9)],
 		["street", Vector3(cx + 4.5, 1.75, showroom_front_z + 13.2), Vector3(cx + 0.5, 5.2, showroom_front_z - 1.0)],
 		["inside", Vector3(cx - 2.0, 1.7, showroom_front_z - 2.0), Vector3(cx + 5.0, 1.5, showroom_front_z - 16.0)],
 		["door", Vector3(cx, 1.7, showroom_front_z + 9.0), Vector3(cx, 1.7, showroom_front_z - 8.0)],
@@ -3192,6 +3201,7 @@ func _run_showroomshot() -> void :
 		for k in range(16):
 			await get_tree().process_frame
 		RenderingServer.force_draw(false)
+		print("SHOWROOMPROOF ", sh[0], " calls=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " prims=", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 		get_viewport().get_texture().get_image().save_png("/tmp/sr/%s.png" % sh[0])
 		c.queue_free()
 		await get_tree().process_frame
@@ -3206,9 +3216,10 @@ func _run_doortest() -> void :
 	var cx: float = city.road_x(6) + 8.0 + 52.0
 	# 1. straight at the doorway: must end up inside the hall
 	player.global_position = Vector3(cx, 0.45, showroom_front_z + 7.0)
-	player.rotation.y = 0.0
+	player.rotation.y = PI
 	player.velocity = Vector3.ZERO
-	cam.snap = true
+	cam.set_target(player)
+	cam.snap_now()
 	await _frames(20)
 	pad.move_vec = Vector2(0, 1)
 	var entered: = false
@@ -3232,7 +3243,7 @@ func _run_doortest() -> void :
 	pad.move_vec = Vector2.ZERO
 	# 2. at the glass, off the door: must be stopped
 	player.global_position = Vector3(cx + 8.0, 0.45, showroom_front_z + 6.0)
-	player.rotation.y = 0.0
+	player.rotation.y = PI
 	player.velocity = Vector3.ZERO
 	await _frames(10)
 	pad.move_vec = Vector2(0, 1)
