@@ -91,6 +91,7 @@ func _physics_process(delta: float) -> void :
 		_animate(delta)
 		if pad != null:
 			pad.jump_tapped = false
+			pad.set_interact_available(dialog != null and dialog.active)
 		return
 	var input: = _input_vec()
 
@@ -211,6 +212,8 @@ func _physics_process(delta: float) -> void :
 		tgt = places.target_near(global_position)
 	near_label = String(tgt.get("label_key", "")) if not tgt.is_empty() else ""
 	near_dyn = String(tgt.get("label_dyn", "")) if not tgt.is_empty() else ""
+	if pad != null:
+		pad.set_interact_available(_near_car or not tgt.is_empty())
 	if _interact_pressed():
 		if not tgt.is_empty():
 			_use_target(tgt)

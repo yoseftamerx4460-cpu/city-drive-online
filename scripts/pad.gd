@@ -12,6 +12,7 @@ var run_held: = false
 var jump_tapped: = false
 var ui_enabled: = true
 
+var _interact_available: = false
 var _interact_tapped: = false
 var _touches: = {}
 var _ctrl: Control
@@ -129,7 +130,7 @@ func _zone_at(p: Vector2) -> String:
 		return "gas"
 	if p.distance_to(_brake) < _brake_r + 8.0:
 		return "brake"
-	if p.distance_to(_hand) < _hand_r + 8.0:
+	if (mode == "drive" or _interact_available) and p.distance_to(_hand) < _hand_r + 8.0:
 		return "hand"
 	if mode == "drive" and p.distance_to(_exit) < 56.0:
 		return "exit"
@@ -147,6 +148,14 @@ func _process(_delta: float) -> void :
 	# never depends on how often the platform happens to send drag events
 	if _steer_idx >= 0 and _touches.has(_steer_idx):
 		_update()
+
+func set_interact_available(available: bool) -> void:
+	if _interact_available == available:
+		return
+	_interact_available = available
+	if not available and mode == "foot":
+		_interact_tapped = false
+	_ctrl.queue_redraw()
 
 func consume_interact() -> bool:
 	var v: = _interact_tapped
@@ -242,5 +251,6 @@ func _draw_ui() -> void :
 		_btn(_brake, _brake_r, Color(0.14, 0.30, 0.55, 0.55), Color(0.55, 0.75, 1.0, 0.95))
 		_label(Locale.t("btn_jump"), _brake, 22, white)
 
-		_btn(_hand, _hand_r, Color(0.45, 0.34, 0.06, 0.55), Color(1.0, 0.9, 0.4, 0.95))
-		_label(Locale.t("btn_exit" if in_car else "btn_enter"), _hand, 20, white)
+		if _interact_available:
+			_btn(_hand, _hand_r, Color(0.45, 0.34, 0.06, 0.55), Color(1.0, 0.9, 0.4, 0.95))
+			_label(Locale.t("btn_enter"), _hand, 20, white)

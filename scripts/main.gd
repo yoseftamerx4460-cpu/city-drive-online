@@ -536,6 +536,7 @@ func _run_roomregress() -> void:
 	while _warm_cam != null:
 		await get_tree().process_frame
 	var failures: int = 0
+	var pad: Node = get_node("/root/Pad")
 	for id in ["apartment", "scrap"]:
 		var enter: Dictionary = {}
 		var leave: Dictionary = {}
@@ -551,18 +552,32 @@ func _run_roomregress() -> void:
 		cam.snap_now()
 		await _frames(4)
 		var has_entry: bool = places.target_near(player.global_position).get("label_key") == "prompt_door"
-		await places.use_door(enter)
+		var touch_entry: bool = pad.get("_interact_available") and pad.call("_zone_at", pad.get("_hand")) == "hand"
+		_touch(pad.get("_hand"), 0, true)
+		await _frames(2)
+		_touch(pad.get("_hand"), 0, false)
+		var entry_guard: int = 0
+		while (places.busy or places.current != id) and entry_guard < 100:
+			await get_tree().process_frame
+			entry_guard += 1
 		await _frames(8)
 		await RenderingServer.frame_post_draw
 		var ap: bool = places.current == id and not city.visible and cam.interior and not player.frozen
 		var has_exit: bool = places.target_near(player.global_position).get("label_key") == "prompt_leave"
 		print("ROOMREG ", id, " entry=", has_entry, " indoor=", ap, " exit_prompt=", has_exit, " calls=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " prims=", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 		get_viewport().get_texture().get_image().save_png("/tmp/roomreg-%s.png" % id)
-		await places.use_door(leave)
+		var touch_exit: bool = pad.get("_interact_available") and pad.call("_zone_at", pad.get("_hand")) == "hand"
+		_touch(pad.get("_hand"), 0, true)
+		await _frames(2)
+		_touch(pad.get("_hand"), 0, false)
+		var exit_guard: int = 0
+		while (places.busy or places.current != "") and exit_guard < 100:
+			await get_tree().process_frame
+			exit_guard += 1
 		await _frames(8)
 		var left: bool = places.current == "" and city.visible and not cam.interior and not player.frozen
-		print("ROOMREG ", id, " back_outside=", left)
-		if not (has_entry and ap and has_exit and left):
+		print("ROOMREG ", id, " back_outside=", left, " input_near_entry=", touch_entry, " input_near_exit=", touch_exit)
+		if not (has_entry and ap and has_exit and left and touch_entry and touch_exit):
 			failures += 1
 	places.enter_instant("apartment")
 	await _frames(8)
@@ -570,6 +585,10 @@ func _run_roomregress() -> void:
 	var instant: bool = cam.interior and places.current == "apartment"
 	print("ROOMREG instant_interior_cam=", instant, " camera_pos=", cam.global_position, " failures=", failures + int(not instant))
 	get_viewport().get_texture().get_image().save_png("/tmp/roomreg-instant.png")
+	var no_target: bool = not pad.get("_interact_available") and pad.call("_zone_at", pad.get("_hand")) != "hand"
+	print("ROOMREG hidden_when_far=", no_target)
+	if not no_target:
+		failures += 1
 	Story.saved["player_pos"] = [82.55, 0.55, -393.5]
 	Story.saved["player_yaw"] = PI
 	Story.saved["place"] = "apartment"
@@ -577,7 +596,29 @@ func _run_roomregress() -> void:
 	_restore()
 	var restored: bool = cam.interior and places.current == "apartment" and player.global_position.distance_to(Vector3(82.55, 0.55, -393.5)) < 0.01
 	print("ROOMREG restore_preserves_pos_and_camera=", restored)
-	get_tree().quit(1 if failures or not instant or not restored else 0)
+	car.freeze = true
+	car.global_position = Vector3(60.0, 0.4, -302.0)
+	car.linear_velocity = Vector3.ZERO
+	car.angular_velocity = Vector3.ZERO
+	player.global_position = car.global_position + Vector3(1.8, 0.0, 0.0)
+	player.velocity = Vector3.ZERO
+	await _frames(6)
+	var car_button: bool = player._near_car and pad.get("_interact_available")
+	_touch(pad.get("_hand"), 0, true)
+	await _frames(2)
+	_touch(pad.get("_hand"), 0, false)
+	await _frames(4)
+	var car_enter: bool = player.in_car and pad.mode == "drive"
+	var exit_zone: bool = pad.call("_zone_at", pad.get("_exit")) == "exit"
+	_touch(pad.get("_exit"), 0, true)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_touch(pad.get("_exit"), 0, false)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var car_exit: bool = not player.in_car and pad.mode == "foot"
+	print("ROOMREG car_button=", car_button, " car_enter=", car_enter, " car_exit_zone=", exit_zone, " car_exit=", car_exit, " speed=", car.speed_kmh)
+	get_tree().quit(1 if failures or not instant or not restored or not (car_button and car_enter and exit_zone and car_exit) else 0)
 
 func save_game(manual: = false) -> void :
 	if player == null or car == null:

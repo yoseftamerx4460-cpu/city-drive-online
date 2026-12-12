@@ -366,6 +366,7 @@ func _process(delta: float) -> void :
 		if _toast_t <= 0.0:
 			_toast.visible = false
 	_hint_time += delta
-	_hint.text = Locale.t("hint_foot" if on_foot else "hint")
+	var in_room: bool = on_foot and player.places != null and player.places.current != ""
+	_hint.text = Locale.t("hint_room" if in_room else ("hint_foot" if on_foot else "hint"))
 	if _hint_time > 9.0:
 		_hint.modulate.a = max(0.0, _hint.modulate.a - delta * 0.6)

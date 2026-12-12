@@ -8,6 +8,7 @@ var strings: = {
 	"speed_unit": {"ar": "كم/س", "en": "km/h"}, 
 	"hint": {"ar": "اسحب على الشمال للتوجيه، وعلى اليمين للبنزين والفرامل", "en": "Drag on the left to steer, right side for gas and brake"}, 
 	"hint_foot": {"ar": "حرّك الشخصية بالعصا، واقترب من السيارة واضغط دخول", "en": "Move with the stick, then walk up to the car and press enter"}, 
+	"hint_room": {"ar": "حرّك الشخصية بالعصا واتبع الهدف", "en": "Move with the stick and follow the objective"},
 	"lang": {"ar": "EN", "en": "ع"}, 
 	"quality": {"ar": "جودة", "en": "Quality"}, 
 	"look": {"ar": "شكل", "en": "Look"}, 
