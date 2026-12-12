@@ -1928,16 +1928,19 @@ func _npc(parent: Node3D, place: String, id: String, local: Vector3, jacket: Col
 
 var _visited_last: = ""
 
-func inside() -> bool:
-	if player == null:
-		return false
-	var p: Vector3 = player.global_position
+func _place_at(p: Vector3) -> String:
 	for id in places.keys():
 		var o: Vector3 = (places[id] as Dictionary)["origin"]
 		if absf(p.x - o.x) < 5.0 and absf(p.z - o.z) < 6.0 and p.y < ROOM_H + 0.6:
-			return true
-	return false
+			return String(id)
+	return ""
 
+func inside() -> bool:
+	return player != null and _place_at(player.global_position) != ""
+
+func sync_camera_at_position() -> void:
+	current = _place_at(player.global_position)
+	_sync_interior_camera()
 
 func target_near(p: Vector3) -> Dictionary:
 	if busy:
@@ -2020,6 +2023,9 @@ func _teleport(d: Dictionary) -> void :
 	player.velocity = Vector3.ZERO
 	player.reset_physics_interpolation()
 	current = String(d["place"]) if not bool(d["inside"]) else ""
+	_sync_interior_camera()
+
+func _sync_interior_camera() -> void:
 	if cam != null:
 		if current != "":
 			cam.set_interior(true, (places[current] as Dictionary)["origin"] + Vector3(0.0, ROOM_LIFT, 0.0))
@@ -2030,20 +2036,24 @@ func enter_instant(place_id: String) -> void :
 	if not places.has(place_id):
 		return
 	var o: Vector3 = (places[place_id] as Dictionary)["origin"]
-	player.global_position = Vector3(o.x + 1.0, 0.25 + ROOM_LIFT, o.z)
-	player.rotation.y = - PI * 0.5
+	if place_id == "apartment":
+		# Start in the living room, with the orbit behind the player and
+		# clear of the full-height bedroom partition.
+		player.global_position = Vector3(o.x - 2.7, 0.25 + ROOM_LIFT, o.z + 1.5)
+		player.rotation.y = PI
+	else:
+		player.global_position = Vector3(o.x + 1.0, 0.25 + ROOM_LIFT, o.z)
+		player.rotation.y = - PI * 0.5
+	player.velocity = Vector3.ZERO
+	player.reset_physics_interpolation()
 	current = place_id
+	_sync_interior_camera()
 
 func _process(delta: float) -> void :
 	_t += delta
 	if player != null:
 		var p: Vector3 = player.global_position
-		current = ""
-		for id in places.keys():
-			var o: Vector3 = (places[id] as Dictionary)["origin"]
-			if absf(p.x - o.x) < 5.0 and absf(p.z - o.z) < 6.0 and p.y < ROOM_H + 0.6:
-				current = String(id)
-				break
+		current = _place_at(p)
 		if city != null:
 			var want_city: bool = current == ""
 			if city.visible != want_city:

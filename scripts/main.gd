@@ -318,6 +318,8 @@ func _ready() -> void :
 		var sc: Node = load("res://scripts/selfcheck.gd").new()
 		add_child(sc)
 		sc.run(self)
+	elif "--roomregress" in args:
+		await _run_roomregress()
 	elif "--driveshot" in args:
 		await _run_driveshot()
 	elif "--storytest" in args:
@@ -524,6 +526,59 @@ func _mat_info() -> void :
 	for k in sigs:
 		print("MATINFO ", sigs[k], "  ", k)
 
+func _run_roomregress() -> void:
+	game_active = true
+	Story.stage = 5
+	Story._apply_unlocks()
+	_control_frame = Engine.get_process_frames()
+	while not _boot_closed:
+		await get_tree().process_frame
+	while _warm_cam != null:
+		await get_tree().process_frame
+	var failures: int = 0
+	for id in ["apartment", "scrap"]:
+		var enter: Dictionary = {}
+		var leave: Dictionary = {}
+		for d in places.doors:
+			if d["place"] != id:
+				continue
+			if d["inside"]:
+				leave = d
+			else:
+				enter = d
+		player.global_position = leave["dest"]
+		player.velocity = Vector3.ZERO
+		cam.snap_now()
+		await _frames(4)
+		var has_entry: bool = places.target_near(player.global_position).get("label_key") == "prompt_door"
+		await places.use_door(enter)
+		await _frames(8)
+		await RenderingServer.frame_post_draw
+		var ap: bool = places.current == id and not city.visible and cam.interior and not player.frozen
+		var has_exit: bool = places.target_near(player.global_position).get("label_key") == "prompt_leave"
+		print("ROOMREG ", id, " entry=", has_entry, " indoor=", ap, " exit_prompt=", has_exit, " calls=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " prims=", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+		get_viewport().get_texture().get_image().save_png("/tmp/roomreg-%s.png" % id)
+		await places.use_door(leave)
+		await _frames(8)
+		var left: bool = places.current == "" and city.visible and not cam.interior and not player.frozen
+		print("ROOMREG ", id, " back_outside=", left)
+		if not (has_entry and ap and has_exit and left):
+			failures += 1
+	places.enter_instant("apartment")
+	await _frames(8)
+	await RenderingServer.frame_post_draw
+	var instant: bool = cam.interior and places.current == "apartment"
+	print("ROOMREG instant_interior_cam=", instant, " camera_pos=", cam.global_position, " failures=", failures + int(not instant))
+	get_viewport().get_texture().get_image().save_png("/tmp/roomreg-instant.png")
+	Story.saved["player_pos"] = [82.55, 0.55, -393.5]
+	Story.saved["player_yaw"] = PI
+	Story.saved["place"] = "apartment"
+	Story.saved["in_car"] = false
+	_restore()
+	var restored: bool = cam.interior and places.current == "apartment" and player.global_position.distance_to(Vector3(82.55, 0.55, -393.5)) < 0.01
+	print("ROOMREG restore_preserves_pos_and_camera=", restored)
+	get_tree().quit(1 if failures or not instant or not restored else 0)
+
 func save_game(manual: = false) -> void :
 	if player == null or car == null:
 		return
@@ -543,9 +598,6 @@ func _restore() -> void :
 	var pp = Story.saved_player_pos()
 	if pp == null:
 		return
-	var place: = String(Story.saved.get("place", ""))
-	if place != "":
-		places.enter_instant(place)
 	var cp = Story.saved_car_pos()
 	if cp != null:
 		car.global_position = cp
@@ -553,11 +605,12 @@ func _restore() -> void :
 		car.reset_physics_interpolation()
 	player.global_position = pp
 	player.rotation.y = float(Story.saved.get("player_yaw", 0.0))
+	places.sync_camera_at_position()
 	player.velocity = Vector3.ZERO
 	player.reset_physics_interpolation()
 	if bool(Story.saved.get("in_car", false)):
 		player.enter_car()
-	print("RESTORE pos=", pp, " place=", place, " in_car=", player.in_car)
+	print("RESTORE pos=", pp, " place=", places.current, " in_car=", player.in_car)
 
 func _run_savetest() -> void :
 	# A build must load a save written by the build before it. This is a hard
