@@ -464,6 +464,8 @@ func _ready() -> void :
 		game_active = true
 		places.enter_instant("apartment")
 		player.frozen = true
+		# The intro takes over the screen until control is ready.
+		boot.hide()
 		var t_intro: = Time.get_ticks_msec()
 		await intro.play()
 		print("PHASE intro ms=", Time.get_ticks_msec() - t_intro)

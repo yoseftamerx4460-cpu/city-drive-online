@@ -59,32 +59,44 @@ func play() -> void :
 	_skip.text = Locale.t("skip")
 	_title.text = String(Data.TITLE.get(Locale.lang, ""))
 	_bg.color.a = 1.0
-	await get_tree().create_timer(1.2).timeout
+	_label.modulate.a = 0.0
+	await _wait_or_skip(1.2)
 	for l in Data.INTRO:
 		if _skipped:
 			break
 		_label.text = String(l.get(Locale.lang, ""))
 		var tw: = create_tween()
 		tw.tween_property(_label, "modulate:a", 1.0, 0.7)
-		await tw.finished
-		var t: = 0.0
-		while t < 2.6 and not _skipped:
-			await get_tree().process_frame
-			t += get_process_delta_time()
-			if Input.is_action_just_pressed("interact"):
-				_skipped = true
+		await _wait_or_skip(0.7)
+		if tw.is_running():
+			tw.kill()
+		if _skipped:
+			break
+		await _wait_or_skip(2.6)
+		if _skipped:
+			break
 		var tw2: = create_tween()
 		tw2.tween_property(_label, "modulate:a", 0.0, 0.5)
-		await tw2.finished
-	var tw3: = create_tween()
-	tw3.tween_property(_bg, "color:a", 0.0, 0.9)
-	_title.visible = false
-	_label.visible = false
-	_skip.visible = false
-	await tw3.finished
+		await _wait_or_skip(0.5)
+		if tw2.is_running():
+			tw2.kill()
+	if not _skipped:
+		var tw3: = create_tween()
+		tw3.tween_property(_bg, "color:a", 0.0, 0.9)
+		_title.visible = false
+		_label.visible = false
+		_skip.visible = false
+		await tw3.finished
 	visible = false
 	_title.visible = true
 	_label.visible = true
 	_skip.visible = true
 	playing = false
 	finished.emit()
+
+func _wait_or_skip(seconds: float) -> void:
+	var elapsed: float = 0.0
+	while elapsed < seconds and not _skipped:
+		await get_tree().process_frame
+		_skipped = _skipped or Input.is_action_just_pressed("interact")
+		elapsed += get_process_delta_time()
