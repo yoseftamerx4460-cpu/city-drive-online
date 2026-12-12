@@ -611,9 +611,12 @@ func _building(base: Vector3, w: float, d: float, floors: int, district: String,
 		fw = nfw
 		fd = nfd
 
-	var band_key: = "facade_glass" if district == D_DOWN else "shopfront"
-	var shop_h: = 4.2
-	add_box(band_key, Vector3(base.x, base.y + shop_h * 0.5, base.z), Vector3(w + 0.5, shop_h, d + 0.5), 6.0, true, col.darkened(0.22))
+	if district == D_RES:
+		_res_base(base, w, d, col, r, block_c)
+	else:
+		var band_key: = "facade_glass" if district == D_DOWN else "shopfront"
+		var shop_h: = 4.2
+		add_box(band_key, Vector3(base.x, base.y + shop_h * 0.5, base.z), Vector3(w + 0.5, shop_h, d + 0.5), 6.0, true, col.darkened(0.22))
 	_add_collision(Vector3(base.x, base.y + h * 0.5, base.z), Vector3(w, h, d))
 
 	if balconies:
@@ -659,6 +662,51 @@ func _building(base: Vector3, w: float, d: float, floors: int, district: String,
 		beacon.position = Vector3(fcx, y0 + 12.6, fcz)
 		add_child(beacon)
 	key_prefix = prev_prefix
+
+
+func _res_base(base: Vector3, w: float, d: float, col: Color, r: RandomNumberGenerator, block_c: Vector2) -> void :
+	# a residential building does not sit on a shopfront skirt: it gets a plain
+	# base wall and real entrances on the faces that look at the street
+	var gh: = 4.2
+	add_box("facade_res1", Vector3(base.x, base.y + gh * 0.5, base.z), Vector3(w + 0.35, gh, d + 0.35), 6.0, true, col.darkened(0.14))
+	var sides: Array = []
+	if base.z - d * 0.5 <= block_c.y:
+		sides.append(Vector3(0, 0, -1))
+	if base.z + d * 0.5 >= block_c.y:
+		sides.append(Vector3(0, 0, 1))
+	if base.x - w * 0.5 <= block_c.x:
+		sides.append(Vector3(-1, 0, 0))
+	if base.x + w * 0.5 >= block_c.x:
+		sides.append(Vector3(1, 0, 0))
+	for sd in sides:
+		var n: Vector3 = sd
+		var along_z: = absf(n.z) > 0.5
+		var span: float = w if along_z else d
+		var depth: float = d if along_z else w
+		var count: int = maxi(1, int(span / 9.0))
+		for e in range(count):
+			var t: float = (float(e) + 0.5) / float(count) - 0.5
+			var off: float = t * span * 0.78
+			var p: Vector3 = base + n * (depth * 0.5 + 0.36)
+			if along_z:
+				p.x += off
+			else:
+				p.z += off
+			var door_sz: = Vector3(1.05, 2.25, 0.16) if along_z else Vector3(0.16, 2.25, 1.05)
+			var step_sz: = Vector3(1.65, 0.18, 0.62) if along_z else Vector3(0.62, 0.18, 1.65)
+			var can_sz: = Vector3(1.85, 0.14, 0.95) if along_z else Vector3(0.95, 0.14, 1.85)
+			var plate_sz: = Vector3(0.30, 0.22, 0.07) if along_z else Vector3(0.07, 0.22, 0.30)
+			add_box("detail", p + Vector3(0, 1.12, 0), door_sz, 1.0, true, Color(0.30, 0.24, 0.19).darkened(r.randf_range(0.0, 0.15)))
+			add_box("detail", p + n * 0.34 + Vector3(0, 0.09, 0), step_sz, 1.0, true, Color(0.66, 0.64, 0.60))
+			add_box("detail", p + n * 0.40 + Vector3(0, 2.42, 0), can_sz, 1.0, true, col.darkened(0.28))
+			add_box("detail", p + n * 0.06 + Vector3(0, 1.95, 0) + (Vector3(0.78, 0, 0) if along_z else Vector3(0, 0, 0.78)), plate_sz, 1.0, true, Color(0.88, 0.86, 0.78))
+			# a ground-floor window either side of the entrance, with a sill
+			var win_sz: = Vector3(1.5, 1.35, 0.12) if along_z else Vector3(0.12, 1.35, 1.5)
+			var sill_sz: = Vector3(1.66, 0.10, 0.24) if along_z else Vector3(0.24, 0.10, 1.66)
+			for ws in [ - 1.0, 1.0]:
+				var wp: Vector3 = p + (Vector3(ws * 2.05, 0, 0) if along_z else Vector3(0, 0, ws * 2.05))
+				add_box("detail", wp + Vector3(0, 1.72, 0), win_sz, 1.0, true, Color(0.16, 0.18, 0.21))
+				add_box("detail", wp + n * 0.06 + Vector3(0, 1.02, 0), sill_sz, 1.0, true, Color(0.74, 0.72, 0.68))
 
 func _mass_details(tex: String, c: Vector3, w: float, d: float, h: float, col: Color) -> void :
 

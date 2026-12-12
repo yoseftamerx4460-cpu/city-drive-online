@@ -242,6 +242,50 @@ func _ready() -> void :
 		print("TEXSHOT saved")
 		get_tree().quit()
 		return
+	if "--houseshot" in args:
+		get_window().size = Vector2i(1600, 720)
+		get_window().content_scale_size = Vector2i(1600, 720)
+		_quality = "low"
+		_apply_quality()
+		game_active = true
+		player.frozen = true
+		var hspot: = Vector3.ZERO
+		var hi: = -1
+		var hj: = -1
+		for i in range(0, 9):
+			for j in range(0, 9):
+				if city.district_of(i, j) == "res" and not city.is_reserved_lot(i, j):
+					hspot = city.lot_center(i, j)
+					hi = i
+					hj = j
+					break
+			if hspot != Vector3.ZERO:
+				break
+		print("HOUSESHOT lot=", hi, ",", hj, " centre=", hspot)
+		var c3: = Camera3D.new()
+		c3.fov = 70.0
+		c3.far = 600.0
+		add_child(c3)
+		c3.current = true
+		var g3: = 0
+		while not _boot_closed and g3 < 900:
+			await _frames(1)
+			g3 += 1
+		if boot != null:
+			boot.queue_free()
+			boot = null
+		await _frames(3)
+		var views: = [[Vector3(0.0, 1.7, -46.0), Vector3(0.0, 4.0, 0.0)], [Vector3( - 40.0, 1.7, -14.0), Vector3(0.0, 4.0, 0.0)], [Vector3(28.0, 1.7, 34.0), Vector3(0.0, 4.0, 0.0)]]
+		for k in range(views.size()):
+			var vv2: Array = views[k]
+			c3.global_position = hspot + (vv2[0] as Vector3)
+			c3.look_at(hspot + (vv2[1] as Vector3), Vector3.UP)
+			await _frames(12)
+			RenderingServer.force_draw(false)
+			get_viewport().get_texture().get_image().save_png("/tmp/house%d.png" % k)
+		print("HOUSESHOT saved")
+		get_tree().quit()
+		return
 	if "--bootshot" in args:
 		await get_tree().process_frame
 		await get_tree().process_frame
