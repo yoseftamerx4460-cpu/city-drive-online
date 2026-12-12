@@ -112,10 +112,22 @@ func build(seed_value: int) -> void :
 	_step("shadows", _shadows)
 	_step("commit", _commit)
 
+# Moving and parked instances can share this immutable render mesh. Flattening
+# a fresh copy per region recalculates and uploads the same surfaces repeatedly.
+var _vehicle_mesh_cache: Dictionary = {}
+
+func _vehicle_mesh(model: String) -> Mesh:
+	if not _vehicle_mesh_cache.has(model):
+		var mesh: Mesh = load("res://assets/models/tevy/flat_%s_lod2.res" % model)
+		if mesh != null and not ("noflat" in OS.get_cmdline_user_args()):
+			mesh = MeshFlat.flat(mesh)
+		_vehicle_mesh_cache[model] = mesh
+	return _vehicle_mesh_cache[model] as Mesh
+
 func setup_life(p_player: Node3D, p_car: Node3D) -> void :
 	var meshes: = {}
 	for m in ["family-sedan", "city-taxi", "family-minivan", "estate-car", "delivery-van", "police-car_v1", "city-bus", "ambulance"]:
-		var mesh: Mesh = load("res://assets/models/tevy/flat_%s_lod2.res" % m)
+		var mesh: Mesh = _vehicle_mesh(m)
 		if mesh != null:
 			meshes[m] = mesh
 	var LifeScript: = preload("res://scripts/life.gd")
@@ -1198,11 +1210,9 @@ func _parked_cars() -> void :
 				Blob.register_static(pos, 2.2, 0.95, yaw)
 	for rkey in by_model.keys():
 		var model: String = String(rkey).split("@")[0]
-		var mesh: Mesh = load("res://assets/models/tevy/flat_%s_lod2.res" % model)
+		var mesh: Mesh = _vehicle_mesh(model)
 		if mesh == null:
 			continue
-		if not ("noflat" in OS.get_cmdline_user_args()):
-			mesh = MeshFlat.flat(mesh)
 
 		var ground_y: = - mesh.get_aabb().position.y
 		var mm: = MultiMesh.new()
