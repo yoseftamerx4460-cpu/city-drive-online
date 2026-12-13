@@ -2247,6 +2247,36 @@ func _run_stallprobe() -> void :
 		tp_max = maxf(tp_max, tp)
 		dt_max = maxf(dt_max, get_process_delta_time())
 	print("STALL idle avg_process_ms=", snappedf(tp_sum / 30.0 * 1000.0, 0.01), " max_process_ms=", snappedf(tp_max * 1000.0, 0.01), " worst_frame_ms=", snappedf(dt_max * 1000.0, 0.01), " calls=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " prims=", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), " vram_mb=", snappedf(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, 0.1), " tex_mb=", snappedf(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, 0.1))
+	var cam0: = get_viewport().get_camera_3d()
+	var cp: Vector3 = cam0.global_position if cam0 != null else Vector3.ZERO
+	var thr: Array = [200.0, 300.0, 400.0, 600.0]
+	var sums: Array = [0, 0, 0, 0]
+	var total_tris: = 0
+	for mn in find_children("*", "MeshInstance3D", true, false):
+		var mi: = mn as MeshInstance3D
+		if mi.mesh == null or not mi.is_visible_in_tree():
+			continue
+		var faces: = mi.mesh.get_faces()
+		var tri: = int(faces.size() / 3)
+		total_tris += tri
+		var ab: AABB = mi.global_transform * mi.get_aabb()
+		var near: float = ab.position.distance_to(cp)
+		for k in range(thr.size()):
+			if near > float(thr[k]):
+				sums[k] += tri
+	print("STALL dist visible_tris=", total_tris, " beyond200=", sums[0], " beyond300=", sums[1], " beyond400=", sums[2], " beyond600=", sums[3], " cam=", cp)
+	for fv in [700.0, 400.0, 300.0, 200.0, 120.0]:
+		if cam0 != null:
+			cam0.far = fv
+		for _ff in range(8):
+			await get_tree().process_frame
+		var ft: = 0.0
+		for _ff2 in range(10):
+			await get_tree().process_frame
+			ft = maxf(ft, get_process_delta_time())
+		print("STALL far=", int(fv), " prims=", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), " calls=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " worst_frame_ms=", snappedf(ft * 1000.0, 0.01))
+		if cam0 != null:
+			cam0.far = 700.0
 	var tv0: = Time.get_ticks_usec()
 	city.visible = false
 	var tv1: = Time.get_ticks_usec()
