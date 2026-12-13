@@ -1,13 +1,24 @@
 extends RefCounted
-## Accumulates how much of the frame our own scripts spend, measured directly with
-## the monotonic clock. The engine's TIME_PROCESS monitor reported 400 ms against a
-## 133 ms frame on the desktop harness, so it is not trusted here; this counts only
-## the time inside the _process calls that opt in.
+## Per-frame script cost, counted by the systems themselves with the monotonic
+## clock. The engine's TIME_PROCESS monitor reported 400 ms against a 133 ms frame
+## on the desktop harness, so nothing here uses it.
 
 static var script_us: int = 0
+static var parts: Dictionary = {}
 
 static func begin() -> int:
 	return Time.get_ticks_usec()
 
 static func end(t0: int) -> void:
 	script_us += Time.get_ticks_usec() - t0
+
+## Attribute this frame's slice to a named system as well as to the total.
+static func add(name: String, t0: int) -> void:
+	var used: = Time.get_ticks_usec() - t0
+	script_us += used
+	parts[name] = int(parts.get(name, 0)) + used
+
+static func take_parts() -> Dictionary:
+	var out: = parts
+	parts = {}
+	return out

@@ -2084,7 +2084,7 @@ func _process(delta: float) -> void :
 		g.position.y += sin(_t * 3.0) * delta * 0.12
 	_update_marker()
 
-	PerfClock.end(_pc_t0)
+	PerfClock.add("places", _pc_t0)
 func marker_world() -> Vector3:
 	var tid: = Story.target_id()
 	if tid == "":

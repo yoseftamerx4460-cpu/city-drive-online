@@ -73,7 +73,7 @@ func _process(_delta: float) -> void :
 		return
 	_place_dyn()
 
-	PerfClock.end(_pc_t0)
+	PerfClock.add("shadows", _pc_t0)
 func _write(i: int, at: Vector3, rx: float, rz: float, yaw: float) -> void :
 	if i >= _slots:
 		return

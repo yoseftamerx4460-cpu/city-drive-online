@@ -19,6 +19,7 @@ const PropsScript = preload("res://scripts/properties.gd")
 const LifeScript = preload("res://scripts/life.gd")
 const KitScript = preload("res://scripts/kit.gd")
 const BootScript = preload("res://scripts/boot_screen.gd")
+const DiagScript = preload("res://scripts/diag.gd")
 const Blob = preload("res://scripts/blob.gd")
 
 var city: Node3D
@@ -173,6 +174,10 @@ func _ready() -> void :
 	boot.step("cars and people")
 	hud = HudScript.new()
 	add_child(hud)
+	if not ("--nodiag" in OS.get_cmdline_user_args()):
+		diag = DiagScript.new()
+		add_child(diag)
+		diag.main = self
 	# nothing of the game HUD shows until the loading layer is gone
 	hud.visible = false
 	hud.car = car
@@ -868,6 +873,7 @@ func _setup_environment() -> void :
 	add_child(sun)
 
 
+var diag: CanvasLayer = null
 var _boot_shots: = false
 var _boot_shot_n: = 0
 

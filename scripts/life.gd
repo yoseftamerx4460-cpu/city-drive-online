@@ -386,4 +386,4 @@ func _process(dt: float) -> void :
 				_add_to_lane(i, _lane_key(c))
 		_update_car(i, dt)
 
-	PerfClock.end(_pc_t0)
+	PerfClock.add("life", _pc_t0)

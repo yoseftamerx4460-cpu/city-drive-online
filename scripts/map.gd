@@ -124,7 +124,7 @@ func _process(d: float) -> void :
 		_last_pos = player.global_position
 		_c.queue_redraw()
 
-	PerfClock.end(_pc_t0)
+	PerfClock.add("map", _pc_t0)
 func _ensure_texture() -> void :
 	if _tex != null or city == null:
 		return

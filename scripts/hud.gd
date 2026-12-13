@@ -328,6 +328,7 @@ func _apply_safe_area() -> void :
 	_root.offset_bottom = -maxf(float(scr.y - safe.position.y - safe.size.y) * sy, 0.0)
 
 func _process(delta: float) -> void :
+	var _hud_t0: = Time.get_ticks_usec()
 	if _left_col != null:
 		var sig: String = _speed.text + "|" + _unit.text + "|" + _mode.text + "|" + _stage.text + "|" + _money.text + "|" + _hint.text + "|" + _obj.text + "|" + str(_pad_left) + "|" + str(_left_col.size)
 		if sig != _left_sig:
@@ -389,3 +390,5 @@ func _process(delta: float) -> void :
 	_hint.text = Locale.t("hint_room" if in_room else ("hint_foot" if on_foot else "hint"))
 	if _hint_time > 9.0:
 		_hint.modulate.a = max(0.0, _hint.modulate.a - delta * 0.6)
+
+	PerfClock.add("hud", _hud_t0)
