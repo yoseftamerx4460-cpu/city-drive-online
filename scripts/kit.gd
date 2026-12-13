@@ -244,7 +244,10 @@ func _wall(st: Array, centre: Vector3, along: Vector3, length: float, floors: in
 				_slab(st, Vector3(p.x, p.y + 0.58, p.z + 1.02), mw - 0.20, 0.07, 0.85, 1.0, SLOT_TRIM)
 
 ## Build one building. Returns an Array of 4 MeshInstance3D (one per material).
-func build(w: float, d: float, floors: int, seed_v: int, shop: bool = true, dist: String = "old") -> Array:
+## Geometry only, no Node and no material creation: this is the part that is
+## safe to run on a worker thread. Call _make_mats() on the main thread first,
+## then turn the result into nodes with nodes_from().
+func build_meshes(w: float, d: float, floors: int, seed_v: int, shop: bool = true, dist: String = "old") -> Array:
 	district = dist
 	var t0: = Time.get_ticks_msec()
 	var rng: = RandomNumberGenerator.new()
@@ -314,7 +317,6 @@ func build(w: float, d: float, floors: int, seed_v: int, shop: bool = true, dist
 	# flat roof slab, one quad over the footprint, plus a low parapet
 	_slab(st, Vector3(0, cy + 0.16, 0), w + 0.5, d + 0.5, 0.32, 4.0)
 	var t1: = Time.get_ticks_msec()
-	_make_mats()
 	var out: Array = []
 	for slot in range(4):
 		var src: Dictionary = st[slot]
@@ -331,14 +333,28 @@ func build(w: float, d: float, floors: int, seed_v: int, shop: bool = true, dist
 			tool.set_color(cc[i])
 			tool.add_vertex(vv[i])
 		tool.index()
-		var mesh: = tool.commit()
+		out.append(tool.commit())
+	if OS.has_environment("KIT_TIME"):
+		print("KITTIME emit=%d merge=%d" % [t1 - t0, Time.get_ticks_msec() - t1])
+	return out
+
+## Main thread only: wrap finished meshes in nodes that carry the shared materials.
+func nodes_from(meshes: Array) -> Array:
+	var out: Array = []
+	for slot in range(meshes.size()):
+		var mesh: = meshes[slot] as Mesh
+		if mesh == null:
+			out.append(null)
+			continue
 		var mi: = MeshInstance3D.new()
 		mi.mesh = mesh
 		mi.material_override = mats[slot]
 		out.append(mi)
-	if OS.has_environment("KIT_TIME"):
-		print("KITTIME emit=%d merge=%d" % [t1 - t0, Time.get_ticks_msec() - t1])
 	return out
+
+func build(w: float, d: float, floors: int, seed_v: int, shop: bool = true, dist: String = "old") -> Array:
+	_make_mats()
+	return nodes_from(build_meshes(w, d, floors, seed_v, shop, dist))
 
 func tri_count(nodes: Array) -> int:
 	var t: = 0

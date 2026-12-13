@@ -347,6 +347,8 @@ func _ready() -> void :
 		await _run_perfcheck()
 	elif "--stallprobe" in args:
 		await _run_stallprobe()
+	elif "--driveprobe" in args:
+		await _run_driveprobe()
 	elif "--looktest" in args:
 		await _run_looktest()
 	elif "--walkshot" in args:
@@ -2221,6 +2223,77 @@ func _run_looktest() -> void :
 	RenderingServer.force_draw(false)
 	get_viewport().get_texture().get_image().save_png("/tmp/shots4/look.png")
 	print("LOOKTEST saved=", Story.saved.get("look", {}))
+	get_tree().quit()
+
+## Fixed scripted drive: same start, same heading, same speed, same duration,
+## so a before/after comparison is of the code and not of the route.
+func _run_driveprobe() -> void :
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var guard: = 0
+	while not _boot_closed and guard < 600:
+		guard += 1
+		await get_tree().process_frame
+	DirAccess.make_dir_recursive_absolute("/tmp/drivesh")
+	player.in_car = true
+	car.player = player
+	var start: Vector3 = city.spawn_point()
+	car.global_position = start
+	car.rotation_degrees = Vector3(0, 0, 0)
+	car.speed_kmh = 0.0
+	player.global_position = start
+	cam.snap_now()
+	await _frames(10)
+	var frames: Array = []
+	var shots: Array = [20, 60, 100]
+	var t0: = Time.get_ticks_msec()
+	var next_shot: = 0
+	var max_frames: = 120
+	var travelled: = 0.0
+	while true:
+		car.speed_kmh = 40.0
+		await get_tree().process_frame
+		travelled += 5.0
+		var np: Vector3 = start + Vector3(0, 0, travelled)
+		car.global_position = np
+		player.global_position = np
+		cam.snap_now()
+		var el: = float(Time.get_ticks_msec() - t0) / 1000.0
+		frames.append(get_process_delta_time() * 1000.0)
+		if next_shot < shots.size() and frames.size() >= int(shots[next_shot]):
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("/tmp/drivesh/t%d.png" % next_shot)
+			next_shot += 1
+		if frames.size() >= max_frames:
+			break
+	var worst: = 0.0
+	var over: = 0
+	for f in frames:
+		worst = maxf(worst, float(f))
+		if float(f) > 100.0:
+			over += 1
+	print("DRIVE frames=", frames.size(), " dur_ms=", Time.get_ticks_msec() - t0, " worst_frame_ms=", snappedf(worst, 0.01), " over_100ms=", over, " avg_frame_ms=", snappedf(float(frames.reduce(func(a, b): return float(a) + float(b), 0.0)) / float(frames.size()), 0.01), " end_pos=", car.global_position, " prims=", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), " calls=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	print("DRIVE done")
+	var grps: Array = city.lod_specs.keys()
+	grps.sort()
+	var take: Array = grps.slice(0, mini(6, grps.size()))
+	var specs_total: = 0
+	for g in take:
+		specs_total += (city.lod_specs[g] as Array).size()
+		city._kit_request(g)
+	var kframes: Array = []
+	var kguard: = 0
+	while not city.lod_queue.is_empty() and kguard < 4000:
+		await get_tree().process_frame
+		kframes.append(get_process_delta_time() * 1000.0)
+		kguard += 1
+	var kworst: = 0.0
+	var kover: = 0
+	for f in kframes:
+		kworst = maxf(kworst, float(f))
+		if float(f) > 100.0:
+			kover += 1
+	print("KITPUMP groups=", take.size(), " specs=", specs_total, " frames=", kframes.size(), " worst_frame_ms=", snappedf(kworst, 0.01), " over_100ms=", kover, " avg_frame_ms=", snappedf(float(kframes.reduce(func(a, b): return float(a) + float(b), 0.0)) / maxf(1.0, float(kframes.size())), 0.01))
 	get_tree().quit()
 
 func _run_stallprobe() -> void :
