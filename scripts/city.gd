@@ -1560,6 +1560,7 @@ func _kit_request(grp: String) -> void :
 # Building one kit building took 20 to 82 ms of main-thread GDScript, which is the
 # stutter felt while driving. The geometry now runs on a worker thread; only the
 # node wrapping and add_child happen on this thread.
+var serial_kit: = false       # build on the main thread, for A/B measurement
 var _kit_tasks: Array = []      # {grp, spec, tid, box}
 var _kit_pending: = {}          # grp -> specs still building
 
@@ -1603,6 +1604,21 @@ func _pump_kit_inner() -> void :
 				(lod_groups[grp] as Node3D).visible = false
 			if lod_kit.get(grp) != null:
 				(lod_kit[grp] as Node3D).visible = true
+			return
+	if serial_kit:
+		for grp_s in lod_queue.keys():
+			var q_s: Array = lod_queue[grp_s]
+			if q_s.is_empty():
+				continue
+			var sp_s: Dictionary = q_s.pop_back()
+			var nodes_s: Array = kit_src.build(sp_s["w"], sp_s["d"], sp_s["f"], int(sp_s["c"].x * 7.0 + sp_s["c"].z * 13.0), sp_s["dist"] != "res", str(sp_s["dist"]))
+			if lod_kit.get(grp_s) != null:
+				var kn_s: Node3D = lod_kit[grp_s]
+				for n_s in nodes_s:
+					if n_s == null:
+						continue
+					n_s.position = sp_s["c"]
+					kn_s.add_child(n_s)
 			return
 	if not _kit_tasks.is_empty():
 		return

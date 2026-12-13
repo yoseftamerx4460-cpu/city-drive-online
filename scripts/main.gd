@@ -85,6 +85,7 @@ func _ready() -> void :
 	var t_env: = Time.get_ticks_msec()
 	city = CityScript.new()
 	add_child(city)
+	city.serial_kit = "--serkit" in OS.get_cmdline_user_args()
 	city.build(Spec.WORLD_SEED)
 	print("LOAD city ms=", Time.get_ticks_msec() - t_env)
 	boot.phase("city", Time.get_ticks_msec() - t_env)
@@ -172,6 +173,8 @@ func _ready() -> void :
 	boot.step("cars and people")
 	hud = HudScript.new()
 	add_child(hud)
+	# nothing of the game HUD shows until the loading layer is gone
+	hud.visible = false
 	hud.car = car
 	hud.player = player
 	props.hud = hud
@@ -359,6 +362,10 @@ func _ready() -> void :
 		await _run_stallprobe()
 	elif "--driveprobe" in args:
 		await _run_driveprobe()
+	elif "--budgetprobe" in args:
+		await _run_budgetprobe()
+	elif "--cpuprobe" in args:
+		await _run_cpuprobe()
 	elif "--kitshot" in args:
 		await _run_kitshot()
 	elif "--looktest" in args:
@@ -483,11 +490,16 @@ func _ready() -> void :
 		game_active = true
 		places.enter_instant("apartment")
 		player.frozen = true
-		# The intro takes over the screen until control is ready.
-		boot.hide()
-		var t_intro: = Time.get_ticks_msec()
-		await intro.play()
-		print("PHASE intro ms=", Time.get_ticks_msec() - t_intro)
+		# The black intro is off for now: he asked to go straight from the loading
+		# screen into gameplay. The code and the IntroScript node stay in the tree,
+		# and --intro brings it back.
+		if "--intro" in args:
+			boot.hide()
+			var t_intro: = Time.get_ticks_msec()
+			await intro.play()
+			print("PHASE intro ms=", Time.get_ticks_msec() - t_intro)
+		if hud != null:
+			hud.visible = true
 		player.frozen = false
 		cam.snap_now()
 		_control_frame = Engine.get_process_frames()
@@ -754,8 +766,19 @@ func _process(_d: float) -> void :
 	if not _boot_closed and _control_frame >= 0 \
 	and Engine.get_process_frames() - _control_frame >= 3:
 		_boot_closed = true
+		if _boot_shots:
+			await _boot_shot("6-handoff-before")
 		boot.phase("first frame", Time.get_ticks_msec() - t_boot0)
+		# hide the loading layer first, then reveal the HUD, so no frame ever shows
+		# the two composited together
+		boot.visible = false
+		if _boot_shots:
+			await _boot_shot("7a-boot-hidden")
 		boot.done()
+		if hud != null:
+			hud.visible = true
+		if _boot_shots:
+			await _boot_shot("7-handoff-after")
 		print("BOOT t=%d loading screen down (scene complete)" % Time.get_ticks_msec())
 	if game_active and _perf_t < 1.2:
 		print("FRAME ms=", int(_d * 1000.0))
@@ -3627,6 +3650,177 @@ func _count_tris(n: Node, acc: Array) -> void :
 	for c in n.get_children():
 		_count_tris(c, acc)
 
+
+## Where the frame goes: the same camera, measured with one class of work removed
+## at a time. Software rendering here, so read the deltas, not the absolute.
+func _measure_state(label: String, frames: int = 30) -> Array:
+	for _w in range(4):
+		await get_tree().process_frame
+	var worst: = 0.0
+	var sum: = 0.0
+	var scr: = 0.0
+	for _i in range(frames):
+		await get_tree().process_frame
+		var dt: = get_process_delta_time()
+		sum += dt
+		worst = maxf(worst, dt)
+		scr += Performance.get_monitor(Performance.TIME_PROCESS)
+	print("BUDGET ", label, " frame_ms=", snappedf(sum / float(frames) * 1000.0, 0.1), " worst_ms=", snappedf(worst * 1000.0, 0.1), " script_ms=", snappedf(scr / float(frames) * 1000.0, 0.2), " calls=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " prims=", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+	return [sum / float(frames), scr / float(frames)]
+
+## CPU time per frame from the process's own counters, with one of our per-frame
+## systems switched off at a time. The GPU here is software so its work also shows
+## up as CPU; the deltas are what attribute our scripts.
+func _proc_cpu_us() -> int:
+	var f: = FileAccess.open("/proc/self/stat", FileAccess.READ)
+	if f == null:
+		return 0
+	var txt: = f.get_as_text()
+	f.close()
+	var close: = txt.rfind(")")
+	var parts: = txt.substr(close + 2).split(" ", false)
+	# after the command name: state(0) ... utime is field 14, stime 15 overall
+	var utime: = int(parts[11])
+	var stime: = int(parts[12])
+	return (utime + stime) * 10000  # clock ticks are 10 ms here
+
+func _cpu_state(label: String, frames: int = 25) -> void:
+	for _w in range(5):
+		await get_tree().process_frame
+	var c0: = _proc_cpu_us()
+	for _i in range(frames):
+		await get_tree().process_frame
+	var c1: = _proc_cpu_us()
+	print("CPU ", label, " cpu_ms_per_frame=", snappedf(float(c1 - c0) / float(frames) / 1000.0, 0.2))
+
+func _run_cpuprobe() -> void:
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var guard: = 0
+	while not _boot_closed and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	var spawn: Vector3 = city.spawn_point()
+	car.global_position = spawn
+	player.global_position = spawn + Vector3(0, 0, 4.0)
+	cam.snap_now()
+	await _frames(10)
+
+	var life: Node = null
+	for cc in city.get_children():
+		if cc is Node3D and cc.get_script() == preload("res://scripts/life.gd"):
+			life = cc
+	var shadows: Node = null
+	for cn in get_children():
+		if String(cn.name).to_lower().contains("shadow"):
+			shadows = cn
+
+	await _cpu_state("base")
+	if life != null:
+		life.set_process(false)
+		await _cpu_state("no_life_process")
+		life.set_process(true)
+	if shadows != null:
+		shadows.set_process(false)
+		await _cpu_state("no_shadow_process")
+		shadows.set_process(true)
+	places.set_process(false)
+	await _cpu_state("no_places_process")
+	places.set_process(true)
+	if hud != null:
+		hud.set_process(false)
+		await _cpu_state("no_hud_process")
+		hud.set_process(true)
+	if map != null:
+		map.set_process(false)
+		await _cpu_state("no_map_process")
+		map.set_process(true)
+	await _cpu_state("base_again")
+	print("CPU done")
+	get_tree().quit()
+
+func _run_budgetprobe() -> void:
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var guard: = 0
+	while not _boot_closed and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	var args0: = OS.get_cmdline_user_args()
+	var spawn: Vector3 = city.spawn_point()
+	car.global_position = spawn
+	car.speed_kmh = 0.0
+	player.global_position = spawn + Vector3(0, 0, 4.0)
+	cam.snap_now()
+	await _frames(10)
+	await _measure_state("base")
+
+	# HUD / 2D canvas
+	if hud != null:
+		hud.visible = false
+	await _measure_state("no_hud")
+	if hud != null:
+		hud.visible = true
+
+	# imported .glb models (cars, people, props)
+	var hid_models: Array = []
+	for mn in find_children("*", "MeshInstance3D", true, false):
+		var mi: = mn as MeshInstance3D
+		if mi.mesh != null and mi.mesh.resource_path.contains(".glb"):
+			mi.visible = false
+			hid_models.append(mi)
+	await _measure_state("no_glb_models")
+	for mi2 in hid_models:
+		(mi2 as MeshInstance3D).visible = true
+
+	# the merged static city boxes
+	var hid_boxes: Array = []
+	for bn in find_children("*", "MeshInstance3D", true, false):
+		var bb: = bn as MeshInstance3D
+		if bb.mesh is BoxMesh or String(bb.name).begins_with("MergedCell"):
+			bb.visible = false
+			hid_boxes.append(bb)
+	await _measure_state("no_merged_boxes")
+	for bb2 in hid_boxes:
+		(bb2 as MeshInstance3D).visible = true
+
+	# every mesh: the engine and script floor
+	var hid_all: Array = []
+	for an in find_children("*", "MeshInstance3D", true, false):
+		var am: MeshInstance3D = an as MeshInstance3D
+		if am.visible:
+			am.visible = false
+			hid_all.append(am)
+	await _measure_state("no_meshes_at_all")
+	for am2 in hid_all:
+		(am2 as MeshInstance3D).visible = true
+
+	# lights and shadows
+	for ln in find_children("*", "OmniLight3D", true, false):
+		(ln as OmniLight3D).visible = false
+	for ln2 in find_children("*", "SpotLight3D", true, false):
+		(ln2 as SpotLight3D).visible = false
+	await _measure_state("no_lights")
+	for ln3 in find_children("*", "OmniLight3D", true, false):
+		(ln3 as OmniLight3D).visible = true
+	for ln4 in find_children("*", "SpotLight3D", true, false):
+		(ln4 as SpotLight3D).visible = true
+	for dl in find_children("*", "DirectionalLight3D", true, false):
+		(dl as DirectionalLight3D).shadow_enabled = false
+	await _measure_state("no_sun_shadow")
+	for dl2 in find_children("*", "DirectionalLight3D", true, false):
+		(dl2 as DirectionalLight3D).shadow_enabled = true
+
+	# 3D resolution scale, which is the fill-rate knob
+	var vp: = get_viewport()
+	var old_scale: = vp.scaling_3d_scale
+	vp.scaling_3d_scale = 0.5
+	await _measure_state("half_resolution")
+	vp.scaling_3d_scale = old_scale
+
+	await _measure_state("base_again")
+	print("BUDGET done")
+	get_tree().quit()
 
 func _run_kitshot() -> void :
 	DirAccess.make_dir_recursive_absolute("/tmp/kit2")
