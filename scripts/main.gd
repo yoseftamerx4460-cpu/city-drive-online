@@ -19,6 +19,7 @@ const PropsScript = preload("res://scripts/properties.gd")
 const LifeScript = preload("res://scripts/life.gd")
 const KitScript = preload("res://scripts/kit.gd")
 const BootScript = preload("res://scripts/boot_screen.gd")
+const Blob = preload("res://scripts/blob.gd")
 
 var city: Node3D
 var car: Node3D
@@ -344,6 +345,8 @@ func _ready() -> void :
 		await _run_savetest()
 	elif "--perfcheck" in args:
 		await _run_perfcheck()
+	elif "--stallprobe" in args:
+		await _run_stallprobe()
 	elif "--looktest" in args:
 		await _run_looktest()
 	elif "--walkshot" in args:
@@ -2218,6 +2221,94 @@ func _run_looktest() -> void :
 	RenderingServer.force_draw(false)
 	get_viewport().get_texture().get_image().save_png("/tmp/shots4/look.png")
 	print("LOOKTEST saved=", Story.saved.get("look", {}))
+	get_tree().quit()
+
+func _run_stallprobe() -> void :
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var guard0: = 0
+	while not _boot_closed and guard0 < 600:
+		guard0 += 1
+		await get_tree().process_frame
+	await _frames(20)
+	var lf: Node = null
+	for cc in city.get_children():
+		if cc is Node3D and cc.get_script() == preload("res://scripts/life.gd"):
+			lf = cc
+	print("STALL boot_ms=", Time.get_ticks_msec() - t_boot0, " counts peds=", lf.peds.size() if lf != null else -1, " cars=", lf.cars.size() if lf != null else -1, " blob_dyn=", Blob.dyn.size(), " blob_static=", Blob.statics.size(), " places=", places.places.size(), " nodes=", get_tree().get_node_count())
+	# 120 frames of steady play: script cost and frame pacing
+	var tp_sum: = 0.0
+	var tp_max: = 0.0
+	var dt_max: = 0.0
+	for _i in range(30):
+		await get_tree().process_frame
+		var tp: float = Performance.get_monitor(Performance.TIME_PROCESS)
+		tp_sum += tp
+		tp_max = maxf(tp_max, tp)
+		dt_max = maxf(dt_max, get_process_delta_time())
+	print("STALL idle avg_process_ms=", snappedf(tp_sum / 30.0 * 1000.0, 0.01), " max_process_ms=", snappedf(tp_max * 1000.0, 0.01), " worst_frame_ms=", snappedf(dt_max * 1000.0, 0.01), " calls=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " prims=", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), " vram_mb=", snappedf(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, 0.1), " tex_mb=", snappedf(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, 0.1))
+	var tv0: = Time.get_ticks_usec()
+	city.visible = false
+	var tv1: = Time.get_ticks_usec()
+	await get_tree().process_frame
+	var tv2: = Time.get_ticks_usec()
+	city.visible = true
+	var tv3: = Time.get_ticks_usec()
+	print("STALL toggle city_hide_us=", tv1 - tv0, " next_frame_us=", tv2 - tv1, " show_us=", tv3 - tv2, " city_children=", city.get_child_count())
+	DirAccess.make_dir_recursive_absolute("/tmp/stallsh")
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("/tmp/stallsh/spawn.png")
+	# same measurement while the car drives: this is the state he plays in
+	player.in_car = true
+	car.player = player
+	car.speed_kmh = 0.0
+	for _i2 in range(30):
+		car.speed_kmh = 30.0
+		await get_tree().process_frame
+	var tp2: = 0.0
+	var tp2m: = 0.0
+	var dt2m: = 0.0
+	for _i3 in range(60):
+		car.speed_kmh = 30.0
+		await get_tree().process_frame
+		var tp3: float = Performance.get_monitor(Performance.TIME_PROCESS)
+		tp2 += tp3
+		tp2m = maxf(tp2m, tp3)
+		dt2m = maxf(dt2m, get_process_delta_time())
+	print("STALL drive avg_process_ms=", snappedf(tp2 / 60.0 * 1000.0, 0.01), " max_process_ms=", snappedf(tp2m * 1000.0, 0.01), " worst_frame_ms=", snappedf(dt2m * 1000.0, 0.01), " calls=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " prims=", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), " pos=", player.global_position)
+	# every room: entry cost and the worst frame while the room comes on screen
+	player.in_car = false
+	car.player = null
+	for id in places.places.keys():
+		var enter: Dictionary = {}
+		var leave: Dictionary = {}
+		for d in places.doors:
+			if d["place"] != id:
+				continue
+			if d["inside"]:
+				leave = d
+			else:
+				enter = d
+		if enter.is_empty() or leave.is_empty():
+			continue
+		player.global_position = leave["dest"]
+		player.velocity = Vector3.ZERO
+		cam.snap_now()
+		await _frames(6)
+		var t_enter: = Time.get_ticks_usec()
+		var worst: = 0.0
+		places.use_door(enter)
+		for _f in range(10):
+			await get_tree().process_frame
+			worst = maxf(worst, get_process_delta_time())
+		var entry_ms: = (Time.get_ticks_usec() - t_enter) / 1000.0
+		print("STALL room ", id, " entry_ms=", snappedf(entry_ms, 0.1), " worst_frame_ms=", snappedf(worst * 1000.0, 0.01), " inside=", places.current == id, " calls=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " prims=", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), " nodes=", get_tree().get_node_count())
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("/tmp/stallsh/room-%s.png" % id)
+		var leave_door: Dictionary = leave
+		places.use_door(leave_door)
+		await _frames(10)
+	print("STALL done")
 	get_tree().quit()
 
 func _run_perfcheck() -> void :
