@@ -22,7 +22,7 @@ func _ready() -> void:
 	_font = load("res://assets/fonts/NotoSansArabic-Regular.ttf")
 	_bg = ColorRect.new()
 	_bg.color = Color(0.02, 0.03, 0.05, 0.72)
-	_bg.position = Vector2(8, 356)
+	_bg.position = Vector2(8, 150)
 	_bg.size = Vector2(560, 40)
 	_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_bg)
@@ -96,9 +96,15 @@ func _process(delta: float) -> void:
 			life_n.cars.size() if life_n != null else -1,
 			plc.places.size() if plc != null else -1])
 	_label.text = "\n".join(lines)
-	var h: = float(lines.size()) * 36.0
+	# Nine lines have to fit in the band above the joystick, so the step between
+	# lines is fixed and the font's own leading is trimmed to match it.
+	var lh: = float(_font.get_height(16))
+	var step: = 29.0
+	_label.add_theme_constant_override("line_spacing", int(round(step - lh)))
+	var n_lines: = float(lines.size())
+	var h: = lh + (n_lines - 1.0) * step
 	_label.size = Vector2(548, h)
-	_bg.size = Vector2(564, h + 12)
+	_bg.size = Vector2(564, h + 14)
 	_acc = 0.0
 	_n = 0
 	_frame_ms_sum = 0.0
