@@ -1548,16 +1548,55 @@ func _kit_request(grp: String) -> void :
 		if kit_src == null:
 			kit_src = KitScript.new()
 			add_child(kit_src)
+			# materials and every kit piece are prepared once on the main thread;
+			# after this the worker only builds geometry
+			kit_src._make_mats()
+			kit_src.prewarm_pieces()
 		var kn: = Node3D.new()
 		kn.name = "Kit_" + grp
 		add_child(kn)
 		lod_kit[grp] = kn
 
-# one kit building per frame, so the approach never stalls on a whole block
+# Building one kit building took 20 to 82 ms of main-thread GDScript, which is the
+# stutter felt while driving. The geometry now runs on a worker thread; only the
+# node wrapping and add_child happen on this thread.
+var _kit_tasks: Array = []      # {grp, spec, tid, box}
+var _kit_pending: = {}          # grp -> specs still building
+
+## Time the main-thread part only: with the geometry on a worker this should be
+## microseconds, where a serial build spent 20-165 ms per building.
+var kit_pump_us_max: = 0
+
 func _pump_kit() -> void :
+	var t_pump: = Time.get_ticks_usec()
+	_pump_kit_inner()
+	var used: = Time.get_ticks_usec() - t_pump
+	if used > kit_pump_us_max:
+		kit_pump_us_max = used
+		if OS.has_environment("KIT_TIME") and used > 2000:
+			print("KITPUMPMAIN us=", used)
+
+func _pump_kit_inner() -> void :
+	for t in _kit_tasks.duplicate():
+		if not WorkerThreadPool.is_task_completed(int(t["tid"])):
+			continue
+		WorkerThreadPool.wait_for_task_completion(int(t["tid"]))
+		_kit_tasks.erase(t)
+		var grp_done: = String(t["grp"])
+		_kit_pending[grp_done] = maxi(0, int(_kit_pending.get(grp_done, 1)) - 1)
+		var box: Dictionary = t["box"]
+		var sp_done: Dictionary = t["spec"]
+		var nodes: Array = kit_src.nodes_from(box["meshes"])
+		if lod_kit.get(grp_done) != null:
+			var kn_done: Node3D = lod_kit[grp_done]
+			for n in nodes:
+				if n == null:
+					continue
+				n.position = sp_done["c"]
+				kn_done.add_child(n)
 	for grp in lod_queue.keys():
 		var q: Array = lod_queue[grp]
-		if q.is_empty():
+		if q.is_empty() and int(_kit_pending.get(grp, 0)) == 0:
 			lod_queue.erase(grp)
 			lod_shown[grp] = true
 			if lod_groups.has(grp):
@@ -1565,14 +1604,24 @@ func _pump_kit() -> void :
 			if lod_kit.get(grp) != null:
 				(lod_kit[grp] as Node3D).visible = true
 			return
-		var sp: Dictionary = q.pop_back()
-		var nodes: Array = kit_src.build(sp["w"], sp["d"], sp["f"], int(sp["c"].x * 7.0 + sp["c"].z * 13.0), sp["dist"] != "res", str(sp["dist"]))
-		var kn: Node3D = lod_kit[grp]
-		for n in nodes:
-			if n == null:
-				continue
-			n.position = sp["c"]
-			kn.add_child(n)
+	if not _kit_tasks.is_empty():
+		return
+	for grp2 in lod_queue.keys():
+		var q2: Array = lod_queue[grp2]
+		if q2.is_empty():
+			continue
+		var sp2: Dictionary = q2.pop_back()
+		var box2: Dictionary = {"meshes": []}
+		var w2: = float(sp2["w"])
+		var d2: = float(sp2["d"])
+		var f2: = int(sp2["f"])
+		var sd2: = int(sp2["c"].x * 7.0 + sp2["c"].z * 13.0)
+		var shop2: = bool(sp2["dist"] != "res")
+		var dist2: = String(sp2["dist"])
+		var tid2: = WorkerThreadPool.add_task(func():
+			box2["meshes"] = kit_src.build_meshes(w2, d2, f2, sd2, shop2, dist2), true, "kit_build")
+		_kit_pending[grp2] = int(_kit_pending.get(grp2, 0)) + 1
+		_kit_tasks.append({"grp": grp2, "spec": sp2, "tid": tid2, "box": box2})
 		return
 
 func lod_stats() -> Dictionary :

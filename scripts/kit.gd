@@ -45,8 +45,9 @@ func _load_piece(name: String) -> Array:
 		push_warning("kit: missing piece %s" % name)
 		_pieces[name] = slots
 		return slots
+	# never parented: this only reads the piece's meshes, and keeping it out of the
+	# tree is what lets the geometry be built on a worker thread later
 	var inst: = ps.instantiate()
-	add_child(inst)
 	for m in inst.find_children("*", "MeshInstance3D", true, false):
 		var mi: = m as MeshInstance3D
 		if mi.mesh == null:
@@ -85,7 +86,7 @@ func _load_piece(name: String) -> Array:
 					dst["v"].append(xf * verts[vi])
 					dst["n"].append((xf.basis * norms[vi]).normalized())
 					dst["uv"].append(uvs[vi])
-	inst.queue_free()
+	inst.free()
 	_pieces[name] = slots
 	return slots
 
@@ -355,6 +356,18 @@ func nodes_from(meshes: Array) -> Array:
 func build(w: float, d: float, floors: int, seed_v: int, shop: bool = true, dist: String = "old") -> Array:
 	_make_mats()
 	return nodes_from(build_meshes(w, d, floors, seed_v, shop, dist))
+
+## Load every piece once on the main thread, so nothing loads a resource from a
+## worker thread later.
+func prewarm_pieces() -> void:
+	var names: Array = []
+	for f in DirAccess.get_files_at(PIECE_DIR):
+		if String(f).ends_with(".gltf"):
+			names.append(String(f).trim_suffix(".gltf"))
+	names.sort()
+	for nm in names:
+		_load_piece(String(nm))
+	print("KITPIECES prewarmed=", names.size(), " cached=", _pieces.size())
 
 func tri_count(nodes: Array) -> int:
 	var t: = 0

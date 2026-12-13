@@ -2283,7 +2283,7 @@ func _run_driveprobe() -> void :
 		city._kit_request(g)
 	var kframes: Array = []
 	var kguard: = 0
-	while not city.lod_queue.is_empty() and kguard < 4000:
+	while (not city.lod_queue.is_empty() or not city._kit_tasks.is_empty()) and kguard < 4000:
 		await get_tree().process_frame
 		kframes.append(get_process_delta_time() * 1000.0)
 		kguard += 1
@@ -2293,6 +2293,7 @@ func _run_driveprobe() -> void :
 		kworst = maxf(kworst, float(f))
 		if float(f) > 100.0:
 			kover += 1
+	print("KITPUMPMAINMAX us=", city.kit_pump_us_max)
 	print("KITPUMP groups=", take.size(), " specs=", specs_total, " frames=", kframes.size(), " worst_frame_ms=", snappedf(kworst, 0.01), " over_100ms=", kover, " avg_frame_ms=", snappedf(float(kframes.reduce(func(a, b): return float(a) + float(b), 0.0)) / maxf(1.0, float(kframes.size())), 0.01))
 	get_tree().quit()
 
