@@ -362,6 +362,8 @@ func _ready() -> void :
 		await _run_stallprobe()
 	elif "--driveprobe" in args:
 		await _run_driveprobe()
+	elif "--footcam" in args:
+		await _run_footcam()
 	elif "--budgetprobe" in args:
 		await _run_budgetprobe()
 	elif "--cpuprobe" in args:
@@ -2284,6 +2286,52 @@ func _run_looktest() -> void :
 
 ## Fixed scripted drive: same start, same heading, same speed, same duration,
 ## so a before/after comparison is of the code and not of the route.
+## On foot in the street and inside a room, same camera code, so the two framings
+## can be compared on frames and on numbers.
+func _run_footcam() -> void:
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var guard: = 0
+	while not _boot_closed and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	DirAccess.make_dir_recursive_absolute("/tmp/footcam")
+	var spawn: Vector3 = city.spawn_point()
+	player.in_car = false
+	player.global_position = spawn + Vector3(2.0, 0.2, 6.0)
+	player.rotation.y = 0.0
+	cam.set_target(player)
+	cam.snap_now()
+	for _i in range(20):
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("/tmp/footcam/street.png")
+	var d: float = cam.global_position.distance_to(player.global_position + Vector3.UP * 1.3)
+	print("FOOTCAM street dist=", snappedf(d, 0.01), " follow=", cam.follow_dist, " height=", cam.follow_height, " fov=", snappedf(cam.fov, 0.1), " interior=", cam.interior, " is_foot=", cam.is_foot)
+	places.enter_instant("apartment")
+	for _i2 in range(20):
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("/tmp/footcam/room.png")
+	var d2: float = cam.global_position.distance_to(player.global_position + Vector3.UP * 1.3)
+	print("FOOTCAM room dist=", snappedf(d2, 0.01), " follow=", cam.follow_dist, " height=", cam.follow_height, " fov=", snappedf(cam.fov, 0.1), " interior=", cam.interior, " is_foot=", cam.is_foot)
+	# now walk back out of the room and look at the framing again: if the interior
+	# clamp survives the exit, the camera stays behind and he becomes a speck
+	var leave: Dictionary = {}
+	for dd in places.doors:
+		if String(dd["place"]) == "apartment" and bool(dd["inside"]):
+			leave = dd
+	if not leave.is_empty():
+		places.use_door(leave)
+		for _i3 in range(40):
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("/tmp/footcam/street_after_exit.png")
+		var d3: float = cam.global_position.distance_to(player.global_position + Vector3.UP * 1.3)
+		print("FOOTCAM after_exit dist=", snappedf(d3, 0.01), " follow=", cam.follow_dist, " height=", cam.follow_height, " fov=", snappedf(cam.fov, 0.1), " interior=", cam.interior, " place=", places.current)
+	print("FOOTCAM done")
+	get_tree().quit()
+
 func _run_driveprobe() -> void :
 	game_active = true
 	_control_frame = Engine.get_process_frames()

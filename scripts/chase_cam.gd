@@ -47,11 +47,13 @@ func set_interior(on: bool, center: = Vector3.ZERO) -> void :
 		fov_min = 62.0
 		fov_max = 66.0
 	else:
-		follow_dist = 3.9
-		follow_height = 1.95
-		look_height = 1.45
-		fov_min = 60.0
-		fov_max = 68.0
+		# outdoors on foot: the same framing as indoors. He was a speck in the
+		# street and correctly framed in a room, and the only difference was this.
+		follow_dist = 2.6
+		follow_height = 1.75
+		look_height = 1.35
+		fov_min = 62.0
+		fov_max = 66.0
 	if target != null:
 		_yaw = target.rotation.y + PI
 	snap = true
@@ -61,12 +63,13 @@ func set_target(t: Node3D) -> void :
 	pitch_deg = 14.0
 	is_foot = not (t is VehicleBody3D)
 	if is_foot:
-		follow_dist = 3.9
-		follow_height = 1.95
-		look_height = 1.45
+		# same framing indoors and out, so walking never pulls the camera back
+		follow_dist = 2.6
+		follow_height = 1.75
+		look_height = 1.35
 		look_ahead = 0.0
-		fov_min = 60.0
-		fov_max = 68.0
+		fov_min = 62.0
+		fov_max = 66.0
 		if t != null:
 			_yaw = t.rotation.y + PI
 	else:
