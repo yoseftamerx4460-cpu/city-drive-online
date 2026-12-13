@@ -367,6 +367,9 @@ func _ready() -> void :
 		await _run_stallprobe()
 	elif "--driveprobe" in args:
 		await _run_driveprobe()
+	elif "--drawattrib" in args:
+		await _run_drawattrib()
+		return
 	elif "--footcam" in args:
 		await _run_footcam()
 	elif "--budgetprobe" in args:
@@ -2294,6 +2297,90 @@ func _run_looktest() -> void :
 ## so a before/after comparison is of the code and not of the route.
 ## On foot in the street and inside a room, same camera code, so the two framings
 ## can be compared on frames and on numbers.
+
+func _draw_pair() -> Vector2i:
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	return Vector2i(
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)))
+
+## Which system owns the street's draw calls and primitives: park the camera
+## where the on-foot street frame is taken, then hide one system at a time and
+## read what the renderer stops submitting.
+func _run_drawattrib() -> void :
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var guard: = 0
+	while not _boot_closed and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	var spawn: Vector3 = city.spawn_point()
+	player.in_car = false
+	player.global_position = spawn + Vector3(2.0, 0.2, 6.0)
+	player.rotation.y = 0.0
+	cam.set_target(player)
+	cam.snap_now()
+	for _i in range(30):
+		await get_tree().process_frame
+	var base: Vector2i = await _draw_pair()
+	print("DRAWATTRIB base draws=", base.x, " prims=", base.y)
+	var targets: Array = []
+	for c in get_children():
+		if c is Node3D and c != cam and c != player:
+			var sp: String = ""
+			if c.get_script() != null:
+				sp = String((c.get_script() as Script).resource_path).get_file()
+			targets.append(["main/" + String(c.name) + "[" + sp + "] kids=" + str(c.get_child_count()), c])
+	if city != null:
+		var groups: Dictionary = {}
+		for c3 in city.get_children():
+			if not (c3 is Node3D):
+				continue
+			var nm: String = String(c3.name)
+			var pre: String = nm
+			while pre.length() > 0 and pre[pre.length() - 1].is_valid_int():
+				pre = pre.substr(0, pre.length() - 1)
+			if not groups.has(pre):
+				groups[pre] = []
+			(groups[pre] as Array).append(c3)
+		for k in groups.keys():
+			targets.append(["city:" + String(k) + " n=" + str((groups[k] as Array).size()), groups[k]])
+	for t in targets:
+		var was_list: Array = []
+		var ok: = true
+		if t[1] is Array:
+			for nd0 in (t[1] as Array):
+				if is_instance_valid(nd0):
+					was_list.append([nd0, (nd0 as Node3D).visible])
+					(nd0 as Node3D).visible = false
+		else:
+			var nd: Node3D = t[1]
+			if not is_instance_valid(nd):
+				ok = false
+			else:
+				was_list.append([nd, nd.visible])
+				nd.visible = false
+		if not ok:
+			continue
+		var p2: Vector2i = await _draw_pair()
+		for pair in was_list:
+			(pair[0] as Node3D).visible = bool(pair[1])
+		print("DRAWATTRIB ", t[0], " draws=", base.x - p2.x, " prims=", base.y - p2.y)
+	DirAccess.make_dir_recursive_absolute("/tmp/drawattrib")
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("/tmp/drawattrib/base.png")
+	if places != null:
+		places.visible = false
+		var p3: Vector2i = await _draw_pair()
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("/tmp/drawattrib/noplaces.png")
+		places.visible = true
+		print("DRAWATTRIB places_hidden draws=", base.x - p3.x, " prims=", base.y - p3.y)
+	var back: Vector2i = await _draw_pair()
+	print("DRAWATTRIB restored draws=", back.x, " prims=", back.y)
+	get_tree().quit()
+
 func _run_footcam() -> void:
 	game_active = true
 	_control_frame = Engine.get_process_frames()

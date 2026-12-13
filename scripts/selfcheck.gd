@@ -6,6 +6,7 @@ extends Node
 
 
 var m: Node3D
+var _null_by_parent: Dictionary = {}
 var fails: int = 0
 var rng: = RandomNumberGenerator.new()
 
@@ -68,10 +69,17 @@ func _scene_audit() -> void :
 			meshes += 1
 			if (n as MeshInstance3D).mesh == null:
 				null_mesh += 1
+				var pn: String = "?" if n.get_parent() == null else String(n.get_parent().name)
+				_null_by_parent[pn] = int(_null_by_parent.get(pn, 0)) + 1
 		if n is CollisionShape3D and (n as CollisionShape3D).shape == null:
 			null_shape += 1
 	_chk("scene_transforms_finite", bad_xf == 0, "bad=%d of %d nodes" % [bad_xf, total])
 	_chk("no_null_meshes", null_mesh == 0, "null=%d of %d meshes" % [null_mesh, meshes])
+	if not _null_by_parent.is_empty():
+		var pairs: Array = _null_by_parent.keys()
+		pairs.sort_custom(func(a, b): return int(_null_by_parent[a]) > int(_null_by_parent[b]))
+		for k in pairs.slice(0, 8):
+			print("NULLMESH parent=", k, " count=", _null_by_parent[k])
 	_chk("no_null_collision_shapes", null_shape == 0, "null=%d" % null_shape)
 
 func _null_refs() -> void :
