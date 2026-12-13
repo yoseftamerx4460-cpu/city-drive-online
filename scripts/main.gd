@@ -2377,6 +2377,45 @@ func _run_drawattrib() -> void :
 		get_viewport().get_texture().get_image().save_png("/tmp/drawattrib/noplaces.png")
 		places.visible = true
 		print("DRAWATTRIB places_hidden draws=", base.x - p3.x, " prims=", base.y - p3.y)
+	# same test for the other big systems: hide, sample, save a frame, restore
+	var tests: Array = []
+	var kit_node: Node = null
+	var det: Array = []
+	var mm: Array = []
+	var paint: Array = []
+	for c4 in city.get_children():
+		if not (c4 is Node3D):
+			continue
+		var nm4: String = String(c4.name)
+		if nm4 == "Shadows":
+			tests.append(["shadows", [c4]])
+		elif c4 is MultiMeshInstance3D:
+			mm.append(c4)
+		elif nm4.begins_with("M_detail_"):
+			det.append(c4)
+		elif nm4.begins_with("M_paint_"):
+			paint.append(c4)
+		elif nm4.begins_with("@Node3D") and c4.get_child_count() > 0:
+			kit_node = c4
+	if kit_node != null:
+		tests.append(["kit", [kit_node]])
+	tests.append(["detail", det])
+	tests.append(["multimesh", mm])
+	tests.append(["paint", paint])
+	var idx: = 0
+	for t2 in tests:
+		var was2: Array = []
+		for nd2 in (t2[1] as Array):
+			if is_instance_valid(nd2):
+				was2.append([nd2, (nd2 as Node3D).visible])
+				(nd2 as Node3D).visible = false
+		var p4: Vector2i = await _draw_pair()
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("/tmp/drawattrib/hide_%d_%s.png" % [idx, String(t2[0])])
+		for pr in was2:
+			(pr[0] as Node3D).visible = bool(pr[1])
+		print("DRAWATTRIB HIDE ", t2[0], " nodes=", was2.size(), " draws=", base.x - p4.x, " prims=", base.y - p4.y)
+		idx += 1
 	var back: Vector2i = await _draw_pair()
 	print("DRAWATTRIB restored draws=", back.x, " prims=", back.y)
 	get_tree().quit()
