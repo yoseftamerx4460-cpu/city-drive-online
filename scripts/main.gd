@@ -349,6 +349,8 @@ func _ready() -> void :
 		await _run_stallprobe()
 	elif "--driveprobe" in args:
 		await _run_driveprobe()
+	elif "--kitshot" in args:
+		await _run_kitshot()
 	elif "--looktest" in args:
 		await _run_looktest()
 	elif "--walkshot" in args:
@@ -379,8 +381,6 @@ func _ready() -> void :
 		await _run_doortest()
 	elif "--lodshot" in args:
 		await _run_lodshot()
-	elif "--kitshot" in args:
-		await _run_kitshot()
 	elif "--nearring" in args:
 		_run_nearring()
 	elif "--srdebug" in args:
