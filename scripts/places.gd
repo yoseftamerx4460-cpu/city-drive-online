@@ -1,4 +1,7 @@
+
 extends Node3D
+
+const PerfClock = preload("res://scripts/perf_clock.gd")
 
 
 
@@ -2050,6 +2053,7 @@ func enter_instant(place_id: String) -> void :
 	_sync_interior_camera()
 
 func _process(delta: float) -> void :
+	var _pc_t0: = Time.get_ticks_usec()
 	_t += delta
 	if player != null:
 		var p: Vector3 = player.global_position
@@ -2080,6 +2084,7 @@ func _process(delta: float) -> void :
 		g.position.y += sin(_t * 3.0) * delta * 0.12
 	_update_marker()
 
+	PerfClock.end(_pc_t0)
 func marker_world() -> Vector3:
 	var tid: = Story.target_id()
 	if tid == "":

@@ -1,4 +1,7 @@
+
 extends Node3D
+
+const PerfClock = preload("res://scripts/perf_clock.gd")
 
 
 
@@ -303,6 +306,7 @@ func _ref_pos() -> Vector3:
 	return Vector3.ZERO
 
 func _process(dt: float) -> void :
+	var _pc_t0: = Time.get_ticks_usec()
 	_t += dt
 	var ref: = _ref_pos()
 	for i in range(peds.size()):
@@ -381,3 +385,5 @@ func _process(dt: float) -> void :
 				(_car_lanes[lane_key] as Array).erase(i)
 				_add_to_lane(i, _lane_key(c))
 		_update_car(i, dt)
+
+	PerfClock.end(_pc_t0)

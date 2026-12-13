@@ -1,5 +1,7 @@
 extends CanvasLayer
 
+const PerfClock = preload("res://scripts/perf_clock.gd")
+
 signal save_requested
 signal quality_requested
 signal look_requested
@@ -21,6 +23,7 @@ var _quality_btn: Button
 var _look_btn: Button
 var _fps_btn: Button
 var _fps_lbl: Label
+var _frame_lbl: Label
 var show_fps: = true
 var _fps_acc: = 0.0
 var _fps_n: = 0
@@ -177,6 +180,17 @@ func _ready() -> void :
 	_fps_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_fps_lbl.text = "-- fps"
 	_fps_lbl.visible = show_fps
+	# the frame split he can read off a phone recording: whole frame, our scripts,
+	# and the rest (engine + render + present). GL Compatibility exposes no GPU
+	# timer, so "rest" is a remainder and is labelled as one.
+	_frame_lbl = _label(root, 18, Color(1, 0.85, 0.4, 0.9), Vector2(560, 690))
+	_frame_lbl.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_frame_lbl.offset_left = -220
+	_frame_lbl.offset_right = 220
+	_frame_lbl.offset_top = -84
+	_frame_lbl.offset_bottom = -56
+	_frame_lbl.text = "frame -- ms   script --   rest --"
+	_frame_lbl.visible = show_fps
 
 	_banner = _label(root, 20, Color(1.0, 0.95, 0.7, 0.98), Vector2(240, 100))
 	_banner.custom_minimum_size = Vector2(800, 30)
@@ -325,6 +339,11 @@ func _process(delta: float) -> void :
 		if _fps_acc >= 0.25:
 			var avg: float = _fps_acc / maxf(float(_fps_n), 1.0)
 			_fps_lbl.text = "%d fps  %.1f ms" % [int(Engine.get_frames_per_second()), avg * 1000.0]
+			if _frame_lbl != null:
+				var frame_ms: = avg * 1000.0
+				var script_ms: = float(PerfClock.script_us) / 1000.0
+				PerfClock.script_us = 0
+				_frame_lbl.text = "frame %.0f ms   script %.1f   rest %.0f" % [frame_ms, script_ms, maxf(0.0, frame_ms - script_ms)]
 			_fps_acc = 0.0
 			_fps_n = 0
 	var on_foot: bool = player != null and not player.in_car

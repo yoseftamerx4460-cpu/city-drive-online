@@ -1,4 +1,7 @@
+
 extends CanvasLayer
+
+const PerfClock = preload("res://scripts/perf_clock.gd")
 # Light cartographic minimap, built to /downloads/citygame/docs/MINIMAP.md and
 # to how a radar map is actually drawn: one land colour, roads with a hierarchy,
 # built mass broken into footprints, heading up, range growing with speed, and
@@ -86,6 +89,7 @@ func _apply_pause() -> void :
 
 
 func _process(d: float) -> void :
+	var _pc_t0: = Time.get_ticks_usec()
 	visible = player != null and not places.inside()
 	# the full map owns the whole screen, whatever opened it: the speed readout,
 	# the stat bars, the buttons and the fps line over it are a defect
@@ -120,6 +124,7 @@ func _process(d: float) -> void :
 		_last_pos = player.global_position
 		_c.queue_redraw()
 
+	PerfClock.end(_pc_t0)
 func _ensure_texture() -> void :
 	if _tex != null or city == null:
 		return

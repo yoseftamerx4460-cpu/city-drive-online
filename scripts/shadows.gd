@@ -1,4 +1,7 @@
+
 extends Node3D
+
+const PerfClock = preload("res://scripts/perf_clock.gd")
 ## One place that draws every ground shadow in the city. Each prop registers
 ## itself in Blob.dyn or Blob.statics; this node instances the whole lot into
 ## four draws (one per opacity band) instead of one draw per prop.
@@ -64,11 +67,13 @@ func _place_dyn() -> void :
 		i += 1
 
 func _process(_delta: float) -> void :
+	var _pc_t0: = Time.get_ticks_usec()
 	if Blob.dyn.size() != _dyn_seen:
 		_build()
 		return
 	_place_dyn()
 
+	PerfClock.end(_pc_t0)
 func _write(i: int, at: Vector3, rx: float, rz: float, yaw: float) -> void :
 	if i >= _slots:
 		return

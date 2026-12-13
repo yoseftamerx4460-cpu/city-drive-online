@@ -503,6 +503,11 @@ func _ready() -> void :
 		player.frozen = false
 		cam.snap_now()
 		_control_frame = Engine.get_process_frames()
+		# the overlay goes the moment control is granted, not a frame count later:
+		# on his device the frame-count close never fired and the loading layer
+		# stayed on top of the running game
+		if boot != null:
+			boot.visible = false
 		print("BOOT t=%d control granted (after intro)" % [Time.get_ticks_msec() - t_start])
 	else:
 		game_active = true
@@ -511,6 +516,8 @@ func _ready() -> void :
 		print("PHASE restore ms=", Time.get_ticks_msec() - t_rest)
 		cam.snap_now()
 		_control_frame = Engine.get_process_frames()
+		if boot != null:
+			boot.visible = false
 		print("BOOT t=%d control granted (restored save)" % [Time.get_ticks_msec() - t_start])
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -779,6 +786,9 @@ func _process(_d: float) -> void :
 			hud.visible = true
 		if _boot_shots:
 			await _boot_shot("7-handoff-after")
+			for _pf in range(60):
+				await get_tree().process_frame
+			await _boot_shot("8-playing")
 		print("BOOT t=%d loading screen down (scene complete)" % Time.get_ticks_msec())
 	if game_active and _perf_t < 1.2:
 		print("FRAME ms=", int(_d * 1000.0))
