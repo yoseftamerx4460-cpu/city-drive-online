@@ -11,6 +11,7 @@ var fov_max: = 80.0
 var snap: = false
 
 var interior: = false
+var block: = "init"
 var room_center: = Vector3.ZERO
 
 var _yaw: = 0.0
@@ -37,6 +38,7 @@ func apply_look(d: Vector2) -> void :
 func set_interior(on: bool, center: = Vector3.ZERO) -> void :
 	if not is_foot:
 		return
+	block = "set_interior(true)" if on else "set_interior(false)"
 	interior = on
 	room_center = center
 	pitch_deg = 8.0 if on else 14.0
@@ -62,6 +64,7 @@ func set_target(t: Node3D) -> void :
 	target = t
 	pitch_deg = 14.0
 	is_foot = not (t is VehicleBody3D)
+	block = "set_target(foot)" if is_foot else "set_target(car)"
 	if is_foot:
 		# same framing indoors and out, so walking never pulls the camera back
 		follow_dist = 2.6
