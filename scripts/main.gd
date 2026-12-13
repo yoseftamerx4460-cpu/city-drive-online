@@ -72,8 +72,14 @@ func _ready() -> void :
 	boot = BootScript.new()
 	add_child(boot)
 	boot.phase("init", t_start)
+	_boot_shots = "--bootshots" in args
+	# frame 1 is the boot screen and nothing else: this is what ends the Android
+	# splash, so it must not wait for any world building
 	await get_tree().process_frame
+	print("PHASE first_frame_ms=", Time.get_ticks_msec())
+	boot.phase("first frame", Time.get_ticks_msec())
 	boot.step("world")
+	await _boot_shot("1-bootscreen")
 	_setup_environment()
 	await get_tree().process_frame
 	var t_env: = Time.get_ticks_msec()
@@ -83,6 +89,7 @@ func _ready() -> void :
 	print("LOAD city ms=", Time.get_ticks_msec() - t_env)
 	boot.phase("city", Time.get_ticks_msec() - t_env)
 	boot.step("city")
+	await _boot_shot("2-city")
 	await get_tree().process_frame
 	var t_sr: = Time.get_ticks_msec()
 	_place_showroom()
@@ -105,6 +112,7 @@ func _ready() -> void :
 	print("LOAD places_build ms=", t_placebuild - t_env, " places_total ms=", Time.get_ticks_msec() - t_env)
 	boot.phase("places", Time.get_ticks_msec() - t_placebuild)
 	boot.step("places")
+	await _boot_shot("3-places")
 	await get_tree().process_frame
 	if "--loadshot" in args:
 		await get_tree().process_frame
@@ -118,6 +126,7 @@ func _ready() -> void :
 	props.restore(Story.saved.get("properties", {}))
 	print("boot: environment %d ms, city+places %d ms" % [t_env - t_start, Time.get_ticks_msec() - t_env])
 	boot.step("properties")
+	await _boot_shot("4-properties")
 	await get_tree().process_frame
 
 	car = CarScript.new()
@@ -182,6 +191,7 @@ func _ready() -> void :
 	_warm_begin()
 	_warm_step()
 	boot.step("rooms")
+	await _boot_shot("5-rooms")
 	if "--hudinfo" in args:
 		var w: = get_window()
 		print("HUDINFO window=", w.size, " visible_rect=", get_viewport().get_visible_rect().size,
@@ -822,6 +832,20 @@ func _setup_environment() -> void :
 	sun.shadow_normal_bias = 1.4
 	add_child(sun)
 
+
+var _boot_shots: = false
+var _boot_shot_n: = 0
+
+## One frame of what he actually sees, saved only when --bootshots is passed.
+func _boot_shot(tag: String) -> void :
+	if not _boot_shots:
+		return
+	DirAccess.make_dir_recursive_absolute("/tmp/bootshots")
+	await RenderingServer.frame_post_draw
+	var img: = get_viewport().get_texture().get_image()
+	img.save_png("/tmp/bootshots/%s.png" % tag)
+	_boot_shot_n += 1
+	print("BOOTSHOT ", tag, " at_ms=", Time.get_ticks_msec())
 
 func _frames(n: int) -> void :
 	for i in range(n):
