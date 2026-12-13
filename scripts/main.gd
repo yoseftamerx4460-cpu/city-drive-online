@@ -476,6 +476,9 @@ func _ready() -> void :
 		await _run_mapshot()
 	elif "--cityshot" in args:
 		await _run_cityshot()
+	elif "--drawsweep" in args:
+		await _run_drawsweep()
+		return
 	elif "--sweep" in args:
 		await _run_sweep()
 	elif "--pedshot" in args:
@@ -2297,6 +2300,108 @@ func _run_looktest() -> void :
 ## so a before/after comparison is of the code and not of the route.
 ## On foot in the street and inside a room, same camera code, so the two framings
 ## can be compared on frames and on numbers.
+
+
+func _sweep_targets() -> Array:
+	var out: Array = []
+	var kit_node: Node = null
+	for c in city.get_children():
+		if c is Node3D and String(c.name).begins_with("@Node3D") and c.get_child_count() > 0:
+			kit_node = c
+	if kit_node != null:
+		out.append(["kit", [kit_node]])
+	var yards: Array = []
+	for yid in places.yard_roots.keys():
+		yards.append(places.yard_roots[yid])
+	if not yards.is_empty():
+		out.append(["yards", yards])
+	for c2 in city.get_children():
+		if String(c2.name) == "Shadows":
+			out.append(["shadows", [c2]])
+	out.append(["places", [places]])
+	return out
+
+func _sweep_probe(shot: String) -> void :
+	var targets: Array = _sweep_targets()
+	var base: Vector2i = await _draw_pair()
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("/tmp/sweep2/%s_base.png" % shot)
+	var line: String = "SWEEP %s draws=%d prims=%d" % [shot, base.x, base.y]
+	for t in targets:
+		var was: Array = []
+		for nd in (t[1] as Array):
+			if is_instance_valid(nd):
+				was.append([nd, (nd as Node3D).visible])
+				(nd as Node3D).visible = false
+		var p2: Vector2i = await _draw_pair()
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("/tmp/sweep2/%s_%s.png" % [shot, String(t[0])])
+		for pr in was:
+			(pr[0] as Node3D).visible = bool(pr[1])
+		line += "  %s=%d/%d" % [String(t[0]), base.x - p2.x, base.y - p2.y]
+	print(line)
+
+## Multi-camera sweep: the same attribution from six street-level views and two
+## from the car, so a node that looks dead from one camera cannot be cut if it
+## holds a distant building up from another.
+func _run_drawsweep() -> void :
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var guard: = 0
+	while not _boot_closed and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	DirAccess.make_dir_recursive_absolute("/tmp/sweep2")
+	var free_cam: = Camera3D.new()
+	free_cam.fov = 70.0
+	free_cam.far = 900.0
+	add_child(free_cam)
+	free_cam.current = true
+	var views: = [
+		["a_down_close", Vector3(68, 3.0, 170), Vector3(128, 12, 128)],
+		["b_old_close", Vector3(330, 2.6, 320), Vector3(370, 8, 360)],
+		["c_res_close", Vector3(-440, 2.6, 120), Vector3(-470, 9, 180)],
+		["d_com_close", Vector3(-330, 2.6, -390), Vector3(-280, 8, -360)],
+		["e_park", Vector3(-364, 1.9, 60), Vector3(-364, 1.0, 160)],
+		["f_avenue", Vector3(196, 1.9, -180), Vector3(196, 1.0, -80)],
+	]
+	for v in views:
+		free_cam.global_position = v[1]
+		free_cam.look_at(v[2], Vector3.UP)
+		for _i in range(20):
+			await get_tree().process_frame
+		await _sweep_probe(String(v[0]))
+	# close up on a car so the blob shadow under it is large on screen: this is
+	# where a 12-segment rim would show if it is going to show anywhere
+	player.in_car = false
+	player.global_position = city.spawn_point() + Vector3(2.0, 0.2, 6.0)
+	var feet: Vector3 = player.global_position
+	free_cam.global_position = feet + Vector3(2.6, 2.0, 2.6)
+	free_cam.look_at(feet, Vector3.UP)
+	for _i4 in range(25):
+		await get_tree().process_frame
+	await _sweep_probe("i_car_closeup")
+	free_cam.queue_free()
+	# two frames from the car, because pop-in while driving is what costs us a build
+	var sp: Vector3 = city.spawn_point()
+	player.in_car = true
+	car.global_position = Vector3(city.road_x(5), 1.2, sp.z + 200.0)
+	car.rotation.y = 0.0
+	car.linear_velocity = Vector3.ZERO
+	car.angular_velocity = Vector3.ZERO
+	cam.set_target(car)
+	cam.snap_now()
+	for _i2 in range(25):
+		await get_tree().process_frame
+	await _sweep_probe("g_drive_far")
+	car.global_position = Vector3(city.road_x(5), 1.2, sp.z - 40.0)
+	car.rotation.y = PI
+	cam.snap_now()
+	for _i3 in range(25):
+		await get_tree().process_frame
+	await _sweep_probe("h_drive_back")
+	print("DRAWSWEEP done")
+	get_tree().quit()
 
 func _draw_pair() -> Vector2i:
 	await RenderingServer.frame_post_draw

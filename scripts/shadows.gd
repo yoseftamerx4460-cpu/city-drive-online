@@ -8,8 +8,13 @@ const PerfClock = preload("res://scripts/perf_clock.gd")
 
 const Blob = preload("res://scripts/blob.gd")
 
-const BANDS: = [0.45, 0.70, 0.87, 1.0]
-const ALPHAS: = [0.35, 0.22, 0.11, 0.04]
+# Two bands instead of four: the outer two were alpha 0.11 and 0.04, so they
+# spent 112 of the 196 triangles per blob painting the faintest quarter of the
+# shadow. 16 segments keeps the rim smooth; the fan plus one ring is
+# 36 triangles per blob against 196.
+const BANDS: = [0.60, 1.0]
+const ALPHAS: = [0.34, 0.11]
+const SEGS: = 16
 
 var _mm: Array = []
 var _slots: int = 0
@@ -35,7 +40,7 @@ func _build() -> void :
 	for b in BANDS.size():
 		var mm: = MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = Blob.band(0.0 if b == 0 else BANDS[b - 1], BANDS[b], ALPHAS[b])
+		mm.mesh = Blob.band(0.0 if b == 0 else BANDS[b - 1], BANDS[b], ALPHAS[b], SEGS)
 		mm.instance_count = _slots
 		mm.visible_instance_count = _slots
 		var mi: = MultiMeshInstance3D.new()
