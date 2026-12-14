@@ -13,6 +13,12 @@ var snap: = false
 var interior: = false
 var block: = "init"
 var room_center: = Vector3.ZERO
+## Seconds since the last look drag. The hand always wins; once it has been off
+## the screen for a moment and he is moving, the camera eases back behind him
+## instead of staying at whatever angle he left it.
+var _drag_age: = 999.0
+var _car_yaw_off: = 0.0
+var auto_align: = true
 
 var _yaw: = 0.0
 var pitch_deg: = 14.0
@@ -33,7 +39,9 @@ var look_applied: = Vector2.ZERO
 func apply_look(d: Vector2) -> void :
 	look_applied += d
 	_yaw += deg_to_rad(d.x * look_sens)
+	_car_yaw_off += deg_to_rad(d.x * look_sens)
 	pitch_deg = clampf(pitch_deg + d.y * look_sens, -12.0, 62.0)
+	_drag_age = 0.0
 
 func set_interior(on: bool, center: = Vector3.ZERO) -> void :
 	if not is_foot:
@@ -62,6 +70,7 @@ func set_interior(on: bool, center: = Vector3.ZERO) -> void :
 
 func set_target(t: Node3D) -> void :
 	target = t
+	_car_yaw_off = 0.0
 	pitch_deg = 14.0
 	is_foot = not (t is VehicleBody3D)
 	block = "set_target(foot)" if is_foot else "set_target(car)"
@@ -97,10 +106,15 @@ func _physics_process(delta: float) -> void :
 		var ld: Vector2 = _pad.take_look()
 		if ld != Vector2.ZERO:
 			apply_look(ld)
+	_drag_age += delta
 	var desired: Vector3
 	var look: Vector3
 	if is_foot:
 		var moving: bool = target.get("speed_now") != null and float(target.speed_now) > 0.25
+		# ease back behind his heading once the hand has been off for a second and
+		# he is actually walking; standing still he keeps whatever angle he chose
+		if auto_align and moving and _drag_age > 1.0:
+			_yaw = lerp_angle(_yaw, target.rotation.y + PI, clampf(delta * 1.8, 0.0, 1.0))
 		# orbit round the player on the yaw and pitch the look drag set; the
 		# camera keeps a constant distance and never snaps back to his facing
 		var pr: float = deg_to_rad(pitch_deg)
@@ -120,10 +134,14 @@ func _physics_process(delta: float) -> void :
 		# lead the target by its velocity so the camera keeps its distance instead of trailing
 		var lead: Vector3 = target.linear_velocity * 0.14
 		lead.y = 0.0
-		desired = target.global_position + lead + b.z * follow_dist + Vector3.UP * follow_height
+		# the drag now works in the car too, as an offset that eases back behind it
+		var coff: = b.z.rotated(Vector3.UP, _car_yaw_off)
+		desired = target.global_position + lead + coff * follow_dist + Vector3.UP * follow_height
 		look = target.global_position + Vector3.UP * look_height - b.z * look_ahead
 		var spd: float = target.linear_velocity.length() * 3.6
 		fov = lerp(fov_min, fov_max, clamp(spd / 150.0, 0.0, 1.0))
+		if auto_align and target.linear_velocity.length() > 1.0 and _drag_age > 1.0:
+			_car_yaw_off = lerp_angle(_car_yaw_off, 0.0, clampf(delta * 1.5, 0.0, 1.0))
 	if interior:
 		desired.x = clampf(desired.x, room_center.x - 5.4, room_center.x + 5.4)
 		desired.z = clampf(desired.z, room_center.z - 4.3, room_center.z + 4.3)

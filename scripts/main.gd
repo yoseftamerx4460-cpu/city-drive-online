@@ -3841,6 +3841,11 @@ func _run_padshot() -> void :
 	DirAccess.make_dir_recursive_absolute("/tmp/pad")
 	var pad: = get_node("/root/Pad")
 	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var guard: = 0
+	while not _boot_closed and guard < 900:
+		guard += 1
+		await get_tree().process_frame
 	pad.mode = "foot"
 	pad.in_car = false
 	pad._touches = {}

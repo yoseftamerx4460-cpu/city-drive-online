@@ -22,12 +22,15 @@ var _brake: = Vector2.ZERO
 var _hand: = Vector2.ZERO
 var _steer_rect: = Rect2()
 var _exit: = Vector2.ZERO
+var _fgas: = Vector2.ZERO
+var _fbrake: = Vector2.ZERO
+var _fhand: = Vector2.ZERO
 var _stick_center: = Vector2.ZERO
 var _stick_radius: = 96.0
 var _stick_origin: = Vector2.ZERO
-var _gas_r: = 54.0
-var _brake_r: = 44.0
-var _hand_r: = 40.0
+var _gas_r: = 74.0
+var _brake_r: = 60.0
+var _hand_r: = 48.0
 var _steer_idx: = -1
 var _look_idx: = -1
 var _look_last: = Vector2.ZERO
@@ -74,13 +77,17 @@ func _layout() -> void :
 	var s: = get_viewport().get_visible_rect().size
 	# buttons live in a tight cluster in the bottom right corner so the rest of
 	# the right half of the screen is free for the look drag
-	_gas = Vector2(s.x - 84.0, s.y - 84.0)
-	_brake = Vector2(s.x - 200.0, s.y - 84.0)
-	_hand = Vector2(s.x - 306.0, s.y - 84.0)
+	# walking set: unchanged from before, so his foot controls do not move
+	_fgas = Vector2(s.x - 84.0, s.y - 84.0)
+	_fbrake = Vector2(s.x - 200.0, s.y - 84.0)
+	_fhand = Vector2(s.x - 306.0, s.y - 84.0)
+	_gas = Vector2(s.x - 88.0, s.y - 92.0)
+	_brake = Vector2(s.x - 238.0, s.y - 84.0)
+	_hand = Vector2(s.x - 120.0, s.y - 232.0)
 	_steer_rect = Rect2(50.0, s.y - 230.0, 360.0, 200.0)
 	_stick_center = Vector2(190.0, s.y - 165.0)
 	_stick_origin = _stick_center
-	_exit = Vector2(s.x - 306.0, s.y - 196.0)
+	_exit = Vector2(s.x - 268.0, s.y - 232.0)
 	_ctrl.queue_redraw()
 
 func _input(event: InputEvent) -> void :
@@ -126,13 +133,20 @@ func _input(event: InputEvent) -> void :
 			_update()
 
 func _zone_at(p: Vector2) -> String:
-	if p.distance_to(_gas) < _gas_r + 8.0:
+	var drive: = mode == "drive"
+	var gp: = _gas if drive else _fgas
+	var bp: = _brake if drive else _fbrake
+	var hp: = _hand if drive else _fhand
+	var gr: = (_gas_r if drive else 54.0) + 8.0
+	var br: = (_brake_r if drive else 44.0) + 8.0
+	var hr: = (_hand_r if drive else 40.0) + 8.0
+	if p.distance_to(gp) < gr:
 		return "gas"
-	if p.distance_to(_brake) < _brake_r + 8.0:
+	if p.distance_to(bp) < br:
 		return "brake"
-	if (mode == "drive" or _interact_available) and p.distance_to(_hand) < _hand_r + 8.0:
+	if (drive or _interact_available) and p.distance_to(hp) < hr:
 		return "hand"
-	if mode == "drive" and p.distance_to(_exit) < 56.0:
+	if mode == "drive" and p.distance_to(_exit) < 54.0:
 		return "exit"
 	if p.x < get_viewport().get_visible_rect().size.x * 0.5:
 		return "steer"
@@ -226,14 +240,24 @@ func _draw_ui() -> void :
 		_ctrl.draw_circle(knob_at, 50.0, Color(0.0, 0.0, 0.0, 0.30))
 		_ctrl.draw_circle(knob_at, 44.0, Color(0.85, 0.90, 1.0, 0.55))
 		_ctrl.draw_arc(knob_at, 44.0, 0, TAU, 32, Color(1, 1, 1, 0.95), 4.0)
-		_btn(_gas, _gas_r, Color(0.10, 0.45, 0.22, 0.55), Color(0.45, 1.0, 0.6, 0.95))
-		_label(Locale.t("btn_gas"), _gas, 26, white)
-		_btn(_brake, _brake_r, Color(0.45, 0.10, 0.10, 0.55), Color(1.0, 0.5, 0.5, 0.95))
-		_label(Locale.t("btn_brake"), _brake, 22, white)
+		# Driving controls, not the walking pad relabelled: a pedal for gas, a
+		# stop block for the brake, a park ring for the handbrake, each drawn with
+		# its own shape so it reads as a car control at a glance.
+		_btn(_gas, _gas_r, Color(0.10, 0.45, 0.22, 0.50), Color(0.45, 1.0, 0.6, 0.95))
+		var pedal: = Rect2(_gas + Vector2(-18.0, -44.0), Vector2(36.0, 40.0))
+		_ctrl.draw_rect(pedal, Color(0.45, 1.0, 0.6, 0.92), true)
+		_ctrl.draw_rect(Rect2(pedal.position + Vector2(4.0, 9.0), Vector2(28.0, 4.0)), Color(0.04, 0.18, 0.09, 0.9), true)
+		_ctrl.draw_rect(Rect2(pedal.position + Vector2(4.0, 20.0), Vector2(28.0, 4.0)), Color(0.04, 0.18, 0.09, 0.9), true)
+		_label(Locale.t("btn_gas"), _gas + Vector2(0.0, 44.0), 24, white)
+		_btn(_brake, _brake_r, Color(0.45, 0.10, 0.10, 0.48), Color(1.0, 0.5, 0.5, 0.95))
+		_ctrl.draw_rect(Rect2(_brake + Vector2(-16.0, -40.0), Vector2(32.0, 32.0)), Color(1.0, 0.55, 0.55, 0.92), true)
+		_label(Locale.t("btn_brake"), _brake + Vector2(0.0, 38.0), 22, white)
 		_btn(_hand, _hand_r, Color(0.42, 0.34, 0.06, 0.55), Color(1.0, 0.9, 0.4, 0.9))
-		_label(Locale.t("btn_hand"), _hand, 18, white)
-		_btn(_exit, 60.0, Color(0.42, 0.34, 0.06, 0.55), Color(1.0, 0.9, 0.4, 0.9))
-		_label(Locale.t("btn_exit"), _exit, 22, white)
+		_ctrl.draw_arc(_hand + Vector2(0.0, -10.0), 13.0, 0, TAU, 24, Color(1.0, 0.92, 0.45, 0.95), 5.0)
+		_ctrl.draw_line(_hand + Vector2(0.0, -10.0), _hand + Vector2(0.0, 10.0), Color(1.0, 0.92, 0.45, 0.95), 5.0)
+		_label(Locale.t("btn_hand"), _hand + Vector2(0.0, 30.0), 18, white)
+		_btn(_exit, 46.0, Color(0.42, 0.34, 0.06, 0.55), Color(1.0, 0.9, 0.4, 0.9))
+		_label(Locale.t("btn_exit"), _exit, 20, white)
 	else:
 
 		var base: Vector2 = _stick_origin if _touches.size() > 0 else _stick_center
@@ -245,12 +269,12 @@ func _draw_ui() -> void :
 		_ctrl.draw_circle(knob, 40.0, Color(1, 1, 1, 0.45))
 		_ctrl.draw_arc(knob, 40.0, 0, TAU, 32, Color(1, 1, 1, 0.9), 3.5)
 
-		_btn(_gas, _gas_r, Color(0.10, 0.45, 0.22, 0.62 if run_held else 0.45), Color(0.45, 1.0, 0.6, 0.95))
-		_label(Locale.t("btn_run"), _gas, 26, white)
+		_btn(_fgas, 54.0, Color(0.10, 0.45, 0.22, 0.62 if run_held else 0.45), Color(0.45, 1.0, 0.6, 0.95))
+		_label(Locale.t("btn_run"), _fgas, 26, white)
 
-		_btn(_brake, _brake_r, Color(0.14, 0.30, 0.55, 0.55), Color(0.55, 0.75, 1.0, 0.95))
-		_label(Locale.t("btn_jump"), _brake, 22, white)
+		_btn(_fbrake, 44.0, Color(0.14, 0.30, 0.55, 0.55), Color(0.55, 0.75, 1.0, 0.95))
+		_label(Locale.t("btn_jump"), _fbrake, 22, white)
 
 		if _interact_available:
-			_btn(_hand, _hand_r, Color(0.45, 0.34, 0.06, 0.55), Color(1.0, 0.9, 0.4, 0.95))
-			_label(Locale.t("btn_enter"), _hand, 20, white)
+			_btn(_fhand, 40.0, Color(0.45, 0.34, 0.06, 0.55), Color(1.0, 0.9, 0.4, 0.95))
+			_label(Locale.t("btn_enter"), _fhand, 20, white)
