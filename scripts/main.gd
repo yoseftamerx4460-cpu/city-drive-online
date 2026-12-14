@@ -3995,14 +3995,13 @@ func _place_showroom() -> void :
 			price = 200
 		var tag: = Label3D.new()
 		tag.text = "%s\n%s" % [String(c2["name"]), str(price)]
-		tag.font_size = 48
+		tag.font_size = 34
 		tag.pixel_size = 0.006
 		tag.modulate = Color(1.0, 0.92, 0.45)
 		tag.outline_size = 10
 		tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		tag.no_depth_test = true
 		node2.add_child(tag)
-		tag.global_position = node2.global_position + Vector3(0.0, 2.6, 0.0)
+		tag.global_position = node2.global_position + Vector3(0.0, 1.85, 0.0)
 		shop_cars.append({"id": String(c2["id"]), "name": String(c2["name"]), "price": price, "node": node2, "pos": node2.global_position})
 		idx += 1
 	print("SHOP cars=", shop_cars.size(), " prices=", shop_cars.map(func(x): return x["price"]))
