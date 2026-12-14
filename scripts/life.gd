@@ -234,7 +234,7 @@ func _update_ped(i: int, _dt: float) -> void :
 
 func _build_traffic(car_meshes: Dictionary) -> void :
 	var models: = ["family-sedan", "city-taxi", "family-minivan", "estate-car", "delivery-van", "police-car_v1", "city-bus", "ambulance"]
-	var per_model: = 3
+	var per_model: = 9
 	var ground_offsets: = {}
 	for m in models:
 		if not car_meshes.has(m):

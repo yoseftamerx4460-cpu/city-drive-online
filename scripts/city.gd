@@ -105,7 +105,7 @@ func build(seed_value: int) -> void :
 	coll.name = "CityCollision"
 	add_child(coll)
 	_step("ground", _ground)
-	_step("river", _river)
+	_step("west_edge", _west_edge)
 	_step("roads", _roads)
 	_step("markings", _markings)
 	_step("medians", _medians)
@@ -303,27 +303,20 @@ func _ground() -> void :
 	add_box("asphalt", Vector3(0, -0.06, 0), Vector3(total + 900.0, 0.1, total + 900.0), 6.0)
 	_add_collision(Vector3(0, -0.06, 0), Vector3(total + 900.0, 0.1, total + 900.0))
 
-func _river() -> void :
-
-	var wx: = - half - RIVER_W * 0.5 - 2.0
-	add_box("water", Vector3(wx, 0.02, 0), Vector3(RIVER_W, 0.12, total + 500.0), 18.0)
-
-	var cw: = 8.0
-	var cx: = - half - cw * 0.5 + 0.5
-	add_box("sidewalk", Vector3(cx, 0.1, 0), Vector3(cw, 0.24, total + 40.0), 1.6)
-	_add_collision(Vector3(cx, 0.1, 0), Vector3(cw, 0.24, total + 40.0))
-
-	var rx: = - half - cw + 0.9
-	add_box("detail", Vector3(rx, 1.0, 0), Vector3(0.12, 0.12, total + 40.0), 1.0, true, Color(0.85, 0.85, 0.88))
-	var z: = - half - 20.0
-	while z < half + 20.0:
-		add_box("detail", Vector3(rx, 0.55, z), Vector3(0.12, 1.1, 0.12), 1.0, true, Color(0.8, 0.8, 0.84))
-		z += 6.0
-
-	z = - half + 14.0
-	while z < half - 10.0:
-		palm_spots.append(Vector3(cx, 0.2, z))
-		z += 14.0
+func _west_edge() -> void :
+	# No water any more: the west strip becomes a real column of city blocks,
+	# built by the same block builders as the rest of the map so it matches
+	# instead of reading as a slab, with a road in front of it and a wall behind
+	# it so nothing can drive off the map.
+	var rx: = road_x(-1)
+	add_box("asphalt", Vector3(rx, 0.02, 0), Vector3(ROAD_W, 0.08, total), 6.0)
+	for j in range(GRID):
+		_build_block(-1, j)
+	add_box("sidewalk", Vector3(rx - ROAD_W * 0.5 - 4.0, 0.12, 0), Vector3(8.0, 0.24, total + 40.0), 1.6)
+	_add_collision(Vector3(rx - ROAD_W * 0.5 - 4.0, 0.12, 0), Vector3(8.0, 0.24, total + 40.0))
+	var wall_x: = rx - ROAD_W * 0.5 - 8.0 - 60.0
+	add_box("metal", Vector3(wall_x, 6.0, 0), Vector3(1.0, 12.0, total + 40.0), 1.0, true, Color(0.52, 0.54, 0.58))
+	_add_collision(Vector3(wall_x, 6.0, 0), Vector3(1.0, 12.0, total + 40.0))
 
 func _roads() -> void :
 	for k in range(GRID + 1):

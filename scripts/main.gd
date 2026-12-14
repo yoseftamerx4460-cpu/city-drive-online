@@ -476,6 +476,12 @@ func _ready() -> void :
 		await _run_mapshot()
 	elif "--cityshot" in args:
 		await _run_cityshot()
+	elif "--carstats" in args:
+		await _run_carstats()
+		return
+	elif "--riverview" in args:
+		await _run_riverview()
+		return
 	elif "--drawsweep" in args:
 		await _run_drawsweep()
 		return
@@ -2344,6 +2350,123 @@ func _sweep_probe(shot: String) -> void :
 ## Multi-camera sweep: the same attribution from six street-level views and two
 ## from the car, so a node that looks dead from one camera cannot be cut if it
 ## holds a distant building up from another.
+
+## Look at the water: is there a river, and can a car sit on it?
+
+## How many cars exist, how many can be entered, and how they are spread.
+func _run_carstats() -> void :
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var guard: = 0
+	while not _boot_closed and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	var body: = 0
+	for n in find_children("*", "VehicleBody3D", true, false):
+		body += 1
+	var parked: = 0
+	var parked_nodes: = 0
+	var traffic: = 0
+	var traffic_nodes: = 0
+	for n2 in find_children("*", "MultiMeshInstance3D", true, false):
+		var mm: MultiMesh = (n2 as MultiMeshInstance3D).multimesh
+		if mm == null:
+			continue
+		if n2.get_parent() != null and String(n2.get_parent().name).begins_with("ParkedColliders"):
+			parked += mm.visible_instance_count
+			parked_nodes += 1
+		else:
+			traffic += mm.visible_instance_count
+			traffic_nodes += 1
+	print("CARSTATS enterable_vehicle_bodies=", body, " parked_instances=", parked, " parked_nodes=", parked_nodes, " multimesh_instances=", traffic, " multimesh_nodes=", traffic_nodes)
+	var life_n: Node = null
+	for cc in city.get_children():
+		if cc is Node3D and cc.get_script() != null and String(cc.get_script().resource_path).ends_with("life.gd"):
+			life_n = cc
+	if life_n != null:
+		print("CARSTATS traffic_cars=", life_n.cars.size(), " peds=", life_n.peds.size())
+		var by_line: = {}
+		for c in life_n.cars:
+			var k: String = ("x" if int(c["axis"]) == 0 else "z") + str(snappedf(float(c["line"]), 1.0))
+			by_line[k] = int(by_line.get(k, 0)) + 1
+		var keys: Array = by_line.keys()
+		keys.sort()
+		print("CARSTATS lines_used=", keys.size(), " -> ", str(keys))
+	for n3 in find_children("*", "VehicleBody3D", true, false):
+		print("CARSTATS body name=", n3.name, " parent=", n3.get_parent().name if n3.get_parent() != null else "-", " pos=", (n3 as Node3D).global_position)
+	var mm_list: Array = []
+	for n4 in find_children("*", "MultiMeshInstance3D", true, false):
+		var mm4: MultiMesh = (n4 as MultiMeshInstance3D).multimesh
+		if mm4 == null:
+			continue
+		mm_list.append([mm4.visible_instance_count, String(n4.name), String(n4.get_parent().name) if n4.get_parent() != null else "-"])
+	mm_list.sort_custom(func(a, b): return int(a[0]) > int(b[0]))
+	for i in range(mini(8, mm_list.size())):
+		print("CARSTATS mm ", mm_list[i][0], " name=", mm_list[i][1], " parent=", mm_list[i][2])
+	print("CARSTATS done")
+	get_tree().quit()
+
+func _run_riverview() -> void :
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var guard: = 0
+	while not _boot_closed and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	DirAccess.make_dir_recursive_absolute("/tmp/river")
+	var top: = Camera3D.new()
+	top.fov = 70.0
+	top.far = 4000.0
+	add_child(top)
+	top.global_position = Vector3(-120.0, 900.0, 0.0)
+	top.look_at(Vector3(-120.0, 0.0, 0.0), Vector3.UP)
+	top.current = true
+	for _i in range(8):
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("/tmp/river/top.png")
+	print("RIVER top saved, half=", city.half, " river_w=", city.RIVER_W)
+	top.queue_free()
+	# stand on the west street and look at where the water used to be
+	var w: = Camera3D.new()
+	w.fov = 70.0
+	w.far = 2000.0
+	add_child(w)
+	w.global_position = Vector3(city.road_x(0) + 40.0, 3.2, -70.0)
+	w.look_at(Vector3(city.road_x(0) - 30.0, 10.0, 10.0), Vector3.UP)
+	w.current = true
+	for _iw in range(10):
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("/tmp/river/west_edge.png")
+	w.queue_free()
+	var w2: = Camera3D.new()
+	w2.fov = 70.0
+	w2.far = 2000.0
+	add_child(w2)
+	w2.global_position = Vector3(city.road_x(4), 6.0, -120.0)
+	w2.look_at(Vector3(city.road_x(0) - 60.0, 12.0, 40.0), Vector3.UP)
+	w2.current = true
+	for _iw2 in range(10):
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("/tmp/river/west_skyline.png")
+	w2.queue_free()
+	# drive the car to the middle of the river and look at it
+	player.in_car = true
+	car.global_position = Vector3(-625.0, 1.0, 0.0)
+	car.rotation.y = PI * 0.5
+	car.linear_velocity = Vector3.ZERO
+	cam.set_target(car)
+	cam.snap_now()
+	for _i2 in range(40):
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("/tmp/river/car_on_water.png")
+	print("RIVER car y=", snappedf(car.global_position.y, 0.01), " at=", car.global_position, " speed=", snappedf(car.speed_kmh, 0.1))
+	print("RIVERV done")
+	get_tree().quit()
+
 func _run_drawsweep() -> void :
 	game_active = true
 	_control_frame = Engine.get_process_frames()
