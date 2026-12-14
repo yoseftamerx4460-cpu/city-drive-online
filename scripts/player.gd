@@ -6,6 +6,7 @@ const Blob = preload("res://scripts/blob.gd")
 const Spec = preload("res://scripts/spec.gd")
 const HumanRig = preload("res://scripts/human.gd")
 
+signal wants_street(idx: int)
 signal entered_car
 signal exited_car
 
@@ -35,6 +36,16 @@ var _regen_delay: = 0.0
 var _exhausted: = false
 var _jump_latch: = false
 var _near_car: = false
+## The parked street car he is standing next to, or -1. The city keeps one
+## record per parked car; this is its index, and taking it is what the enter
+## button does when there is no door and no car of his own in reach.
+var street_idx: = - 1
+var city: Node = null
+## The frame he got in. The exit check must not fire on that same frame: the
+## press that put him in the car is still "just pressed" for anything that runs
+## later in the frame, which is how getting into a street car kicked him straight
+## back out again.
+var enter_frame: = - 1
 
 func _ready() -> void :
 	Blob.register(self, 0.6, 0.42)
@@ -207,18 +218,27 @@ func _physics_process(delta: float) -> void :
 
 
 	_near_car = car != null and is_instance_valid(car) and global_position.distance_to(car.global_position) < Spec.PED_ENTER_RANGE and global_position.y < 100.0
+	street_idx = - 1
+	if city != null and is_instance_valid(city) and city.has_method("street_car_near"):
+		street_idx = int(city.street_car_near(global_position, Spec.PED_ENTER_RANGE + 1.2))
 	var tgt: Dictionary = {}
 	if places != null:
 		tgt = places.target_near(global_position)
 	near_label = String(tgt.get("label_key", "")) if not tgt.is_empty() else ""
 	near_dyn = String(tgt.get("label_dyn", "")) if not tgt.is_empty() else ""
+	# standing next to a parked street car says what the button will do, unless
+	# a door or his own car has the button first
+	if tgt.is_empty() and not _near_car and street_idx >= 0:
+		near_label = "prompt_enter"
 	if pad != null:
-		pad.set_interact_available(_near_car or not tgt.is_empty())
+		pad.set_interact_available(_near_car or not tgt.is_empty() or street_idx >= 0)
 	if _interact_pressed():
 		if not tgt.is_empty():
 			_use_target(tgt)
 		elif _near_car:
 			enter_car()
+		elif street_idx >= 0:
+			wants_street.emit(street_idx)
 
 func _use_target(tgt: Dictionary) -> void :
 	if String(tgt["kind"]) == "door":
@@ -327,6 +347,7 @@ func enter_car() -> void :
 	if in_car or car == null:
 		return
 	in_car = true
+	enter_frame = Engine.get_process_frames()
 	visible = false
 	set_physics_process(false)
 	velocity = Vector3.ZERO

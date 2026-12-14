@@ -22,6 +22,8 @@ var vendor_extra_wheels: Array = []
 const GEN_WHEELS: bool = true
 const HIDE_FLAT_PLANES: bool = false
 var vendor_spin: = 0.0
+var body_node: MeshInstance3D = null
+var body_cs: CollisionShape3D = null
 var driver_rig: Node3D
 var player: Node = null
 var has_driver: = false
@@ -84,6 +86,7 @@ func _build_body() -> void :
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		_fix_tevy_materials(mi)
 		add_child(mi)
+		body_node = mi
 	else:
 		_build_body_fallback()
 	var cs: = CollisionShape3D.new()
@@ -92,6 +95,51 @@ func _build_body() -> void :
 	cs.shape = shape
 	cs.position = Vector3(0, 0.15, 0)
 	add_child(cs)
+	body_cs = cs
+
+
+## A car he found parked in the street has to look like the one he walked up
+## to, so the body becomes the same tevy mesh the city draws. That mesh carries
+## its own wheels, so the game's wheels are hidden and the physics is fitted to
+## the model's own box - a bus is 12.4 m long and cannot keep the sedan's
+## wheels or its 4.3 m collision box.
+func use_tevy_body(model: String) -> void :
+	var mesh: Mesh = load("res://assets/models/tevy/flat_%s_lod2.res" % model)
+	if mesh == null:
+		return
+	var ab: = mesh.get_aabb()
+	if body_node != null and is_instance_valid(body_node):
+		body_node.queue_free()
+	var mi: = MeshInstance3D.new()
+	mi.mesh = mesh
+	# the parked instances are drawn facing the other way round from the driving
+	# body, so the body keeps the 180 the player sedan uses
+	mi.rotation_degrees = Vector3(0, 180, 0)
+	mi.position = Vector3( - ab.get_center().x, - 0.62 - ab.position.y, - ab.get_center().z)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_fix_tevy_materials(mi)
+	add_child(mi)
+	body_node = mi
+	if body_cs != null and body_cs.shape is BoxShape3D:
+		(body_cs.shape as BoxShape3D).size = Vector3(maxf(1.4, ab.size.x * 0.92), maxf(0.8, ab.size.y * 0.62), maxf(3.0, ab.size.z * 0.92))
+		body_cs.position = Vector3(0, 0.15, 0)
+	mass = Spec.CAR_MASS * clampf(ab.size.x * ab.size.y * ab.size.z / 11.3, 0.85, 3.2)
+	var hl: float = ab.size.z * 0.5
+	var hw: float = ab.size.x * 0.5
+	var r: float = clampf(ab.size.y * 0.115, 0.26, 0.48)
+	var wy: float = - 0.62 + r - 0.10
+	var zf: float = - (hl - ab.size.z * 0.17)
+	var zr: float = hl - ab.size.z * 0.17
+	var xs: float = maxf(0.2, hw - 0.20)
+	var spots: Array = [Vector3( - xs, wy, zf), Vector3(xs, wy, zf), Vector3( - xs, wy, zr), Vector3(xs, wy, zr)]
+	for i in range(mini(4, wheels.size())):
+		var w: VehicleWheel3D = wheels[i]
+		w.position = spots[i]
+		w.wheel_radius = r
+		w.wheel_rest_length = 0.16
+		for ch in w.get_children():
+			if ch is MeshInstance3D:
+				(ch as MeshInstance3D).visible = false
 
 
 func _fix_tevy_materials(mi: MeshInstance3D) -> void :

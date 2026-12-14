@@ -142,6 +142,7 @@ func _ready() -> void :
 	player.global_position = spawn + Vector3(-2.6, -0.9, 1.2)
 	_wire_player_model()
 	player.set_car(car)
+	player.city = city
 	car.player = player
 	player.properties = props
 	props.player = player
@@ -313,6 +314,7 @@ func _ready() -> void :
 		get_tree().quit()
 	player.entered_car.connect(_on_entered)
 	player.exited_car.connect(_on_exited)
+	player.wants_street.connect(_on_street_car)
 	hud.save_requested.connect( func() -> void : save_game(true))
 	hud.quality_requested.connect(_toggle_quality)
 	_quality = str(Story.saved.get("quality", "low" if OS.get_name() == "Android" else "high"))
@@ -378,6 +380,10 @@ func _ready() -> void :
 		await _run_cpuprobe()
 	elif "--kitshot" in args:
 		await _run_kitshot()
+	elif "--streetcar" in args:
+		await _run_streetcar()
+	elif "--meshcheck" in args:
+		await _run_meshcheck()
 	elif "--camreturn" in args:
 		await _run_camreturn()
 	elif "--camdrive90" in args:
@@ -859,7 +865,7 @@ func _process(_d: float) -> void :
 			pad5.car_speed = car.speed_kmh
 	if game_active and player != null and not player.in_car:
 		_shop_tick()
-	if player != null and player.in_car and car.speed_kmh < 8.0:
+	if player != null and player.in_car and car.speed_kmh < 8.0 and Engine.get_process_frames() > player.enter_frame:
 		var pad: = get_node_or_null("/root/Pad")
 		if Input.is_action_just_pressed("interact") or (pad != null and pad.consume_interact()):
 			player.exit_car()
@@ -914,6 +920,25 @@ func _buy_car(i: int) -> void :
 	if hud != null:
 		hud.show_text_toast("اشتريت %s" % String(c["name"]))
 	print("SHOP bought=", c["id"], " price=", price, " money=", Story.money)
+
+## He walked up to a car parked on the street and pressed enter: the car leaves
+## the street - its instance stops being drawn and its bay stops blocking - and
+## becomes the car he drives, wearing the model he actually walked up to.
+func _on_street_car(idx: int) -> void :
+	var got: Dictionary = city.take_street_car(idx)
+	if got.is_empty():
+		return
+	var p: Vector3 = got["pos"]
+	car.freeze = false
+	car.global_position = Vector3(p.x, p.y + 0.45, p.z)
+	# the parked instance is drawn at its bay yaw, the driving body at that yaw
+	# plus the 180 the player sedan already carries
+	car.rotation.y = float(got["yaw"]) + PI
+	car.linear_velocity = Vector3.ZERO
+	car.angular_velocity = Vector3.ZERO
+	car.use_tevy_body(String(got["model"]))
+	car.reset_physics_interpolation()
+	player.enter_car()
 
 func _on_entered() -> void :
 	cam.set_target(car)
@@ -4306,6 +4331,113 @@ func _run_camshots() -> void :
 ## off the car, moving, so the judgement is made on what he would see.
 ## Does the gentle return actually behave: does it wait for his hand to be off
 ## the screen, does a held drag still keep its angle, and does it come back.
+## Does the surface merge actually keep the car intact? Compares every traffic
+## and parked model before and after MeshFlat.flat(): surface count, vertex
+## count, bounding box, and whether uv, normal and tangent survived. A changed
+## box or a dropped uv array is the kind of thing that shows up as a bent car.
+## Walk up to a car parked on a street, press the button he would press, and
+## drive it. Prints what the city holds, what the prompt says, whether the car
+## leaves the street, and how far it drives away from the bay.
+func _run_streetcar() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/street")
+	var pad: = get_node("/root/Pad")
+	game_active = true
+	hud.show_fps = false
+	if hud._fps_lbl != null:
+		hud._fps_lbl.visible = false
+	if hud._frame_lbl != null:
+		hud._frame_lbl.visible = false
+	_control_frame = Engine.get_process_frames()
+	var guard: = 0
+	while not _boot_closed and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	pad.ui_enabled = true
+	print("STREET parked=", city.parked_table.size(), " left=", city.street_cars_left())
+	# the nearest parked car to where he starts, but far enough that the frame
+	# shows him walking up to it rather than standing inside it
+	var idx: int = - 1
+	var best: float = 1.0e9
+	var from: Vector3 = car.global_position
+	for i in range(city.parked_table.size()):
+		var e: Dictionary = city.parked_table[i]
+		var d: float = Vector2(e["pos"].x - from.x, e["pos"].z - from.z).length()
+		if d < best and d > 3.0:
+			best = d
+			idx = i
+	if idx < 0:
+		print("STREET no car found")
+		get_tree().quit()
+		return
+	var rec: Dictionary = city.parked_table[idx]
+	var spot: Vector3 = rec["pos"]
+	print("STREET target idx=", idx, " model=", rec["model"], " dist_from_spawn=", snappedf(best, 0.01), " mm=", rec["mm"] != null, " inst=", rec["idx"])
+	# stand him beside the car, on the road side, and let his own frame run
+	player.global_position = Vector3(spot.x + 2.2, spot.y + 0.6, spot.z + 0.6)
+	player.velocity = Vector3.ZERO
+	await _frames(25)
+	print("STREET prompt street_idx=", player.street_idx, " label=", player.near_label, " text=", Locale.t(player.near_label), " pad_avail=", pad.get("_interact_available"))
+	_grab("/tmp/street/01_prompt.png")
+	Input.action_press("interact")
+	await _frames(3)
+	Input.action_release("interact")
+	await _frames(25)
+	print("STREET taken in_car=", player.in_car, " taken=", rec["taken"], " left=", city.street_cars_left(), " car_at=", car.global_position, " body=", rec["model"])
+	_grab("/tmp/street/02_inside.png")
+	pad.throttle = 1.0
+	await _frames(70)
+	pad.throttle = 0.0
+	var moved: float = Vector2(car.global_position.x - spot.x, car.global_position.z - spot.z).length()
+	print("STREET drive kmh=", snappedf(float(car.speed_kmh), 1.0), " moved_from_bay=", snappedf(moved, 0.01))
+	_grab("/tmp/street/03_driving.png")
+	print("STREET done")
+	get_tree().quit()
+
+func _run_meshcheck() -> void :
+	var MF = preload("res://scripts/meshflat.gd")
+	var models: = ["family-sedan", "city-taxi", "family-minivan", "estate-car", "delivery-van", "police-car_v1", "city-bus", "ambulance", "supercar_v2"]
+	for m in models:
+		var raw: Mesh = load("res://assets/models/tevy/flat_%s_lod2.res" % m)
+		if raw == null:
+			print("MESHCHK ", m, " LOAD FAILED")
+			continue
+		var flat: Mesh = MF.flat(raw)
+		var a: AABB = raw.get_aabb()
+		var b: AABB = flat.get_aabb()
+		var va: int = 0
+		var vb: int = 0
+		var uva: int = 0
+		var uvb: int = 0
+		var na: int = 0
+		var nb: int = 0
+		var ta: int = 0
+		var tb: int = 0
+		for i in range(raw.get_surface_count()):
+			var arr: Array = raw.surface_get_arrays(i)
+			va += (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+			if arr[Mesh.ARRAY_TEX_UV] != null and (arr[Mesh.ARRAY_TEX_UV] as PackedVector2Array).size() > 0:
+				uva += 1
+			if arr[Mesh.ARRAY_NORMAL] != null and (arr[Mesh.ARRAY_NORMAL] as PackedVector3Array).size() > 0:
+				na += 1
+			if arr[Mesh.ARRAY_TANGENT] != null and (arr[Mesh.ARRAY_TANGENT] as PackedFloat32Array).size() > 0:
+				ta += 1
+		for i in range(flat.get_surface_count()):
+			var arr: Array = flat.surface_get_arrays(i)
+			vb += (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+			if arr[Mesh.ARRAY_TEX_UV] != null and (arr[Mesh.ARRAY_TEX_UV] as PackedVector2Array).size() > 0:
+				uvb += 1
+			if arr[Mesh.ARRAY_NORMAL] != null and (arr[Mesh.ARRAY_NORMAL] as PackedVector3Array).size() > 0:
+				nb += 1
+			if arr[Mesh.ARRAY_TANGENT] != null and (arr[Mesh.ARRAY_TANGENT] as PackedFloat32Array).size() > 0:
+				tb += 1
+		print("MESHCHK ", m, " surf ", raw.get_surface_count(), "->", flat.get_surface_count(), 
+			" verts ", va, "->", vb, 
+			" box ", snappedf(a.size.x, 0.01), "x", snappedf(a.size.y, 0.01), "x", snappedf(a.size.z, 0.01), 
+			"->", snappedf(b.size.x, 0.01), "x", snappedf(b.size.y, 0.01), "x", snappedf(b.size.z, 0.01), 
+			" uv_surfaces ", uva, "->", uvb, " nrm ", na, "->", nb, " tan ", ta, "->", tb)
+	print("MESHCHK done")
+	get_tree().quit()
+
 func _run_camreturn() -> void :
 	DirAccess.make_dir_recursive_absolute("/tmp/camret")
 	var pad: = get_node("/root/Pad")

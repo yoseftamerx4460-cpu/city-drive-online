@@ -124,6 +124,49 @@ func build(seed_value: int) -> void :
 # a fresh copy per region recalculates and uploads the same surfaces repeatedly.
 var _vehicle_mesh_cache: Dictionary = {}
 
+## Every car drawn parked on a street, one record each, so the player can walk
+## up to any of them and drive it away: the model, where it stands, which
+## MultiMesh instance draws it, and its own collider.
+var parked_table: Array = []
+
+## The nearest parked car he can still take, or -1. Measured on the ground
+## plane, because the bay point sits a little above the pavement.
+func street_car_near(p: Vector3, r: float) -> int:
+	var best: = - 1
+	var bd: float = r * r
+	for i in range(parked_table.size()):
+		var e: Dictionary = parked_table[i]
+		if bool(e["taken"]):
+			continue
+		var ep: Vector3 = e["pos"]
+		var d: float = Vector2(ep.x - p.x, ep.z - p.z).length_squared()
+		if d < bd:
+			bd = d
+			best = i
+	return best
+
+## Take the car out of the street: the instance stops being drawn and its
+## collider stops blocking, so he can drive out of the bay.
+func take_street_car(i: int) -> Dictionary:
+	if i < 0 or i >= parked_table.size():
+		return {}
+	var e: Dictionary = parked_table[i]
+	e["taken"] = true
+	var mm: MultiMesh = e["mm"]
+	var ep: Vector3 = e["pos"]
+	mm.set_instance_transform(int(e["idx"]), Transform3D(Basis().scaled(Vector3.ZERO), Vector3(ep.x, 0.0, ep.z)))
+	var cs: CollisionShape3D = e["cs"]
+	if cs != null and is_instance_valid(cs):
+		cs.set_deferred("disabled", true)
+	return {"model": String(e["model"]), "pos": ep, "yaw": float(e["yaw"])}
+
+func street_cars_left() -> int:
+	var n: = 0
+	for e in parked_table:
+		if not bool(e["taken"]):
+			n += 1
+	return n
+
 func _vehicle_mesh(model: String) -> Mesh:
 	if not _vehicle_mesh_cache.has(model):
 		var mesh: Mesh = load("res://assets/models/tevy/flat_%s_lod2.res" % model)
@@ -1300,8 +1343,12 @@ func _parked_cars() -> void :
 				var rkey: String = "%s@%d" % [model_name, _region_of(pos)]
 				if not by_model.has(rkey):
 					by_model[rkey] = []
-				by_model[rkey].append(Transform3D(basis, model_origin))
-				bodies.append([pos + Vector3(0, bounds.size.y * 0.5, 0), yaw, _region_of(pos), bounds.size])
+				# one record per car, filled with its MultiMesh and instance when the
+				# group is drawn, so the car he walks up to can be found and taken
+				var rec: Dictionary = {"tr": Transform3D(basis, model_origin), "model": model_name, "pos": pos, "yaw": yaw, "mm": null, "idx": - 1, "taken": false, "cs": null}
+				by_model[rkey].append(rec)
+				parked_table.append(rec)
+				bodies.append([pos + Vector3(0, bounds.size.y * 0.5, 0), yaw, _region_of(pos), bounds.size, rec])
 				Blob.register_static(pos, bounds.size.z * 0.5, bounds.size.x * 0.5, yaw)
 				_mark_bay(cx, cz, side, t, length)
 				parked_count += 1
@@ -1322,8 +1369,11 @@ func _parked_cars() -> void :
 		var arr: Array = by_model[rkey]
 		mm.instance_count = arr.size()
 		for k in range(arr.size()):
-			var tr: Transform3D = arr[k]
+			var ent: Dictionary = arr[k]
+			var tr: Transform3D = ent["tr"]
 			mm.set_instance_transform(k, Transform3D(tr.basis, tr.origin + Vector3(0, ground_y, 0)))
+			ent["mm"] = mm
+			ent["idx"] = k
 		var mmi: = MultiMeshInstance3D.new()
 		mmi.multimesh = mm
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1349,6 +1399,9 @@ func _parked_cars() -> void :
 		cs.position = pos
 		cs.rotation.y = yaw
 		(region_bodies[r] as StaticBody3D).add_child(cs)
+		# one collider per car, kept with the car so stealing it clears its bay
+		var rec: Dictionary = b[4]
+		rec["cs"] = cs
 
 func _commit() -> void :
 
