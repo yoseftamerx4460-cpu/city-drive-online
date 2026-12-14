@@ -378,6 +378,20 @@ func _ready() -> void :
 		await _run_cpuprobe()
 	elif "--kitshot" in args:
 		await _run_kitshot()
+	elif "--camreturn" in args:
+		await _run_camreturn()
+	elif "--camdrive90" in args:
+		await _run_camdrive90()
+	elif "--camshots" in args:
+		await _run_camshots()
+	elif "--camlogic" in args:
+		await _run_camlogic()
+	elif "--vidframes" in args:
+		await _run_vidframes()
+	elif "--camdrag" in args:
+		await _run_camdrag()
+	elif "--exitdim" in args:
+		await _run_exitdim()
 	elif "--looktest" in args:
 		await _run_looktest()
 	elif "--walkshot" in args:
@@ -398,6 +412,12 @@ func _ready() -> void :
 		await _run_shopshot()
 	elif "--movetest" in args:
 		await _run_movetest()
+	elif "--showroomdrift" in args:
+		await _run_showroomdrift()
+		return
+	elif "--baysweep" in args:
+		await _run_baysweep()
+		return
 	elif "--padshot" in args:
 		await _run_padshot()
 	elif "--kitpreview" in args:
@@ -833,6 +853,10 @@ func _process(_d: float) -> void :
 		if _save_t >= 60.0:
 			_save_t = 0.0
 			save_game(false)
+	if game_active:
+		var pad5: = get_node_or_null("/root/Pad")
+		if pad5 != null and car != null:
+			pad5.car_speed = car.speed_kmh
 	if game_active and player != null and not player.in_car:
 		_shop_tick()
 	if player != null and player.in_car and car.speed_kmh < 8.0:
@@ -895,16 +919,16 @@ func _on_entered() -> void :
 	cam.set_target(car)
 	var pad: = get_node_or_null("/root/Pad")
 	if pad != null:
-		pad.mode = "drive"
 		pad.in_car = true
+		pad.set_mode("drive")
 		pad.move_vec = Vector2.ZERO
 
 func _on_exited() -> void :
 	cam.set_target(player)
 	var pad: = get_node_or_null("/root/Pad")
 	if pad != null:
-		pad.mode = "foot"
 		pad.in_car = false
+		pad.set_mode("foot")
 
 func _setup_environment() -> void :
 	var sky_mat: = ProceduralSkyMaterial.new()
@@ -3853,14 +3877,526 @@ func _run_padshot() -> void :
 	await _frames(30)
 	RenderingServer.force_draw(false)
 	get_viewport().get_texture().get_image().save_png("/tmp/pad/foot.png")
-	pad.mode = "drive"
-	pad.in_car = true
+	# a real in-car frame: get in through the game's own path so the pad and the
+	# camera switch the way they do for him, not by forcing the mode
+	car.global_position = player.global_position + Vector3(2.0, 0.2, 0.0)
+	car.linear_velocity = Vector3.ZERO
+	player.enter_car()
+	await _frames(30)
 	pad.steer = 0.35
 	pad.throttle = 1.0
 	pad._update()
-	await _frames(20)
+	await _frames(10)
 	RenderingServer.force_draw(false)
 	get_viewport().get_texture().get_image().save_png("/tmp/pad/drive.png")
+	get_tree().quit()
+
+func _grab(path: String) -> void :
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png(path)
+
+## Does a drag turn the camera in each mode, and does the camera stay where he
+## left it? Numbers first, frames second: a drag is only "working" if the yaw
+## the camera uses actually changed and is still changed a second later.
+func _run_camdrag() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/camdrag")
+	var pad: = get_node("/root/Pad")
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var guard: = 0
+	while not _boot_closed and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	pad.ui_enabled = true
+	var s: Vector2 = get_viewport().get_visible_rect().size
+
+	if "--camcar" in OS.get_cmdline_user_args():
+		await _camdrag_car(pad, s)
+		print("CAMDRAG done")
+		get_tree().quit()
+		return
+	# ---------------- on foot ----------------
+	pad.mode = "foot"
+	pad.in_car = false
+	pad._touches = {}
+	pad._update()
+	player.global_position = Vector3(city.road_x(4) + 2.0, 0.4, - city.half + 80.0)
+	player.rotation.y = 0.0
+	cam.set_target(player)
+	cam.snap_now()
+	await _frames(18)
+	# walk forward with the real stick: hold a touch in the left half and pull up
+	var stick: Vector2 = pad._stick_center
+	_touch(stick, 7, true)
+	await _frames(4)
+	_drag(stick + Vector2(0.0, -110.0), 7)
+	await _frames(14)
+	_grab("/tmp/camdrag/foot_0_before.png")
+	var yaw_a: float = cam._yaw
+	# now drag the look on the right half, the way a thumb would
+	var lp: Vector2 = Vector2(s.x * 0.78, s.y * 0.42)
+	_touch(lp, 8, true)
+	await _frames(2)
+	for k in range(8):
+		lp += Vector2(14.0, 0.0)
+		_drag(lp, 8)
+		await _frames(2)
+	_touch(lp, 8, false)
+	await _frames(3)
+	var yaw_b: float = cam._yaw
+	_grab("/tmp/camdrag/foot_1_after_drag.png")
+	await _frames(45)
+	var yaw_c: float = cam._yaw
+	_grab("/tmp/camdrag/foot_2_plus1s.png")
+	_touch(stick + Vector2(0.0, -110.0), 7, false)
+	await _frames(6)
+	print("FOOTDRAG yaw_before_deg=", snappedf(rad_to_deg(yaw_a), 0.1),
+		" yaw_after_drag_deg=", snappedf(rad_to_deg(yaw_b), 0.1),
+		" yaw_plus1s_deg=", snappedf(rad_to_deg(yaw_c), 0.1),
+		" player_yaw_deg=", snappedf(rad_to_deg(player.rotation.y), 0.1),
+		" speed=", snappedf(float(player.speed_now), 0.1))
+
+	if "--camfoot" in OS.get_cmdline_user_args():
+		print("CAMDRAG done")
+		get_tree().quit()
+		return
+	await _camdrag_car(pad, s)
+	print("CAMDRAG done")
+	get_tree().quit()
+
+func _camdrag_car(pad: Node, s: Vector2) -> void :
+	# ---------------- in the car ----------------
+	pad._touches = {}
+	pad._update()
+	var lane_x: float = city.road_x(4) + 4.0
+	car.global_transform = Transform3D(Basis(), Vector3(lane_x, 1.0, - city.half + 120.0))
+	car.rotation.y = PI
+	car.linear_velocity = Vector3.ZERO
+	car.angular_velocity = Vector3.ZERO
+	car.global_position = player.global_position + Vector3(2.0, 0.2, 0.0)
+	player.enter_car()
+	await _frames(16)
+	# hold the gas pedal with a real touch
+	var gp: Vector2 = pad._gas
+	_touch(gp, 9, true)
+	await _frames(40)
+	_grab("/tmp/camdrag/car_0_before.png")
+	var off_a: float = cam._car_yaw_off
+	var steer_a: float = pad.steer
+	# drag where his thumb actually is in the car: left of centre, above the bar
+	var cp: Vector2 = Vector2(s.x * 0.19, s.y * 0.40)
+	_touch(cp, 10, true)
+	await _frames(2)
+	for k in range(8):
+		cp += Vector2(14.0, 0.0)
+		_drag(cp, 10)
+		await _frames(2)
+	_touch(cp, 10, false)
+	await _frames(3)
+	var off_b: float = cam._car_yaw_off
+	var steer_b: float = pad.steer
+	_grab("/tmp/camdrag/car_1_after_drag.png")
+	await _frames(45)
+	var off_c: float = cam._car_yaw_off
+	_grab("/tmp/camdrag/car_2_plus1s.png")
+	_touch(gp, 9, false)
+	await _frames(6)
+	print("CARDRAG yaw_off_before_deg=", snappedf(rad_to_deg(off_a), 0.1),
+		" yaw_off_after_drag_deg=", snappedf(rad_to_deg(off_b), 0.1),
+		" yaw_off_plus1s_deg=", snappedf(rad_to_deg(off_c), 0.1),
+		" steer_before=", snappedf(steer_a, 0.01), " steer_after=", snappedf(steer_b, 0.01),
+		" speed_kmh=", snappedf(float(car.speed_kmh), 1.0))
+
+## خروج is refused above 8 km/h. Show the button in both states so the reason is
+## visible instead of the press just doing nothing.
+func _run_exitdim() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/exitdim")
+	var pad: = get_node("/root/Pad")
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var guard: = 0
+	while not _boot_closed and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	pad.ui_enabled = true
+	car.global_position = player.global_position + Vector3(2.0, 0.2, 0.0)
+	car.linear_velocity = Vector3.ZERO
+	player.enter_car()
+	await _frames(14)
+	pad.throttle = 0.0
+	await _frames(10)
+	print("EXITDIM stopped kmh=", snappedf(float(car.speed_kmh), 0.1))
+	_grab("/tmp/exitdim/stopped.png")
+	pad.throttle = 1.0
+	await _frames(45)
+	print("EXITDIM moving kmh=", snappedf(float(car.speed_kmh), 0.1))
+	_grab("/tmp/exitdim/moving.png")
+	pad.throttle = 0.0
+	await _frames(10)
+	print("EXITDIM done")
+	get_tree().quit()
+
+## Frames for the explainer video, captured as the build actually looks: no
+## diagnostics panel, the real HUD, the real chase camera, the real pad.
+func _run_vidframes() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/vid")
+	var pad: = get_node("/root/Pad")
+	game_active = true
+	hud.show_fps = false
+	if hud._fps_lbl != null:
+		hud._fps_lbl.visible = false
+	if hud._frame_lbl != null:
+		hud._frame_lbl.visible = false
+	_control_frame = Engine.get_process_frames()
+	var guard: = 0
+	while not _boot_closed and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	pad.ui_enabled = true
+
+	# e + f: the mission card and the HUD, at the spawn point he actually starts at
+	pad.in_car = false
+	pad.set_mode("foot")
+	car.global_position = city.spawn_point() + Vector3(9.0, 0.6, 14.0)
+	car.linear_velocity = Vector3.ZERO
+	player.global_position = city.spawn_point()
+	player.rotation.y = PI
+	cam.set_target(player)
+	cam.snap_now()
+	await _frames(14)
+	_grab("/tmp/vid/hud_mission.png")
+	print("VIDFRAMES stage=", Story.stage, " money=", Story.money,
+		" objective=", Story.objective_text() if Story.has_method("objective_text") else "-")
+
+	# b: walking on a pavement, third person, through the real chase camera
+	player.global_position = Vector3(city.road_x(5) + 9.0, 0.4, - city.half + 300.0)
+	player.rotation.y = PI
+	cam.set_target(player)
+	cam.snap_now()
+	await _frames(10)
+	var stick: Vector2 = pad._stick_center
+	_touch(stick, 3, true)
+	await _frames(3)
+	_drag(stick + Vector2(0.0, -100.0), 3)
+	await _frames(12)
+	_grab("/tmp/vid/foot_pavement.png")
+	_touch(stick + Vector2(0.0, -100.0), 3, false)
+	await _frames(3)
+
+	# c: in the car, driving, with the in-car controls on screen
+	car.global_transform = Transform3D(Basis(), Vector3(city.road_x(4) + 4.0, 1.0, - city.half + 220.0))
+	car.rotation.y = PI
+	car.linear_velocity = Vector3(0.0, 0.0, - 9.0)
+	car.angular_velocity = Vector3.ZERO
+	car.global_position = player.global_position + Vector3(2.0, 0.2, 0.0)
+	player.enter_car()
+	await _frames(6)
+	pad.throttle = 1.0
+	await _frames(12)
+	_grab("/tmp/vid/car_drive.png")
+	print("VIDFRAMES car_kmh=", snappedf(float(car.speed_kmh), 1.0), " pad_mode=", pad.mode)
+	pad.throttle = 0.0
+
+	# a: the city from up high over a street with traffic in it
+	var hi: = Camera3D.new()
+	hi.fov = 62.0
+	hi.far = 1600.0
+	add_child(hi)
+	hi.global_position = Vector3(city.road_x(4) - 26.0, 42.0, - city.half + 400.0)
+	hi.look_at(Vector3(city.road_x(4) + 40.0, 2.0, - city.half + 150.0), Vector3.UP)
+	hi.current = true
+	await _frames(10)
+	_grab("/tmp/vid/city_high.png")
+	hi.global_position = Vector3(city.road_x(5) + 2.0, 15.0, - city.half + 330.0)
+	hi.look_at(Vector3(city.road_x(5) + 2.0, 6.0, - city.half + 40.0), Vector3.UP)
+	await _frames(8)
+	_grab("/tmp/vid/city_avenue.png")
+	hi.queue_free()
+
+	# d: the showroom floor, names and prices over the cars
+	if not shop_cars.is_empty():
+		var target: Vector3 = shop_cars[0]["pos"]
+		player.exit_car()
+		await _frames(3)
+		player.in_car = false
+		player.global_position = target + Vector3(-1.6, 0.6, 2.4)
+		player.rotation.y = atan2(1.6, -2.4)
+		cam.set_target(player)
+		cam.snap_now()
+		await _frames(14)
+		_grab("/tmp/vid/showroom.png")
+		# a free camera inside the room: the floor, the cars and the boards, no
+		# body in the way
+		var sc: = Camera3D.new()
+		sc.fov = 68.0
+		sc.far = 300.0
+		add_child(sc)
+		sc.global_position = Vector3(target.x + 1.0, 2.0, target.z + 6.6)
+		sc.look_at(Vector3(target.x + 1.0, 0.9, target.z - 1.0), Vector3.UP)
+		sc.current = true
+		await _frames(10)
+		_grab("/tmp/vid/showroom_hero.png")
+		sc.queue_free()
+		# standing back on the floor so several boards read at once
+		var mid: Vector3 = target
+		if shop_cars.size() > 1:
+			mid = (target + (shop_cars[1]["pos"] as Vector3)) * 0.5
+		player.global_position = mid + Vector3(0.0, 0.6, 5.4)
+		player.rotation.y = PI
+		cam.set_target(player)
+		cam.snap_now()
+		await _frames(14)
+		_grab("/tmp/vid/showroom_wide.png")
+		print("VIDFRAMES shop_pos=", shop_cars.map(func(x): return x["pos"]), " player=", player.global_position)
+		print("VIDFRAMES showroom_cars=", shop_cars.size())
+	var lf: Node3D = null
+	for ch in city.get_children():
+		if ch.get("car_mms") != null:
+			lf = ch
+	if lf != null:
+		print("VIDFACTS districts=", city.district_counts, " blocks=", city.GRID * city.GRID,
+			" traffic_cars=", (lf.cars as Array).size(), " traffic_models=", (lf.car_mms as Dictionary).size(),
+			" peds=", (lf.peds as Array).size())
+	else:
+		print("VIDFACTS districts=", city.district_counts, " life=null")
+	print("VIDFRAMES done")
+	get_tree().quit()
+
+## The camera questions, answered with numbers instead of a slow film: does a
+## drag reach the camera in the car, and does the camera stay where he left it?
+func _run_camlogic() -> void :
+	var pad: = get_node("/root/Pad")
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var guard: = 0
+	while not _boot_closed and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	pad.ui_enabled = true
+	var s: Vector2 = get_viewport().get_visible_rect().size
+
+	# 1. where does a thumb on the left of the screen land in each mode?
+	for m in ["foot", "drive"]:
+		pad.set_mode(String(m))
+		var pts: = [Vector2(s.x * 0.19, s.y * 0.40), Vector2(s.x * 0.10, s.y * 0.55),
+			Vector2(s.x * 0.25, s.y * 0.75), Vector2(s.x * 0.78, s.y * 0.40)]
+		var out: = []
+		for p in pts:
+			out.append("%s=%s" % [str(p.round()), pad._zone_at(p)])
+		print("ZONES mode=", m, " ", out)
+
+	# 2. does the camera stay where he left it, on foot and in the car?
+	pad.set_mode("foot")
+	pad._touches = {}
+	player.in_car = false
+	player.global_position = Vector3(city.road_x(4) + 2.0, 0.4, - city.half + 80.0)
+	player.rotation.y = 0.0
+	player.set("speed_now", 1.6)
+	cam.set_target(player)
+	cam.snap_now()
+	cam._yaw = deg_to_rad(60.0)
+	cam._drag_age = 0.0
+	for i in range(90):
+		cam._physics_process(1.0 / 60.0)
+	print("FOOTKEEP yaw_after_1p5s_deg=", snappedf(rad_to_deg(cam._yaw), 0.1),
+		" wanted_deg=60.0 player_yaw_deg=", snappedf(rad_to_deg(player.rotation.y), 0.1))
+
+	player.set("speed_now", 0.0)
+	car.global_transform = Transform3D(Basis(), Vector3(city.road_x(4) + 4.0, 1.0, - city.half + 120.0))
+	car.rotation.y = PI
+	player.enter_car()
+	car.linear_velocity = Vector3(0.0, 0.0, - 9.0)
+	cam._car_yaw_off = deg_to_rad(60.0)
+	cam._drag_age = 0.0
+	for i in range(90):
+		cam._physics_process(1.0 / 60.0)
+	print("CARKEEP yaw_off_after_1p5s_deg=", snappedf(rad_to_deg(cam._car_yaw_off), 0.1),
+		" wanted_deg=60.0 speed_ms=", snappedf(car.linear_velocity.length(), 0.1))
+	print("CAMLOGIC done")
+	get_tree().quit()
+
+## The same two questions, as frames: a drag on foot and a drag in the car, and
+## whether the camera is still where he left it a moment later.
+func _run_camshots() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/camshot")
+	var pad: = get_node("/root/Pad")
+	game_active = true
+	hud.show_fps = false
+	if hud._fps_lbl != null:
+		hud._fps_lbl.visible = false
+	if hud._frame_lbl != null:
+		hud._frame_lbl.visible = false
+	_control_frame = Engine.get_process_frames()
+	var guard: = 0
+	while not _boot_closed and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	pad.ui_enabled = true
+	var s: Vector2 = get_viewport().get_visible_rect().size
+
+	# on foot: drag the camera off his shoulder, then walk
+	pad.set_mode("foot")
+	pad._touches = {}
+	player.in_car = false
+	player.global_position = Vector3(city.road_x(5) + 9.0, 0.4, - city.half + 300.0)
+	player.rotation.y = PI
+	cam.set_target(player)
+	cam.snap_now()
+	await _frames(10)
+	var lp: Vector2 = Vector2(s.x * 0.78, s.y * 0.40)
+	_touch(lp, 8, true)
+	await _frames(2)
+	for k in range(9):
+		lp += Vector2(14.0, 0.0)
+		_drag(lp, 8)
+		await _frames(1)
+	_touch(lp, 8, false)
+	await _frames(3)
+	var y0: float = cam._yaw
+	var stick: Vector2 = pad._stick_center
+	_touch(stick, 7, true)
+	await _frames(2)
+	_drag(stick + Vector2(0.0, -110.0), 7)
+	await _frames(16)
+	_grab("/tmp/camshot/foot_angle.png")
+	await _frames(30)
+	_grab("/tmp/camshot/foot_angle_later.png")
+	_touch(stick + Vector2(0.0, -110.0), 7, false)
+	print("CAMSHOT foot yaw_after_drag_deg=", snappedf(rad_to_deg(y0), 0.1),
+		" yaw_now_deg=", snappedf(rad_to_deg(cam._yaw), 0.1),
+		" player_yaw_deg=", snappedf(rad_to_deg(player.rotation.y), 0.1))
+	await _frames(4)
+
+	# in the car: drag on the left, where the camera had no zone at all before
+	car.global_transform = Transform3D(Basis(), Vector3(city.road_x(4) + 4.0, 1.0, - city.half + 220.0))
+	car.rotation.y = PI
+	car.linear_velocity = Vector3(0.0, 0.0, - 9.0)
+	car.angular_velocity = Vector3.ZERO
+	car.global_position = player.global_position + Vector3(2.0, 0.2, 0.0)
+	player.enter_car()
+	await _frames(8)
+	var gp: Vector2 = pad._gas
+	_touch(gp, 9, true)
+	await _frames(14)
+	_grab("/tmp/camshot/car_straight.png")
+	var off0: float = cam._car_yaw_off
+	var cp: Vector2 = Vector2(s.x * 0.19, s.y * 0.40)
+	_touch(cp, 10, true)
+	await _frames(2)
+	for k in range(9):
+		cp += Vector2(14.0, 0.0)
+		_drag(cp, 10)
+		await _frames(1)
+	_touch(cp, 10, false)
+	await _frames(3)
+	_grab("/tmp/camshot/car_orbit.png")
+	var off1: float = cam._car_yaw_off
+	await _frames(30)
+	_grab("/tmp/camshot/car_orbit_later.png")
+	_touch(gp, 9, false)
+	print("CAMSHOT car yaw_off_before_deg=", snappedf(rad_to_deg(off0), 0.1),
+		" after_drag_deg=", snappedf(rad_to_deg(off1), 0.1),
+		" now_deg=", snappedf(rad_to_deg(cam._car_yaw_off), 0.1),
+		" kmh=", snappedf(float(car.speed_kmh), 1.0),
+		" steer=", snappedf(pad.steer, 0.01))
+	print("CAMSHOT done")
+	get_tree().quit()
+
+## Can he still drive with the camera swung right round? Frames at 90 degrees
+## off the car, moving, so the judgement is made on what he would see.
+## Does the gentle return actually behave: does it wait for his hand to be off
+## the screen, does a held drag still keep its angle, and does it come back.
+func _run_camreturn() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/camret")
+	var pad: = get_node("/root/Pad")
+	game_active = true
+	hud.show_fps = false
+	if hud._fps_lbl != null:
+		hud._fps_lbl.visible = false
+	if hud._frame_lbl != null:
+		hud._frame_lbl.visible = false
+	_control_frame = Engine.get_process_frames()
+	var guard: = 0
+	while not _boot_closed and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	pad.ui_enabled = true
+	car.global_transform = Transform3D(Basis(), Vector3(city.road_x(4) + 4.0, 1.0, - city.half + 260.0))
+	car.rotation.y = PI
+	car.linear_velocity = Vector3(0.0, 0.0, - 12.0)
+	car.angular_velocity = Vector3.ZERO
+	player.enter_car()
+	await _frames(8)
+	pad.throttle = 1.0
+	await _frames(14)
+	# he has just dragged the camera round and let go
+	cam._car_yaw_off = deg_to_rad(90.0)
+	cam._drag_age = 0.0
+	var f0: = Engine.get_physics_frames()
+	await _frames(45)
+	print("CAMRET t1.5 off_deg=", snappedf(rad_to_deg(cam._car_yaw_off), 0.1), " kmh=", snappedf(float(car.speed_kmh), 1.0), " phys_frames=", Engine.get_physics_frames() - f0)
+	_grab("/tmp/camret/return_mid.png")
+	await _frames(45)
+	print("CAMRET t3.0 off_deg=", snappedf(rad_to_deg(cam._car_yaw_off), 0.1), " phys_frames=", Engine.get_physics_frames() - f0)
+	await _frames(90)
+	print("CAMRET t6.0 off_deg=", snappedf(rad_to_deg(cam._car_yaw_off), 0.1), " phys_frames=", Engine.get_physics_frames() - f0)
+	_grab("/tmp/camret/return_back.png")
+	# a held drag must keep its angle: keep feeding look input
+	cam._car_yaw_off = 0.0
+	for i in 60:
+		pad.look_delta = Vector2(0.35, 0.0)
+		await get_tree().process_frame
+	print("CAMRET delta=", snappedf(cam.get_physics_process_delta_time(), 0.0001))
+	print("CAMRET held off_deg=", snappedf(rad_to_deg(cam._car_yaw_off), 0.1), " kmh=", snappedf(float(car.speed_kmh), 1.0))
+	# and standing still it does not pull the camera away at all
+	pad.throttle = 0.0
+	pad.handbrake = true
+	await _frames(150)
+	pad.handbrake = false
+	cam._car_yaw_off = deg_to_rad(80.0)
+	cam._drag_age = 0.0
+	var f1: = Engine.get_physics_frames()
+	await _frames(150)
+	print("CAMRET stopped kmh=", snappedf(float(car.speed_kmh), 1.0), " off_deg=", snappedf(rad_to_deg(cam._car_yaw_off), 0.1), " phys_frames=", Engine.get_physics_frames() - f1)
+	print("CAMRET done")
+	get_tree().quit()
+
+func _run_camdrive90() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/cam90")
+	var pad: = get_node("/root/Pad")
+	game_active = true
+	hud.show_fps = false
+	if hud._fps_lbl != null:
+		hud._fps_lbl.visible = false
+	if hud._frame_lbl != null:
+		hud._frame_lbl.visible = false
+	_control_frame = Engine.get_process_frames()
+	var guard: = 0
+	while not _boot_closed and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	pad.ui_enabled = true
+	car.global_transform = Transform3D(Basis(), Vector3(city.road_x(4) + 4.0, 1.0, - city.half + 260.0))
+	car.rotation.y = PI
+	car.linear_velocity = Vector3(0.0, 0.0, - 11.0)
+	car.angular_velocity = Vector3.ZERO
+	player.enter_car()
+	await _frames(8)
+	pad.throttle = 1.0
+	await _frames(14)
+	cam._car_yaw_off = deg_to_rad(90.0)
+	await _frames(6)
+	_grab("/tmp/cam90/drive_90.png")
+	pad.steer = 0.4
+	await _frames(12)
+	_grab("/tmp/cam90/drive_90_steer.png")
+	pad.steer = 0.0
+	cam._car_yaw_off = deg_to_rad(135.0)
+	await _frames(6)
+	_grab("/tmp/cam90/drive_135.png")
+	pad.throttle = 0.0
+	print("CAM90 kmh=", snappedf(float(car.speed_kmh), 1.0), " off_deg=", snappedf(rad_to_deg(cam._car_yaw_off), 0.1))
+	print("CAM90 done")
 	get_tree().quit()
 
 func _run_driveframes() -> void :
@@ -6262,3 +6798,122 @@ func _warm_step() -> bool:
 		_warm_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	print("WARM ", id, " at_ms=", Time.get_ticks_msec() - _warm_t)
 	return false
+
+
+## Every parked car against every building footprint and against every other
+## parked car. This is the "always deformed" case: cars fused into walls or
+## into each other.
+func _run_baysweep() -> void :
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var guard: = 0
+	while not _boot_closed and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	var walls: Array = []
+	for node in city.coll.get_children():
+		var cs: = node as CollisionShape3D
+		if cs == null:
+			continue
+		var box: = cs.shape as BoxShape3D
+		if box != null and box.size.y > 1.0:
+			var w: = Vector2(box.size.x, box.size.z)
+			walls.append(Rect2(Vector2(cs.position.x, cs.position.z) - w * 0.5, w))
+	print("BAYSWEEP walls=", walls.size())
+	var cars: Array = []
+	var parked_meshes: = 0
+	for n in city.get_children():
+		var mmi: = n as MultiMeshInstance3D
+		if mmi == null or mmi.multimesh == null:
+			continue
+		if absf(mmi.visibility_range_end - float(city.VIS_PARKED)) > 0.5:
+			continue
+		parked_meshes += 1
+		var aabb: AABB = mmi.multimesh.mesh.get_aabb()
+		var half_x: = maxf(aabb.size.x, aabb.size.z) * 0.5
+		for k in range(mmi.multimesh.instance_count):
+			var tr: Transform3D = mmi.multimesh.get_instance_transform(k)
+			var p2: = Vector2(tr.origin.x, tr.origin.z)
+			var b: = tr.basis
+			var fwd: = Vector2(b.z.x, b.z.z)
+			var side: = Vector2(b.x.x, b.x.z)
+			var ext: = Vector2(absf(fwd.x) * aabb.size.z + absf(side.x) * aabb.size.x, absf(fwd.y) * aabb.size.z + absf(side.y) * aabb.size.x) * 0.5
+			cars.append({"p": p2, "e": ext, "r": Rect2(p2 - ext, ext * 2.0), "i": k})
+	print("BAYSWEEP parked_meshes=", parked_meshes, " cars=", cars.size())
+	var in_wall: = 0
+	var examples: Array = []
+	for c in cars:
+		for w2 in walls:
+			if (c["r"] as Rect2).intersects(w2):
+				in_wall += 1
+				if examples.size() < 12:
+					examples.append("car@%s in wall@%s" % [str(c["p"]), str(w2.position)])
+				break
+	var in_car: = 0
+	var car_ex: Array = []
+	for a in range(cars.size()):
+		for bb in range(a + 1, cars.size()):
+			if (cars[a]["r"] as Rect2).intersects(cars[bb]["r"]):
+				in_car += 1
+				if car_ex.size() < 12:
+					car_ex.append("car@%s over car@%s" % [str(cars[a]["p"]), str(cars[bb]["p"])])
+	print("BAYSWEEP cars_in_buildings=", in_wall, " car_pairs_overlapping=", in_car)
+	for e in examples:
+		print("BAYSWEEP  ", e)
+	for e2 in car_ex:
+		print("BAYSWEEP  ", e2)
+	DirAccess.make_dir_recursive_absolute("/tmp/bay")
+	var cam2: = Camera3D.new()
+	cam2.fov = 70.0
+	cam2.far = 600.0
+	add_child(cam2)
+	cam2.current = true
+	var shots: = 0
+	for c3 in cars:
+		if shots >= 6:
+			break
+		var p3: Vector3 = Vector3((c3["p"] as Vector2).x, 0.0, (c3["p"] as Vector2).y)
+		if p3.length() < 60.0:
+			continue
+		cam2.global_position = p3 + Vector3(4.5, 2.6, 4.5)
+		cam2.look_at(p3 + Vector3(0.0, 0.6, 0.0), Vector3.UP)
+		await _frames(8)
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("/tmp/bay/car_%d.png" % shots)
+		shots += 1
+	print("BAYSWEEP shots=", shots)
+	print("BAYSWEEP done")
+	get_tree().quit()
+
+
+## The showroom display cars are raw vendor models, and those models carry their
+## own physics bodies. If those are being simulated, the cars will sink or split
+## over time. Watch them for fifteen seconds.
+func _run_showroomdrift() -> void :
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var guard: = 0
+	while not _boot_closed and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	DirAccess.make_dir_recursive_absolute("/tmp/drift")
+	var cx: float = city.road_x(6) + 8.0 + 52.0
+	var c: = Camera3D.new()
+	c.fov = 70.0
+	c.far = 400.0
+	add_child(c)
+	c.global_position = Vector3(cx - 2.0, 2.6, showroom_front_z - 6.0)
+	c.look_at(Vector3(cx + 3.0, 0.6, showroom_front_z - 16.0), Vector3.UP)
+	c.current = true
+	await _frames(20)
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("/tmp/drift/t0.png")
+	for b in find_children("*", "VehicleBody3D", true, false):
+		print("DRIFT t0 body=", b.name, " y=", snappedf((b as Node3D).global_position.y, 0.01), " x=", snappedf((b as Node3D).global_position.x, 0.01))
+	await _frames(140)
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("/tmp/drift/t1.png")
+	for b2 in find_children("*", "VehicleBody3D", true, false):
+		print("DRIFT t1 body=", b2.name, " y=", snappedf((b2 as Node3D).global_position.y, 0.01), " x=", snappedf((b2 as Node3D).global_position.x, 0.01))
+	print("DRIFT done")
+	get_tree().quit()
