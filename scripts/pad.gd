@@ -7,6 +7,17 @@ var in_car: = false
 var steer: = 0.0
 var throttle: = 0.0
 var handbrake: = false
+var _exit_can: = true
+## The exit button dims above 8 km/h. Speed changes every frame, so repaint only
+## when the button's state actually flips, not on every frame.
+var car_speed: = 0.0 :
+	set(v):
+		car_speed = v
+		var can: = v < 8.0
+		if can != _exit_can:
+			_exit_can = can
+			if _ctrl != null:
+				_ctrl.queue_redraw()
 var move_vec: = Vector2.ZERO
 var run_held: = false
 var jump_tapped: = false
@@ -148,9 +159,32 @@ func _zone_at(p: Vector2) -> String:
 		return "hand"
 	if mode == "drive" and p.distance_to(_exit) < 54.0:
 		return "exit"
+	# In the car only the bar he can see steers. The rest of the screen turns the
+	# camera, the same as it does on foot, so the whole left half is not dead for
+	# looking around.
+	if mode == "drive":
+		return "steer" if _steer_rect.has_point(p) else "look"
 	if p.x < get_viewport().get_visible_rect().size.x * 0.5:
 		return "steer"
 	return "look"
+
+## Switching mode has to repaint: the panel draws a different set of controls for
+## walking and for driving, and without this the frame after getting in the car
+## still showed the walking pad.
+func set_mode(m: String) -> void :
+	if mode == m:
+		return
+	mode = m
+	_touches = {}
+	_look_idx = -1
+	_steer_idx = -1
+	steer = 0.0
+	throttle = 0.0
+	handbrake = false
+	run_held = false
+	move_vec = Vector2.ZERO
+	_stick_origin = _stick_center
+	_ctrl.queue_redraw()
 
 func take_look() -> Vector2:
 	var d: = look_delta
@@ -256,8 +290,13 @@ func _draw_ui() -> void :
 		_ctrl.draw_arc(_hand + Vector2(0.0, -10.0), 13.0, 0, TAU, 24, Color(1.0, 0.92, 0.45, 0.95), 5.0)
 		_ctrl.draw_line(_hand + Vector2(0.0, -10.0), _hand + Vector2(0.0, 10.0), Color(1.0, 0.92, 0.45, 0.95), 5.0)
 		_label(Locale.t("btn_hand"), _hand + Vector2(0.0, 30.0), 18, white)
-		_btn(_exit, 46.0, Color(0.42, 0.34, 0.06, 0.55), Color(1.0, 0.9, 0.4, 0.9))
-		_label(Locale.t("btn_exit"), _exit, 20, white)
+		# leaving the car is only allowed under 8 km/h. Say so on the button
+		# instead of leaving it looking dead when he presses it at speed.
+		var can_exit: = car_speed < 8.0
+		_btn(_exit, 46.0, Color(0.42, 0.34, 0.06, 0.55 if can_exit else 0.18), Color(1.0, 0.9, 0.4, 0.9 if can_exit else 0.30))
+		_label(Locale.t("btn_exit"), _exit, 20, white if can_exit else Color(1, 1, 1, 0.30))
+		if not can_exit:
+			_label("٨ كم/س", _exit + Vector2(0.0, 64.0), 15, Color(1.0, 0.9, 0.5, 0.75))
 	else:
 
 		var base: Vector2 = _stick_origin if _touches.size() > 0 else _stick_center
