@@ -380,6 +380,8 @@ func _ready() -> void :
 		await _run_cpuprobe()
 	elif "--kitshot" in args:
 		await _run_kitshot()
+	elif "--streetbig" in args:
+		await _run_streetbig()
 	elif "--streetcar" in args:
 		await _run_streetcar()
 	elif "--meshcheck" in args:
@@ -939,6 +941,12 @@ func _on_street_car(idx: int) -> void :
 	car.use_tevy_body(String(got["model"]))
 	car.reset_physics_interpolation()
 	player.enter_car()
+	# the camera pulls back for a long body: the sedan's 7.6 m follow distance
+	# sat inside a 12.4 m bus, so the screen filled with its own roof
+	var blen: float = float(car.get("body_len"))
+	cam.follow_dist = clampf(7.6 + (blen - 4.85) * 0.85, 7.6, 15.0)
+	cam.follow_height = clampf(3.3 + (blen - 4.85) * 0.40, 3.3, 6.5)
+	cam.snap_now()
 
 func _on_entered() -> void :
 	cam.set_target(car)
@@ -4338,6 +4346,57 @@ func _run_camshots() -> void :
 ## Walk up to a car parked on a street, press the button he would press, and
 ## drive it. Prints what the city holds, what the prompt says, whether the car
 ## leaves the street, and how far it drives away from the bay.
+## The big end of the street cars: a bus and a van, because the body is fitted
+## from the model's own box and the driver still sits at the sedan's seat.
+func _run_streetbig() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/bigcar")
+	var pad: = get_node("/root/Pad")
+	game_active = true
+	hud.show_fps = false
+	if hud._fps_lbl != null:
+		hud._fps_lbl.visible = false
+	if hud._frame_lbl != null:
+		hud._frame_lbl.visible = false
+	_control_frame = Engine.get_process_frames()
+	var guard: = 0
+	while not _boot_closed and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	pad.ui_enabled = true
+	for want in ["city-bus", "delivery-van"]:
+		var idx: = - 1
+		for i in range(city.parked_table.size()):
+			if String(city.parked_table[i]["model"]) == want:
+				idx = i
+				break
+		if idx < 0:
+			print("BIGCAR ", want, " not found")
+			continue
+		var rec: Dictionary = city.parked_table[idx]
+		var spot: Vector3 = rec["pos"]
+		player.global_position = Vector3(spot.x + 3.0, spot.y + 0.6, spot.z)
+		player.velocity = Vector3.ZERO
+		await _frames(20)
+		print("BIGCAR ", want, " idx=", idx, " street_idx=", player.street_idx, " label=", player.near_label)
+		Input.action_press("interact")
+		await _frames(3)
+		Input.action_release("interact")
+		await _frames(30)
+		print("BIGCAR ", want, " in_car=", player.in_car, " taken=", rec["taken"], " left=", city.street_cars_left(), " mass=", snappedf(float(car.mass), 1.0))
+		_grab("/tmp/bigcar/" + want + "_in.png")
+		pad.throttle = 1.0
+		await _frames(50)
+		pad.throttle = 0.0
+		await _frames(10)
+		print("BIGCAR ", want, " kmh=", snappedf(float(car.speed_kmh), 1.0))
+		_grab("/tmp/bigcar/" + want + "_drive.png")
+		player.exit_car()
+		await _frames(20)
+		print("BIGCAR ", want, " exited in_car=", player.in_car, " player_at=", player.global_position)
+		_grab("/tmp/bigcar/" + want + "_out.png")
+	print("BIGCAR done")
+	get_tree().quit()
+
 func _run_streetcar() -> void :
 	DirAccess.make_dir_recursive_absolute("/tmp/street")
 	var pad: = get_node("/root/Pad")

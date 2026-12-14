@@ -23,6 +23,9 @@ const GEN_WHEELS: bool = true
 const HIDE_FLAT_PLANES: bool = false
 var vendor_spin: = 0.0
 var body_node: MeshInstance3D = null
+## How long the body he is driving is, in metres. The camera needs it: a 12.4 m
+## bus with the sedan's 7.6 m follow distance puts the camera inside the bus.
+var body_len: = 4.3
 var body_cs: CollisionShape3D = null
 var driver_rig: Node3D
 var player: Node = null
@@ -108,6 +111,7 @@ func use_tevy_body(model: String) -> void :
 	if mesh == null:
 		return
 	var ab: = mesh.get_aabb()
+	body_len = ab.size.z
 	if body_node != null and is_instance_valid(body_node):
 		body_node.queue_free()
 	var mi: = MeshInstance3D.new()
@@ -121,9 +125,12 @@ func use_tevy_body(model: String) -> void :
 	add_child(mi)
 	body_node = mi
 	if body_cs != null and body_cs.shape is BoxShape3D:
-		(body_cs.shape as BoxShape3D).size = Vector3(maxf(1.4, ab.size.x * 0.92), maxf(0.8, ab.size.y * 0.62), maxf(3.0, ab.size.z * 0.92))
+		# the box must not reach below the wheels: a bus is 3.1 m tall, and sizing
+		# the box from that put its floor under the road, so the bus sat on its
+		# belly with the wheels in the air and would not move at all
+		(body_cs.shape as BoxShape3D).size = Vector3(maxf(1.4, ab.size.x * 0.92), clampf(ab.size.y * 0.5, 0.8, 1.1), maxf(3.0, ab.size.z * 0.92))
 		body_cs.position = Vector3(0, 0.15, 0)
-	mass = Spec.CAR_MASS * clampf(ab.size.x * ab.size.y * ab.size.z / 11.3, 0.85, 3.2)
+	mass = Spec.CAR_MASS * clampf(ab.size.x * ab.size.y * ab.size.z / 11.3, 0.85, 2.0)
 	var hl: float = ab.size.z * 0.5
 	var hw: float = ab.size.x * 0.5
 	var r: float = clampf(ab.size.y * 0.115, 0.26, 0.48)
