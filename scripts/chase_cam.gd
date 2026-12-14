@@ -19,6 +19,16 @@ var room_center: = Vector3.ZERO
 var _drag_age: = 999.0
 var _car_yaw_off: = 0.0
 var auto_align: = true
+## Driving with the camera swung right round hides the road, so while he is
+## actually moving the car the camera eases back behind it on its own. His hand
+## still wins: the ease only runs once the screen has been untouched for a
+## moment, and it is slow enough that a held drag keeps its angle. This is my
+## judgement, not something he asked for - CAR_LOOK_RETURN = false gives the
+## plain free look with no return at all.
+const CAR_LOOK_RETURN: = true
+const CAR_RETURN_AFTER: = 1.2
+const CAR_RETURN_FROM_KMH: = 10.0
+const CAR_RETURN_DEG_PER_S: = 22.0
 
 var _yaw: = 0.0
 var pitch_deg: = 14.0
@@ -111,10 +121,9 @@ func _physics_process(delta: float) -> void :
 	var look: Vector3
 	if is_foot:
 		var moving: bool = target.get("speed_now") != null and float(target.speed_now) > 0.25
-		# ease back behind his heading once the hand has been off for a second and
-		# he is actually walking; standing still he keeps whatever angle he chose
-		if auto_align and moving and _drag_age > 1.0:
-			_yaw = lerp_angle(_yaw, target.rotation.y + PI, clampf(delta * 1.8, 0.0, 1.0))
+		# no ease back on foot. Walking is camera relative, so every angle is as
+		# drivable as the one behind him, and pulling the camera round to his
+		# facing only throws away the angle he chose.
 		# orbit round the player on the yaw and pitch the look drag set; the
 		# camera keeps a constant distance and never snaps back to his facing
 		var pr: float = deg_to_rad(pitch_deg)
@@ -134,14 +143,18 @@ func _physics_process(delta: float) -> void :
 		# lead the target by its velocity so the camera keeps its distance instead of trailing
 		var lead: Vector3 = target.linear_velocity * 0.14
 		lead.y = 0.0
-		# the drag now works in the car too, as an offset that eases back behind it
+		# free look in the car: the drag orbits the camera around the car and the
+		# car never turns because of it. With no offset the framing is exactly the
+		# chase camera it was; as the offset grows the camera swings round the car
+		# and looks at it instead of at the road ahead of it.
+		var spd: float = target.linear_velocity.length() * 3.6
+		if CAR_LOOK_RETURN and _drag_age > CAR_RETURN_AFTER and spd > CAR_RETURN_FROM_KMH:
+			_car_yaw_off = move_toward(_car_yaw_off, 0.0, deg_to_rad(CAR_RETURN_DEG_PER_S) * delta)
 		var coff: = b.z.rotated(Vector3.UP, _car_yaw_off)
 		desired = target.global_position + lead + coff * follow_dist + Vector3.UP * follow_height
-		look = target.global_position + Vector3.UP * look_height - b.z * look_ahead
-		var spd: float = target.linear_velocity.length() * 3.6
+		var ahead: float = maxf(0.0, cos(_car_yaw_off))
+		look = target.global_position + Vector3.UP * look_height - b.z * look_ahead * ahead
 		fov = lerp(fov_min, fov_max, clamp(spd / 150.0, 0.0, 1.0))
-		if auto_align and target.linear_velocity.length() > 1.0 and _drag_age > 1.0:
-			_car_yaw_off = lerp_angle(_car_yaw_off, 0.0, clampf(delta * 1.5, 0.0, 1.0))
 	if interior:
 		desired.x = clampf(desired.x, room_center.x - 5.4, room_center.x + 5.4)
 		desired.z = clampf(desired.z, room_center.z - 4.3, room_center.z + 4.3)
