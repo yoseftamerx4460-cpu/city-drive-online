@@ -380,6 +380,8 @@ func _ready() -> void :
 		await _run_cpuprobe()
 	elif "--kitshot" in args:
 		await _run_kitshot()
+	elif "--streetbuy" in args:
+		await _run_streetbuy()
 	elif "--streetbig" in args:
 		await _run_streetbig()
 	elif "--streetcar" in args:
@@ -4348,6 +4350,72 @@ func _run_camshots() -> void :
 ## leaves the street, and how far it drives away from the bay.
 ## The big end of the street cars: a bus and a van, because the body is fitted
 ## from the model's own box and the driver still sits at the sedan's seat.
+## One car at a time: a street car he stole, then a showroom car he bought, then
+## another street car. Counts what the car is actually drawing each time, which
+## is how a body left standing behind another body shows up.
+func _body_visibles() -> int:
+	var n: = 0
+	for ch in car.get_children():
+		if ch is Node3D and (ch as Node3D).visible and ch != car.driver_rig:
+			var has_mesh: = false
+			if ch is MeshInstance3D:
+				has_mesh = true
+			else:
+				for g in ch.find_children("*", "MeshInstance3D", true, false):
+					has_mesh = true
+					break
+			if has_mesh:
+				n += 1
+	return n
+
+func _run_streetbuy() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/swap")
+	var pad: = get_node("/root/Pad")
+	game_active = true
+	hud.show_fps = false
+	if hud._fps_lbl != null:
+		hud._fps_lbl.visible = false
+	if hud._frame_lbl != null:
+		hud._frame_lbl.visible = false
+	_control_frame = Engine.get_process_frames()
+	var guard: = 0
+	while not _boot_closed and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	pad.ui_enabled = true
+	print("SWAP start bodies=", _body_visibles())
+	var idx: = - 1
+	for i in range(city.parked_table.size()):
+		if String(city.parked_table[i]["model"]) == "city-taxi":
+			idx = i
+			break
+	var spot: Vector3 = city.parked_table[idx]["pos"]
+	player.global_position = Vector3(spot.x + 2.6, spot.y + 0.6, spot.z)
+	await _frames(18)
+	Input.action_press("interact")
+	await _frames(3)
+	Input.action_release("interact")
+	await _frames(25)
+	print("SWAP after_street in_car=", player.in_car, " bodies=", _body_visibles(), " len=", snappedf(float(car.body_len), 0.01))
+	_grab("/tmp/swap/01_street_taxi.png")
+	car.use_registry_car("pueblo-74")
+	await _frames(20)
+	print("SWAP after_buy bodies=", _body_visibles(), " vendor=", car.vendor_node != null)
+	_grab("/tmp/swap/02_bought.png")
+	var idx2: = - 1
+	for i in range(city.parked_table.size()):
+		if String(city.parked_table[i]["model"]) == "delivery-van" and not bool(city.parked_table[i]["taken"]):
+			idx2 = i
+			break
+	car.global_position = Vector3(city.parked_table[idx2]["pos"].x, city.parked_table[idx2]["pos"].y + 0.45, city.parked_table[idx2]["pos"].z)
+	await _frames(10)
+	_on_street_car(idx2)
+	await _frames(25)
+	print("SWAP after_second_street bodies=", _body_visibles(), " vendor=", car.vendor_node != null, " len=", snappedf(float(car.body_len), 0.01))
+	_grab("/tmp/swap/03_van_after_buy.png")
+	print("SWAP done")
+	get_tree().quit()
+
 func _run_streetbig() -> void :
 	DirAccess.make_dir_recursive_absolute("/tmp/bigcar")
 	var pad: = get_node("/root/Pad")

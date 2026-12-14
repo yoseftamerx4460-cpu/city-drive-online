@@ -112,6 +112,14 @@ func use_tevy_body(model: String) -> void :
 		return
 	var ab: = mesh.get_aabb()
 	body_len = ab.size.z
+	# a showroom car he bought is still standing here: the vendor body has to go
+	# too, or the street car and the bought car draw on top of each other
+	if vendor_node != null and is_instance_valid(vendor_node):
+		vendor_node.visible = false
+		vendor_node.queue_free()
+		vendor_node = null
+		vendor_wheels.clear()
+		vendor_extra_wheels.clear()
 	if body_node != null and is_instance_valid(body_node):
 		body_node.queue_free()
 	var mi: = MeshInstance3D.new()
