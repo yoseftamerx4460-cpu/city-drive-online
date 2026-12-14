@@ -479,6 +479,9 @@ func _ready() -> void :
 	elif "--carstats" in args:
 		await _run_carstats()
 		return
+	elif "--shoptest" in args:
+		await _run_shoptest()
+		return
 	elif "--riverview" in args:
 		await _run_riverview()
 		return
@@ -706,7 +709,9 @@ func _restore() -> void :
 	player.reset_physics_interpolation()
 	if bool(Story.saved.get("in_car", false)):
 		player.enter_car()
-	print("RESTORE pos=", pp, " place=", places.current, " in_car=", player.in_car)
+	if Story.saved.has("car_id"):
+		car.use_registry_car(String(Story.saved["car_id"]))
+	print("RESTORE pos=", pp, " place=", places.current, " in_car=", player.in_car, " car=", Story.saved.get("car_id", "stock"))
 
 func _run_savetest() -> void :
 	# A build must load a save written by the build before it. This is a hard
@@ -828,10 +833,63 @@ func _process(_d: float) -> void :
 		if _save_t >= 60.0:
 			_save_t = 0.0
 			save_game(false)
+	if game_active and player != null and not player.in_car:
+		_shop_tick()
 	if player != null and player.in_car and car.speed_kmh < 8.0:
 		var pad: = get_node_or_null("/root/Pad")
 		if Input.is_action_just_pressed("interact") or (pad != null and pad.consume_interact()):
 			player.exit_car()
+
+
+## The showroom is a shop: walk up to a car on the floor, it shows its price, and
+## the interact button buys it. Buying swaps the player's car body for that
+## vendor car and keeps the physics, which is what use_registry_car already does.
+func _shop_tick() -> void :
+	if shop_cars.is_empty():
+		return
+	var best: = -1
+	var bd: = 4.5
+	for i in range(shop_cars.size()):
+		var nd: Node3D = shop_cars[i]["node"]
+		if not is_instance_valid(nd):
+			continue
+		var d: float = player.global_position.distance_to(shop_cars[i]["pos"] as Vector3)
+		if d < bd:
+			bd = d
+			best = i
+	if best != _shop_near:
+		_shop_near = best
+		if best >= 0 and hud != null:
+			var c: Dictionary = shop_cars[best]
+			var price: = int(c["price"])
+			if Story.money >= price:
+				hud.show_text_toast("%s - %d" % [String(c["name"]), price])
+			else:
+				hud.show_text_toast("%s - %d - مش معاك" % [String(c["name"]), price])
+	if best < 0:
+		return
+	var pad2: = get_node_or_null("/root/Pad")
+	var tapped: bool = Input.is_action_just_pressed("interact") or (pad2 != null and pad2.consume_interact())
+	if tapped:
+		_buy_car(best)
+
+func _buy_car(i: int) -> void :
+	if i < 0 or i >= shop_cars.size():
+		return
+	var c: Dictionary = shop_cars[i]
+	var price: = int(c["price"])
+	if Story.money < price:
+		if hud != null:
+			hud.show_text_toast("مش معاك %d" % price)
+		return
+	Story.money -= price
+	Story.money_changed.emit()
+	car.use_registry_car(String(c["id"]))
+	Story.saved["car_id"] = String(c["id"])
+	save_game(false)
+	if hud != null:
+		hud.show_text_toast("اشتريت %s" % String(c["name"]))
+	print("SHOP bought=", c["id"], " price=", price, " money=", Story.money)
 
 func _on_entered() -> void :
 	cam.set_target(car)
@@ -1743,6 +1801,9 @@ func _run_shopshot() -> void :
 	get_viewport().get_texture().get_image().save_png("/tmp/shots4/shops_close.png")
 	get_tree().quit()
 
+var shop_cars: Array = []          # display cars in the showroom: id, name, price, node
+var _shop_near: int = -1
+
 var _quality: = "high"
 var _look_ui: CanvasLayer
 
@@ -2354,6 +2415,54 @@ func _sweep_probe(shot: String) -> void :
 ## Look at the water: is there a river, and can a car sit on it?
 
 ## How many cars exist, how many can be entered, and how they are spread.
+
+## Walk into the showroom, show the prices, buy the entry car, show the result.
+func _run_shoptest() -> void :
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var guard: = 0
+	while not _boot_closed and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	DirAccess.make_dir_recursive_absolute("/tmp/shop")
+	print("SHOPTEST money=", Story.money, " cars=", shop_cars.size())
+	for c in shop_cars:
+		print("SHOPTEST  ", c["id"], " ", c["name"], " price=", c["price"], " at=", c["pos"])
+	if shop_cars.is_empty():
+		print("SHOPTEST no cars")
+		get_tree().quit()
+		return
+	var target: Vector3 = shop_cars[0]["pos"]
+	player.in_car = false
+	player.global_position = target + Vector3(2.6, 0.6, 2.6)
+	player.rotation.y = atan2(-2.6, -2.6)
+	cam.set_target(player)
+	cam.snap_now()
+	for _i in range(30):
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("/tmp/shop/before_buy.png")
+	_shop_tick()
+	print("SHOPTEST near=", _shop_near, " money=", Story.money)
+	var before: = int(Story.money)
+	_buy_car(0)
+	await _frames(6)
+	print("SHOPTEST after buy money=", Story.money, " spent=", before - int(Story.money), " car_id=", Story.saved.get("car_id", "-"))
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("/tmp/shop/after_buy.png")
+	car.global_position = Vector3(shop_cars[0]["pos"].x + 14.0, 0.6, shop_cars[0]["pos"].z + 6.0)
+	car.rotation.y = PI
+	car.linear_velocity = Vector3.ZERO
+	player.global_position = car.global_position + Vector3(3.0, 0.0, 3.0)
+	cam.set_target(car)
+	cam.snap_now()
+	for _i2 in range(30):
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("/tmp/shop/new_car.png")
+	print("SHOPTEST done")
+	get_tree().quit()
+
 func _run_carstats() -> void :
 	game_active = true
 	_control_frame = Engine.get_process_frames()
@@ -3853,8 +3962,9 @@ func _place_showroom() -> void :
 	# and roof through the travel lane. Leave the rear sidewalk clear.
 	showroom_front_z = cz - 52.0 + 23.0
 	# display row: the vendor cars for this district's tier, from the registry
-	var tier: String = "expensive"
+	var tier: String = "cheap"
 	var cars: Array = []
+	shop_cars.clear()
 	for c in CarReg.by_tier(tier):
 		var ps: PackedScene = load(String(c["model"]))
 		if ps == null:
@@ -3875,6 +3985,27 @@ func _place_showroom() -> void :
 	showroom.build(Vector3(cx, 0.0, 0.0), showroom_front_z, 43.0, cars)
 	print("SHOWROOM built at x=", cx, " front_z=", showroom_front_z, " cars=", cars.size())
 	showroom.merge_boxes()
+	var idx: = 0
+	for c2 in CarReg.by_tier(tier):
+		if idx >= cars.size():
+			break
+		var node2: Node3D = cars[idx]
+		var price: = int(round(float(c2["price"]) / 10.0))
+		if idx == 0:
+			price = 200
+		var tag: = Label3D.new()
+		tag.text = "%s\n%s" % [String(c2["name"]), str(price)]
+		tag.font_size = 48
+		tag.pixel_size = 0.006
+		tag.modulate = Color(1.0, 0.92, 0.45)
+		tag.outline_size = 10
+		tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		tag.no_depth_test = true
+		node2.add_child(tag)
+		tag.global_position = node2.global_position + Vector3(0.0, 2.6, 0.0)
+		shop_cars.append({"id": String(c2["id"]), "name": String(c2["name"]), "price": price, "node": node2, "pos": node2.global_position})
+		idx += 1
+	print("SHOP cars=", shop_cars.size(), " prices=", shop_cars.map(func(x): return x["price"]))
 
 func _run_showroomshot() -> void :
 	DirAccess.make_dir_recursive_absolute("/tmp/sr")
