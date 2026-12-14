@@ -380,6 +380,10 @@ func _ready() -> void :
 		await _run_cpuprobe()
 	elif "--kitshot" in args:
 		await _run_kitshot()
+	elif "--wheelshot" in args:
+		await _run_wheelshot()
+	elif "--lodcheck" in args:
+		await _run_lodcheck()
 	elif "--streetbuy" in args:
 		await _run_streetbuy()
 	elif "--streetbig" in args:
@@ -4367,6 +4371,92 @@ func _body_visibles() -> int:
 			if has_mesh:
 				n += 1
 	return n
+
+## Do the imported meshes carry generated LODs? A mesh that swaps to a
+## simplified copy at distance is the shape of the "deformed, appears suddenly"
+## report, and it would hit buildings and cars alike.
+## Close on the wheels of a stolen street car, standing and rolling, so the
+## question "do they turn" is answered from the frame and not from the code.
+func _run_wheelshot() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/wheel2")
+	var pad: = get_node("/root/Pad")
+	game_active = true
+	hud.show_fps = false
+	if hud._fps_lbl != null:
+		hud._fps_lbl.visible = false
+	if hud._frame_lbl != null:
+		hud._frame_lbl.visible = false
+	_control_frame = Engine.get_process_frames()
+	var guard: = 0
+	while not _boot_closed and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	pad.ui_enabled = true
+	var idx: = - 1
+	for i in range(city.parked_table.size()):
+		if String(city.parked_table[i]["model"]) == "family-sedan":
+			idx = i
+			break
+	var spot: Vector3 = city.parked_table[idx]["pos"]
+	player.global_position = Vector3(spot.x + 2.6, spot.y + 0.6, spot.z)
+	await _frames(18)
+	Input.action_press("interact")
+	await _frames(3)
+	Input.action_release("interact")
+	await _frames(25)
+	cam.set_target(car)
+	await _frames(4)
+	cam._car_yaw_off = deg_to_rad(78.0)
+	cam.pitch_deg = 2.0
+	cam.follow_dist = 5.4
+	await _frames(20)
+	_grab("/tmp/wheel2/01_still.png")
+	var rot0: = (car.wheels[0] as Node3D).rotation.x
+	pad.throttle = 1.0
+	await _frames(40)
+	pad.throttle = 0.0
+	var rot1: = (car.wheels[0] as Node3D).rotation.x
+	print("WHEEL2 in_car=", player.in_car, " kmh=", snappedf(float(car.speed_kmh), 1.0), " wheel_x ", snappedf(rot0, 0.01), " -> ", snappedf(rot1, 0.01), " visual_scale=", (car.wheels[0].get_child(0) as Node3D).scale, " visible=", (car.wheels[0].get_child(0) as Node3D).visible)
+	_grab("/tmp/wheel2/02_rolling.png")
+	print("WHEEL2 done")
+	get_tree().quit()
+
+func _run_lodcheck() -> void :
+	var names: = ["Brick_90Angle_L", "Brick_Column_RedBricks", "Roof_Flat", "Window_Round"]
+	for n in names:
+		var path: = "res://assets/megakit/%s.gltf" % n
+		if not ResourceLoader.exists(path):
+			print("LODCHK ", n, " missing")
+			continue
+		var ps: PackedScene = load(path)
+		if ps == null:
+			print("LODCHK ", n, " load failed")
+			continue
+		var root: Node = ps.instantiate()
+		for mi in root.find_children("*", "MeshInstance3D", true, false):
+			var m3: MeshInstance3D = mi
+			if m3.mesh == null:
+				continue
+			var lods: int = 0
+			var tris: int = 0
+			for s in range(m3.mesh.get_surface_count()):
+				var ld: Array = m3.mesh.surface_get_lods(s)
+				lods = maxi(lods, ld.size())
+				var arr: Array = m3.mesh.surface_get_arrays(s)
+				var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+				tris += v.size() / 3
+			print("LODCHK ", n, " surf=", m3.mesh.get_surface_count(), " lod_levels=", lods, " verts=", tris)
+			break
+		root.queue_free()
+	# and the car meshes the city draws
+	var carm: Mesh = load("res://assets/models/tevy/flat_family-sedan_lod2.res")
+	if carm != null:
+		var cl: int = 0
+		for s in range(carm.get_surface_count()):
+			cl = maxi(cl, carm.surface_get_lods(s).size())
+		print("LODCHK flat_family-sedan_lod2 lod_levels=", cl, " surf=", carm.get_surface_count())
+	print("LODCHK done")
+	get_tree().quit()
 
 func _run_streetbuy() -> void :
 	DirAccess.make_dir_recursive_absolute("/tmp/swap")
