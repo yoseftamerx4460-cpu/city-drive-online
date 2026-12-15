@@ -380,6 +380,10 @@ func _ready() -> void :
 		await _run_cpuprobe()
 	elif "--kitshot" in args:
 		await _run_kitshot()
+	elif "--loddiff" in args:
+		await _run_loddiff()
+	elif "--popin" in args:
+		await _run_popin()
 	elif "--streetminaret" in args:
 		await _run_streetminaret()
 	elif "--mosqueonly" in args:
@@ -4428,6 +4432,106 @@ func _body_visibles() -> int:
 ## The minaret from the pavement, at the height and angle a person would see it,
 ## so a before and an after are the same picture and it is his view, not a
 ## diagnostic one.
+## The sudden pop-in: walk the player round the near ring and count the frames
+## where a block inside LOD_NEAR is drawing nothing at all - the far mesh hidden
+## and the kit not there yet. That is the shape of "it appears suddenly": a block
+## with a hole in it until its kit is finished.
+## The switch itself: one block, one fixed camera, and the player standing just
+## outside and just inside the near ring. The camera does not move, so anything
+## that changes between the two frames is the block changing shape as the LOD
+## hands over - which is what "it appears suddenly" looks like.
+func _run_loddiff() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/lod")
+	var pad: = get_node("/root/Pad")
+	game_active = true
+	hud.visible = false
+	_control_frame = Engine.get_process_frames()
+	var guard: = 0
+	while not _boot_closed and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	pad.ui_enabled = false
+	var grp: String = ""
+	var cen: Vector3 = Vector3.ZERO
+	for g in city.lod_groups.keys():
+		grp = String(g)
+		cen = city.lod_centres.get(g, Vector3.ZERO)
+		break
+	print("LODDIFF grp=", grp, " centre=", cen, " near=", city.LOD_NEAR, " far=", city.LOD_FAR)
+	cam.make_current()
+	cam.set_physics_process(false)
+	cam.global_position = cen + Vector3(0.0, 34.0, 120.0)
+	cam.look_at(cen + Vector3(0.0, 8.0, 0.0), Vector3.UP)
+	var d_out: float = city.LOD_NEAR + 4.0
+	var d_in: float = city.LOD_NEAR - 6.0
+	player.global_position = cen + Vector3(d_out, 1.2, 0.0)
+	await _frames(12)
+	print("LODDIFF outside dist=", d_out, " kit_shown=", city.lod_shown.get(grp, false), " far_visible=", (city.lod_groups[grp] as Node3D).visible)
+	_grab("/tmp/lod/01_outside.png")
+	player.global_position = cen + Vector3(d_in, 1.2, 0.0)
+	await _frames(20)
+	var kn = city.lod_kit.get(grp, null)
+	print("LODDIFF inside dist=", d_in, " kit_shown=", city.lod_shown.get(grp, false), " far_visible=", (city.lod_groups[grp] as Node3D).visible, " kit_children=", (kn as Node3D).get_child_count() if kn != null else -1)
+	_grab("/tmp/lod/02_inside.png")
+	print("LODDIFF done")
+	get_tree().quit()
+
+func _run_popin() -> void :
+	var pad: = get_node("/root/Pad")
+	game_active = true
+	hud.visible = false
+	_control_frame = Engine.get_process_frames()
+	var guard: = 0
+	while not _boot_closed and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	pad.ui_enabled = false
+	var frames: int = 0
+	var empty_frames: int = 0
+	var empty_by_grp: Dictionary = {}
+	var flips: int = 0
+	var prev_shown: Dictionary = {}
+	var min_pending: int = 0
+	var worst_grp: String = "-"
+	var worst_n: int = 0
+	var path: Array = []
+	var keys: Array = city.lod_groups.keys()
+	for grp in keys:
+		var cen: Vector3 = city.lod_centres.get(grp, Vector3.ZERO)
+		path.append(cen + Vector3(6.0, 0.0, 6.0))
+		prev_shown[grp] = bool(city.lod_shown.get(grp, false))
+	var leg: int = 0
+	while frames < 120 and leg < path.size():
+		player.global_position = path[leg] + Vector3(0.0, 1.2, 0.0)
+		player.velocity = Vector3.ZERO
+		for k in range(6):
+			await get_tree().process_frame
+			frames += 1
+			if not city._kit_pending.is_empty():
+				min_pending = mini(min_pending, int(city._kit_pending.values().min()))
+			for grp2 in keys:
+				var cen2: Vector3 = city.lod_centres.get(grp2, Vector3.ZERO)
+				var d2: float = Vector2(cen2.x - player.global_position.x, cen2.z - player.global_position.z).length()
+				var far_n: Node3D = city.lod_groups[grp2]
+				var kit_n = city.lod_kit.get(grp2, null)
+				var kit_ok: bool = kit_n != null and (kit_n as Node3D).visible and (kit_n as Node3D).get_child_count() > 0
+				var far_ok: bool = far_n.visible and far_n.get_child_count() > 0
+				var now_shown: bool = bool(city.lod_shown.get(grp2, false))
+				if now_shown != bool(prev_shown.get(grp2, false)):
+					flips += 1
+					prev_shown[grp2] = now_shown
+				if d2 < city.LOD_NEAR and not far_ok and not kit_ok:
+					empty_frames += 1
+					empty_by_grp[grp2] = int(empty_by_grp.get(grp2, 0)) + 1
+					if int(empty_by_grp[grp2]) > worst_n:
+						worst_n = int(empty_by_grp[grp2])
+						worst_grp = String(grp2)
+		print("POPIN leg=", leg, " frames=", frames, " empty=", empty_frames, " flips=", flips)
+		leg += 1
+	print("POPIN frames=", frames, " near_ring_empty_frames=", empty_frames, " groups_affected=", empty_by_grp.size(), " worst=", worst_grp, "x", worst_n, " state_flips=", flips, " min_pending=", min_pending)
+	print("POPIN done")
+	get_tree().quit()
+
 func _run_streetminaret() -> void :
 	DirAccess.make_dir_recursive_absolute("/tmp/streetmin")
 	var ua: = OS.get_cmdline_user_args()
