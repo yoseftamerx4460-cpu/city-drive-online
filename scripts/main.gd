@@ -4546,6 +4546,10 @@ func _run_teaser() -> void :
 	hud.show_fps = false
 	hud._fps_lbl.visible = false
 	hud._frame_lbl.visible = false
+	# nothing in a clip carries a number he did not ask for: the speed readout and
+	# the green "new mission" toast come off for the capture
+	hud.clean_capture = true
+	hud._banner.visible = false
 	_control_frame = Engine.get_process_frames()
 	var guard: = 0
 	while not _boot_closed and guard < 400:
@@ -4592,7 +4596,7 @@ func _run_teaser() -> void :
 	if idx < 0:
 		idx = 0
 	var spot: Vector3 = city.parked_table[idx]["pos"]
-	player.global_position = Vector3(spot.x, spot.y + 0.3, spot.z + 3.2)
+	player.global_position = Vector3(spot.x, spot.y + 0.3, spot.z + 10.0)
 	# yaw 0 walks toward -z, which is where the parked car is from here
 	player.rotation.y = 0.0
 	player.velocity = Vector3.ZERO
@@ -4602,7 +4606,7 @@ func _run_teaser() -> void :
 	_ts_dir = "/tmp/teaser/a"
 	DirAccess.make_dir_recursive_absolute(_ts_dir)
 	var fa: int = 0
-	for i in range(16 if stage == "a" else 0):
+	for i in range(34 if stage == "a" else 0):
 		await _ts_grab(fa)
 		fa += 1
 	pad.move_vec = Vector2.ZERO
@@ -4615,7 +4619,7 @@ func _run_teaser() -> void :
 		await _ts_grab(fa)
 		fa += 1
 	pad.throttle = 1.0
-	for i in range(40 if stage == "a" else 0):
+	for i in range(32 if stage == "a" else 0):
 		await _ts_grab(fa)
 		fa += 1
 	pad.throttle = 0.0
@@ -4636,8 +4640,9 @@ func _run_teaser() -> void :
 	if player.in_car:
 		player.exit_car()
 		await _frames(6)
-	player.global_position = Vector3(60.0, 0.25, -330.0)
+	player.global_position = Vector3(63.5, 0.25, -334.0)
 	player.rotation.y = 0.0
+	hud._banner.visible = false
 	player.velocity = Vector3.ZERO
 	cam.snap_now()
 	await _frames(6)
@@ -4669,12 +4674,100 @@ func _run_teaser() -> void :
 	pad.move_vec = Vector2(0.0, -1.0)
 	_ts_dir = "/tmp/teaser/b"
 	DirAccess.make_dir_recursive_absolute(_ts_dir)
-	for i in range(120 if stage == "b" else 0):
+	for i in range(62 if stage == "b" else 0):
 		await _ts_grab(i)
 	pad.move_vec = Vector2.ZERO
 	print("TEASER b pos=", player.global_position, " inside=", places.current)
 	if stage == "b":
 		print("TEASER stage b done")
+		get_tree().quit()
+		return
+	if stage == "door":
+		if player.in_car:
+			player.exit_car()
+			await _frames(6)
+		var ro2: Vector3 = (places.rooms["apartment"] as Node3D).global_position
+		player.global_position = ro2 + Vector3(0.0, 0.25, 2.2)
+		player.rotation.y = 0.0
+		player.velocity = Vector3.ZERO
+		cam.snap_now()
+		await _frames(8)
+		await _ts_rate()
+		pad.move_vec = Vector2(0.0, 1.0)
+		_ts_dir = "/tmp/teaser/door"
+		DirAccess.make_dir_recursive_absolute(_ts_dir)
+		for i in range(90):
+			await _ts_grab(i)
+		pad.move_vec = Vector2.ZERO
+		print("TEASER door pos=", player.global_position, " place=", places.current)
+		get_tree().quit()
+		return
+	if stage == "rich" or stage == "poor" or stage == "police":
+		if player.in_car:
+			player.exit_car()
+			await _frames(8)
+		var want: String = "supercar_v2" if stage == "rich" else ("estate-car" if stage == "poor" else "police-car_v1")
+		var idx2: = - 1
+		for i in range(city.parked_table.size()):
+			if String(city.parked_table[i]["model"]) == want and bool(city.parked_table[i].get("enterable", true)):
+				idx2 = i
+				break
+		if idx2 < 0:
+			var tally: = {}
+			for i in range(city.parked_table.size()):
+				var mk: String = String(city.parked_table[i]["model"])
+				tally[mk] = int(tally.get(mk, 0)) + 1
+			print("TEASER ", stage, " MISSING ", want, " parked_tally=", tally)
+			get_tree().quit()
+			return
+		var e2: Dictionary = city.parked_table[idx2]
+		var spot2: Vector3 = e2["pos"]
+		var yaw2: float = float(e2["yaw"])
+		# the walk-up is seen from the side, not from behind him: he comes in at an
+		# angle across the car's flank so the car is in frame and growing the whole
+		# way, and he stops at the door instead of walking into it
+		var side2: Vector3 = Basis(Vector3.UP, yaw2) * Vector3(1.0, 0.0, 0.0)
+		var diag: Vector3 = side2.rotated(Vector3.UP, deg_to_rad(34.0)).normalized()
+		var start2: Vector3 = spot2 + diag * 6.4
+		var stop2: Vector3 = spot2 + diag * 2.35
+		print("TEASER ", stage, " slot model=", String(e2["model"]), " at ", spot2, " yaw=", yaw2, " start=", start2)
+		player.global_position = Vector3(start2.x, spot2.y + 0.25, start2.z)
+		player.rotation.y = atan2(diag.x, diag.z)
+		player.velocity = Vector3.ZERO
+		cam.snap_now()
+		await _frames(8)
+		await _ts_rate()
+		_ts_dir = "/tmp/teaser/" + stage
+		DirAccess.make_dir_recursive_absolute(_ts_dir)
+		var fb: int = 0
+		# pad.move_vec is world space with x mirrored: (0,1) walks +z, (1,0) walks -x
+		pad.move_vec = Vector2(diag.x, -diag.z)
+		var walked: int = 0
+		while walked < 60:
+			await _ts_grab(fb)
+			fb += 1
+			walked += 1
+			var gp: Vector3 = player.global_position
+			if Vector2(gp.x - stop2.x, gp.z - stop2.z).length() < 0.55:
+				break
+		pad.move_vec = Vector2.ZERO
+		print("TEASER ", stage, " walked=", walked, " pos=", player.global_position, " dist_to_car=", player.global_position.distance_to(spot2))
+		for i in range(5):
+			await _ts_grab(fb)
+			fb += 1
+		Input.action_press("interact")
+		await _frames(3)
+		Input.action_release("interact")
+		print("TEASER ", stage, " after_interact in_car=", player.in_car, " at_frame=", fb)
+		for i in range(9):
+			await _ts_grab(fb)
+			fb += 1
+		pad.throttle = 1.0
+		for i in range(18):
+			await _ts_grab(fb)
+			fb += 1
+		pad.throttle = 0.0
+		print("TEASER ", stage, " frames=", fb, " in_car=", player.in_car, " body=", want, " cam=", cam.global_position)
 		get_tree().quit()
 		return
 	# clip d: driving with the minimap moving
@@ -5954,14 +6047,23 @@ func _place_showroom() -> void :
 		if idx == 0:
 			price = 200
 		var tag: = Label3D.new()
-		tag.text = "%s\n%s" % [String(c2["name"]), str(price)]
+		tag.text = String(c2["name"])
 		tag.font_size = 34
 		tag.pixel_size = 0.006
 		tag.modulate = Color(1.0, 0.92, 0.45)
 		tag.outline_size = 10
 		tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		node2.add_child(tag)
-		tag.global_position = node2.global_position + Vector3(0.0, 1.85, 0.0)
+		tag.global_position = node2.global_position + Vector3(0.0, 2.02, 0.0)
+		var ptag: = Label3D.new()
+		ptag.text = str(price)
+		ptag.font_size = 30
+		ptag.pixel_size = 0.006
+		ptag.modulate = Color(1.0, 0.92, 0.45)
+		ptag.outline_size = 10
+		ptag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		node2.add_child(ptag)
+		ptag.global_position = node2.global_position + Vector3(0.0, 1.52, 0.0)
 		shop_cars.append({"id": String(c2["id"]), "name": String(c2["name"]), "price": price, "node": node2, "pos": node2.global_position})
 		idx += 1
 	print("SHOP cars=", shop_cars.size(), " prices=", shop_cars.map(func(x): return x["price"]))

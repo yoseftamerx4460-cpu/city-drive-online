@@ -92,51 +92,51 @@ const STAGES: = [
 
 const TALK: = {
 	"note": {
-		"speaker": {"ar": "ورقة (نص تجريبي)", "en": "Note (placeholder)"}, 
+		"speaker": {"ar": "ورقة", "en": "Note"}, 
 		"by_stage": {
 			"read_note": [
-				{"ar": "ده سطر حوار تجريبي.", "en": "This is a placeholder dialogue line."}, 
-				{"ar": "كل نصوص القصة هتتبدل بالنص الحقيقي لما القصة تتكتب.", "en": "Every story line will be replaced with the real text once the story is written."}, 
+				{"ar": "لو بتقرا ده، يبقى الشغل بدأ.", "en": "If you are reading this, the work has started."}, 
+				{"ar": "محتاج عربية، ومحتاج تتحرك بسرعة. أول مشوار في الشارع.", "en": "You need a car, and you need to move fast. First run is out on the street."}, 
 			], 
 		}, 
-		"default": [{"ar": "قرأت الورقة التجريبية خلاص.", "en": "You already read the placeholder note."}], 
+		"default": [{"ar": "الورقة لسه على الأرض. مش محتاج تقراها تاني.", "en": "The note is still on the floor. You do not need to read it again."}], 
 	}, 
 	"box": {
 		"speaker": {"ar": "الجراج", "en": "The garage"}, 
 		"by_stage": {
 			"garage_key": [
-				{"ar": "سطر تجريبي: وصلت المكان المطلوب.", "en": "Placeholder line: you reached the required place."}, 
-				{"ar": "هنا ممكن يحصل أي حدث لما القصة تجهز.", "en": "Any event can happen here once the story is ready."}, 
+				{"ar": "الجراج اتفتح. الصندوق ده بيحفظ اللي بتجيبه.", "en": "The garage is open. This box keeps what you bring in."}, 
+				{"ar": "خد اللي فيه وكمّل.", "en": "Take what is inside and keep going."}, 
 			], 
 			"repair": [
-				{"ar": "سطر تجريبي: المهمة اللي ليها تكلفة اتنفذت.", "en": "Placeholder line: the mission with a cost is done."}, 
-				{"ar": "اتخصمت التكلفة فعلًا من الفلوس.", "en": "The cost was really charged from your money."}, 
+				{"ar": "خلصنا. اتخصم منك ١٠٠.", "en": "Done. That cost you 100."}, 
+				{"ar": "العربية جاهزة تاني.", "en": "The car is ready again."}, 
 			], 
 		}, 
 		"cant_afford": [
-			{"ar": "المهمة دي ليها تكلفة ومش معاك فلوس كفاية دلوقتي.", "en": "This mission has a cost and you do not have enough money right now."}, 
-			{"ar": "اشتغل وارجع. ده مسار «مش ينفع تكمل لسه» الحقيقي.", "en": "Work, earn, and come back. This is the real 'cannot finish yet' path."}, 
+			{"ar": "ده بيكلف ١٠٠، ومش معاك كفاية.", "en": "This costs 100 and you do not have enough."}, 
+			{"ar": "اشتغل شوية وارجع.", "en": "Work a bit and come back."}, 
 		], 
-		"default": [{"ar": "مفيش حاجة جديدة هنا دلوقتي.", "en": "Nothing new here right now."}], 
+		"default": [{"ar": "مفيش جديد هنا دلوقتي.", "en": "Nothing new here right now."}], 
 	}, 
 	"hassan": {
 		"speaker": {"ar": "حسن", "en": "Hassan"}, 
 		"by_stage": {
 			"job_offer": [
-				{"ar": "أهلًا. أنا شخصية تجريبية.", "en": "Hello. I am a placeholder character."}, 
-				{"ar": "حوارنا الحقيقي هيتكتب مع القصة.", "en": "Our real dialogue will be written with the story."}, 
+				{"ar": "أهلاً. أنا حسن، بصحّح العربيات في الشارع ده.", "en": "Hey. I am Hassan, I fix cars on this street."}, 
+				{"ar": "لو عايز شغل، الكافيه على الناصية بيدوّر على حد يوصّل.", "en": "If you want work, the cafe on the corner is looking for a runner."}, 
 			], 
 		}, 
-		"default": [{"ar": "حسن: لسه مفيش حوار جديد.", "en": "Hassan: no new dialogue yet."}], 
+		"default": [{"ar": "لسه مفيش حاجة جديدة يا صاحبي.", "en": "Nothing new yet, my friend."}], 
 	}, 
 	"waiter": {
 		"speaker": {"ar": "الجرسون", "en": "The waiter"}, 
 		"by_stage": {
 			"deliver": [
-				{"ar": "سطر تجريبي أول من الجرسون.", "en": "First placeholder line from the waiter."}, 
-				{"ar": "المكافأة وصلت فعلًا. بص على عدّاد الفلوس.", "en": "The reward really arrived. Check the money counter."}, 
+				{"ar": "وصلت؟ تمام. الطلب كان مستنيك.", "en": "You made it. The order was waiting on you."}, 
+				{"ar": "خد الـ١٥٠، ولو عايز شغل تاني تعال هنا.", "en": "Here is your 150. Come back if you want more work."}, 
 			], 
 		}, 
-		"default": [{"ar": "اتفضل. لسه مفيش حوار جديد.", "en": "Welcome. No new dialogue yet."}], 
+		"default": [{"ar": "اتفضل. لسه مفيش طلبات جديدة.", "en": "Welcome. No new orders yet."}], 
 	}, 
 }

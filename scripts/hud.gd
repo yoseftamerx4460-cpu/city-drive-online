@@ -29,6 +29,9 @@ var _fps_btn: Button
 var _fps_lbl: Label
 var _frame_lbl: Label
 var show_fps: = false
+## capture mode: the speed readout and the mode line come off the screen, so a
+## clip or a still never carries a number nobody asked for
+var clean_capture: = false
 var _fps_acc: = 0.0
 var _fps_n: = 0
 var _toast: Label
@@ -394,6 +397,13 @@ func _process(delta: float) -> void :
 				_frame_lbl.text = "frame %.0f ms   script %.1f   rest %.0f" % [frame_ms, script_ms, maxf(0.0, frame_ms - script_ms)]
 			_fps_acc = 0.0
 			_fps_n = 0
+	if clean_capture:
+		_speed.text = ""
+		_unit.text = ""
+		_mode.text = ""
+		_stage.text = ""
+		_stamina_fill.size.x = 0.0
+		return
 	var on_foot: bool = player != null and not player.in_car
 	if on_foot:
 		_speed.text = str(int(round(player.speed_now * 3.6)))
