@@ -136,7 +136,7 @@ func street_car_near(p: Vector3, r: float) -> int:
 	var bd: float = r * r
 	for i in range(parked_table.size()):
 		var e: Dictionary = parked_table[i]
-		if bool(e["taken"]):
+		if bool(e["taken"]) or not bool(e.get("enterable", true)):
 			continue
 		var ep: Vector3 = e["pos"]
 		var d: float = Vector2(ep.x - p.x, ep.z - p.z).length_squared()
@@ -164,6 +164,13 @@ func street_cars_left() -> int:
 	var n: = 0
 	for e in parked_table:
 		if not bool(e["taken"]):
+			n += 1
+	return n
+
+func street_cars_enterable() -> int:
+	var n: = 0
+	for e in parked_table:
+		if not bool(e["taken"]) and bool(e.get("enterable", true)):
 			n += 1
 	return n
 
@@ -1386,7 +1393,11 @@ func _parked_cars() -> void :
 					by_model[rkey] = []
 				# one record per car, filled with its MultiMesh and instance when the
 				# group is drawn, so the car he walks up to can be found and taken
-				var rec: Dictionary = {"tr": Transform3D(basis, model_origin), "model": model_name, "pos": pos, "yaw": yaw, "mm": null, "idx": - 1, "taken": false, "cs": null}
+				# a bus is scenery, not a car he can take: its glass is part of the
+				# body mesh, so from the driver's seat there is no view out, and the
+				# game's wheels cannot be moved to its axles once the physics has
+				# them. Anything over seven metres stays where it is parked.
+				var rec: Dictionary = {"tr": Transform3D(basis, model_origin), "model": model_name, "pos": pos, "yaw": yaw, "mm": null, "idx": - 1, "taken": false, "cs": null, "enterable": bounds.size.z <= 7.0}
 				by_model[rkey].append(rec)
 				parked_table.append(rec)
 				bodies.append([pos + Vector3(0, bounds.size.y * 0.5, 0), yaw, _region_of(pos), bounds.size, rec])

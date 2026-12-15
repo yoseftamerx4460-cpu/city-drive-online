@@ -380,8 +380,12 @@ func _ready() -> void :
 		await _run_cpuprobe()
 	elif "--kitshot" in args:
 		await _run_kitshot()
+	elif "--glassdump" in args:
+		await _run_glassdump()
 	elif "--uvdump" in args:
 		await _run_uvdump()
+	elif "--busoff" in args:
+		await _run_busoff()
 	elif "--busview" in args:
 		await _run_busview()
 	elif "--seatshot" in args:
@@ -4391,6 +4395,30 @@ func _body_visibles() -> int:
 ## What is white on these car meshes? Prints each surface's material and its uv
 ## range, because a surface that samples one texel of the palette comes out as
 ## one flat colour, and white is what a missing texture looks like.
+## Which surface is the glass? Prints each surface's height range and palette
+## colour for two models, so the rule that picks the windows can be checked
+## against the shape instead of guessed from a material name.
+func _run_glassdump() -> void :
+	for nm in ["city-bus", "family-sedan", "delivery-van"]:
+		var mesh: Mesh = load("res://assets/models/tevy/flat_%s_lod2.res" % nm)
+		if mesh == null:
+			continue
+		var ab: AABB = mesh.get_aabb()
+		print("GLASS ", nm, " box_y ", snappedf(ab.position.y, 0.01), "..", snappedf(ab.position.y + ab.size.y, 0.01), " len=", snappedf(ab.size.z, 0.01))
+		for si in range(mesh.get_surface_count()):
+			var arr: Array = mesh.surface_get_arrays(si)
+			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var lo: = 1.0e9
+			var hi: = - 1.0e9
+			for k in range(v.size()):
+				lo = minf(lo, v[k].y)
+				hi = maxf(hi, v[k].y)
+			var m: = mesh.surface_get_material(si)
+			var nm2: = (m as StandardMaterial3D).resource_name if m is StandardMaterial3D else "?"
+			print("GLASS   s", si, " verts=", v.size(), " y ", snappedf(lo, 0.01), "..", snappedf(hi, 0.01), " ", nm2)
+	print("GLASS done")
+	get_tree().quit()
+
 func _run_uvdump() -> void :
 	var mesh: Mesh = load("res://assets/models/tevy/flat_family-sedan_lod2.res")
 	if mesh == null:
@@ -4444,6 +4472,38 @@ func _run_uvdump() -> void :
 ## the frame is the answer, because the seat is fitted from the model's own box.
 ## Two questions in one run: can he see out of the bus from the driver's seat,
 ## and do the game's wheels sit in the bus's own arches.
+## Buses are scenery now: standing next to one must offer nothing, and standing
+## next to a car must still offer the car.
+func _run_busoff() -> void :
+	var pad: = get_node("/root/Pad")
+	game_active = true
+	hud.visible = false
+	_control_frame = Engine.get_process_frames()
+	var guard: = 0
+	while not _boot_closed and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	pad.ui_enabled = true
+	print("BUSOFF parked=", city.parked_table.size(), " enterable=", city.street_cars_enterable())
+	for want in ["city-bus", "family-sedan"]:
+		var idx: = - 1
+		for i in range(city.parked_table.size()):
+			if String(city.parked_table[i]["model"]) == want:
+				idx = i
+				break
+		var spot: Vector3 = city.parked_table[idx]["pos"]
+		player.global_position = Vector3(spot.x + 2.4, spot.y + 0.6, spot.z)
+		player.velocity = Vector3.ZERO
+		await _frames(20)
+		print("BUSOFF ", want, " enterable_flag=", city.parked_table[idx].get("enterable", true), " street_idx=", player.street_idx, " label=", player.near_label, " pad=", pad.get("_interact_available"))
+		Input.action_press("interact")
+		await _frames(3)
+		Input.action_release("interact")
+		await _frames(15)
+		print("BUSOFF ", want, " after_press in_car=", player.in_car, " taken=", city.parked_table[idx]["taken"])
+	print("BUSOFF done")
+	get_tree().quit()
+
 func _run_busview() -> void :
 	DirAccess.make_dir_recursive_absolute("/tmp/busview")
 	var pad: = get_node("/root/Pad")
