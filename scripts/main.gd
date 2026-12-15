@@ -380,6 +380,8 @@ func _ready() -> void :
 		await _run_cpuprobe()
 	elif "--kitshot" in args:
 		await _run_kitshot()
+	elif "--normcheck" in args:
+		await _run_normcheck()
 	elif "--glassdump" in args:
 		await _run_glassdump()
 	elif "--uvdump" in args:
@@ -4398,6 +4400,89 @@ func _body_visibles() -> int:
 ## Which surface is the glass? Prints each surface's height range and palette
 ## colour for two models, so the rule that picks the windows can be checked
 ## against the shape instead of guessed from a material name.
+## Are the merged building meshes sound? For every merged city mesh: how many
+## vertices carry no normal, how many normals are not unit length, and how many
+## triangles wind against their own normals - the three ways a merge can turn a
+## wall into something that shades like a broken shape.
+func _run_normcheck() -> void :
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var guard: = 0
+	while not _boot_closed and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	var total: = 0
+	var bad_meshes: = 0
+	var sum_zero: = 0
+	var sum_short: = 0
+	var sum_flip: = 0
+	var sum_tris: = 0
+	for n in city.get_children():
+		if not (n is MeshInstance3D):
+			continue
+		var mi: MeshInstance3D = n
+		if mi.mesh == null or not String(mi.name).begins_with("M_"):
+			continue
+		var zero: = 0
+		var short: = 0
+		var flip: = 0
+		var tris: = 0
+		for si in range(mi.mesh.get_surface_count()):
+			var arr: Array = mi.mesh.surface_get_arrays(si)
+			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var nr: PackedVector3Array = arr[Mesh.ARRAY_NORMAL] if arr[Mesh.ARRAY_NORMAL] != null else PackedVector3Array()
+			var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+			for k in range(nr.size()):
+				var l: float = nr[k].length()
+				if l < 0.001:
+					zero += 1
+				elif absf(l - 1.0) > 0.01:
+					short += 1
+			var count: int = ix.size() if ix.size() > 0 else v.size()
+			var step: int = 3
+			var limit: int = mini(count, 6000)
+			var t: int = 0
+			while t + 2 < limit:
+				var a: int = ix[t] if ix.size() > 0 else t
+				var b: int = ix[t + 1] if ix.size() > 0 else t + 1
+				var c: int = ix[t + 2] if ix.size() > 0 else t + 2
+				var fn: Vector3 = (v[b] - v[a]).cross(v[c] - v[a])
+				if fn.length() > 1.0e-6 and nr.size() > c:
+					if fn.normalized().dot((nr[a] + nr[b] + nr[c]).normalized()) < 0.0:
+						flip += 1
+				t += 3
+				tris += 1
+		total += 1
+		sum_zero += zero
+		sum_short += short
+		sum_flip += flip
+		sum_tris += tris
+		if zero > 0 or short > 0 or flip > 0:
+			bad_meshes += 1
+			if bad_meshes <= 8:
+				print("NORMCHK ", mi.name, " verts_zero=", zero, " not_unit=", short, " flipped_tris=", flip, " of ", tris)
+	print("NORMCHK merged_meshes=", total, " meshes_with_faults=", bad_meshes, " zero_normals=", sum_zero, " not_unit=", sum_short, " flipped_tris=", sum_flip, " tris_checked=", sum_tris)
+	var imported: = 0
+	var runtime: = 0
+	var imported_names: = {}
+	for n2 in find_children("*", "MeshInstance3D", true, false):
+		var mi2: MeshInstance3D = n2
+		if mi2.mesh == null:
+			continue
+		if mi2.mesh.resource_path == "":
+			runtime += 1
+		else:
+			imported += 1
+			imported_names[mi2.mesh.resource_path.get_file()] = int(imported_names.get(mi2.mesh.resource_path.get_file(), 0)) + 1
+	var keys: Array = imported_names.keys()
+	keys.sort()
+	var top: = ""
+	for k in range(mini(6, keys.size())):
+		top += str(keys[k]) + "x" + str(imported_names[keys[k]]) + " "
+	print("LODSRC runtime_meshes=", runtime, " imported_meshes=", imported, " sample=", top)
+	print("NORMCHK done")
+	get_tree().quit()
+
 func _run_glassdump() -> void :
 	for nm in ["city-bus", "family-sedan", "delivery-van"]:
 		var mesh: Mesh = load("res://assets/models/tevy/flat_%s_lod2.res" % nm)
