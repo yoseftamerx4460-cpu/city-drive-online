@@ -789,7 +789,9 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 	var fsd: float = (ROOM_Z + 0.6) / float(fsrows)
 	for fsx in range(fscols):
 		for fsz in range(fsrows):
-			var fsv: float = 1.0 + 0.055 * float(((fsx * 7 + fsz * 13) % 5) - 2)
+			# 2 percent, not 5.5: on a warm floor the bigger spread read as a
+			# checkerboard of light and dark slabs
+			var fsv: float = 1.0 + 0.02 * float(((fsx * 7 + fsz * 13) % 5) - 2)
 			var fscol: Color = Color(floor_tint.r * fsv, floor_tint.g * fsv, floor_tint.b * fsv)
 			# slabs overlap by a centimetre: the old 3 cm joint showed the dark void
 			# under the room as a seam across the floor
