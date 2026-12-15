@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "note": "Street NPC dialogue, written ahead of time and baked into the game as data. The game only picks a string at runtime: no model call, no network, no API key in the APK, no thinking pause. Extend by adding variants to a situation; the picker walks the list so a person never repeats a line until the list is used up.",
+  "names": [
+    {"ar": "عبده", "en": "Abdo"},
+    {"ar": "مصطفى", "en": "Mostafa"},
+    {"ar": "حسن", "en": "Hassan"},
+    {"ar": "سيد", "en": "Sayed"},
+    {"ar": "كريم", "en": "Karim"},
+    {"ar": "تامر", "en": "Tamer"},
+    {"ar": "نور", "en": "Nour"},
+    {"ar": "سمير", "en": "Samir"},
+    {"ar": "عاطف", "en": "Atef"},
+    {"ar": "إبراهيم", "en": "Ibrahim"},
+    {"ar": "شادي", "en": "Shady"},
+    {"ar": "أمين", "en": "Amin"}
+  ],
+  "situations": {
+    "greeting": {
+      "ar": [
+        "إزيك يا صاحبي، الدنيا تمام؟",
+        "عامل إيه؟ من زمان مشفتكش في الحتة دي.",
+        "أهلاً بيك. خد بالك من نفسك في الشارع.",
+        "سلام عليكم. الجو حر النهارده.",
+        "مساء الخير. رايح فين؟",
+        "إيه الأخبار؟ الشارع بقى زحمة على الآخر."
+      ],
+      "en": [
+        "Hey, how's it going?",
+        "Long time. Haven't seen you around here.",
+        "Welcome. Watch yourself on this street.",
+        "Peace. Hot one today, isn't it.",
+        "Good evening. Where are you off to?",
+        "What's the news? This street is getting busy."
+      ]
+    },
+    "bumped": {
+      "ar": [
+        "شوف بتركب فين يا بيه!",
+        "خد بالك من نفسك، حد يخبط في حد كده؟",
+        "أنا واقف هنا، مش شايفني؟",
+        "لو سمحت، خليك في حالك.",
+        "لا لا، مفيش مشكلة. بس بالراحة.",
+        "خبطتني يا راجل، شوف طريقك."
+      ],
+      "en": [
+        "Watch where you're going!",
+        "Careful. You don't just walk into people.",
+        "I'm standing right here, can you not see me?",
+        "Please. Mind your step.",
+        "It's fine. Just take it easy.",
+        "You bumped me. Look where you're walking."
+      ]
+    },
+    "directions": {
+      "ar": [
+        "لو رايح السوق، امشي على طول وبعد الجسر شمال.",
+        "الورشة في آخر الشارع، على يمينك.",
+        "خليك ماشي في الشارع ده لحد ما تلاقي الميدان.",
+        "أقرب معرض عربيات بعد التقاطع، على الشمال.",
+        "أنا مش من الحتة دي، بس أظنها على طول.",
+        "خد الشارع الضيق ده، بيوصّل أسرع."
+      ],
+      "en": [
+        "For the market: straight on, then left after the bridge.",
+        "The garage is at the end of the street, on your right.",
+        "Stay on this street until you reach the square.",
+        "Nearest dealership is past the junction, on the left.",
+        "I'm not from here, but I think it's straight ahead.",
+        "Take this narrow street, it gets there faster."
+      ]
+    },
+    "threatened": {
+      "ar": [
+        "انت مجنون؟ هتقتلني بالعربية دي!",
+        "شوف بتمشي فين! الشارع مش بتاعك لوحدك.",
+        "خد بالك، فيه ناس ماشية على رجليها هنا.",
+        "يا عم بالراحة، عربيتك كادت تخبطنى.",
+        "ارحم الناس يا بيه، ده شارع مش حلبة سباق.",
+        "لو خبطتني هبلّغ عليك."
+      ],
+      "en": [
+        "Are you crazy? You'll kill someone with that car!",
+        "Watch where you're driving! You don't own the road.",
+        "Careful, there are people walking here.",
+        "Easy there, your car nearly hit me.",
+        "Have some mercy, this is a street, not a race track.",
+        "If you hit me, I'm reporting you."
+      ]
+    }
+  }
+}

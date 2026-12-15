@@ -12,6 +12,7 @@ const HudScript = preload("res://scripts/hud.gd")
 const Spec = preload("res://scripts/spec.gd")
 const PlacesScript = preload("res://scripts/places.gd")
 const DialogScript = preload("res://scripts/dialog.gd")
+const NpcSpeech = preload("res://scripts/npc_speech.gd")
 const IntroScript = preload("res://scripts/intro.gd")
 const MapScript = preload("res://scripts/map.gd")
 const Showroom = preload("res://scripts/showroom.gd")
@@ -364,6 +365,8 @@ func _ready() -> void :
 		await _run_crashtest()
 	elif "--crashtest2" in args:
 		await _run_crashtest2()
+	elif "--npctest" in args:
+		await _run_npctest()
 	elif "--steershot" in args:
 		await _run_steershot()
 	elif "--feeltest" in args:
@@ -919,11 +922,101 @@ func _process(_d: float) -> void :
 			pad5.car_speed = car.speed_kmh
 	if game_active and player != null and not player.in_car:
 		_shop_tick()
+		_npc_tick()
+	if game_active and player != null and player.in_car:
+		_npc_drive_tick()
 	if player != null and player.in_car and car.speed_kmh < 8.0 and Engine.get_process_frames() > player.enter_frame:
 		var pad: = get_node_or_null("/root/Pad")
 		if Input.is_action_just_pressed("interact") or (pad != null and pad.consume_interact()):
 			player.exit_car()
 
+
+var _life: Node3D = null
+var _npc_near: int = - 1
+var _npc_met: Dictionary = {}
+var _npc_cool: Dictionary = {}
+
+func _life_node() -> Node3D:
+	if _life != null and is_instance_valid(_life):
+		return _life
+	for ch in city.get_children():
+		if ch.get_script() == LifeScript:
+			_life = ch
+			break
+	return _life
+
+## The street pedestrians are MultiMesh instances with no node to stand next to;
+## the full-body avatars are the ones drawn around the player, so those are the
+## people he can talk to.
+func _nearest_npc(limit: float) -> int:
+	var ln: Node3D = _life_node()
+	if ln == null or player == null:
+		return - 1
+	var best: = - 1
+	var bd: float = limit
+	for i in range(ln.av_nodes.size()):
+		var nd: Node3D = ln.av_nodes[i]
+		if nd == null or not is_instance_valid(nd) or not nd.visible:
+			continue
+		var d: float = player.global_position.distance_to(nd.global_position)
+		if d < bd:
+			bd = d
+			best = i
+	return best
+
+## Street NPCs talk out of the bank written ahead of time: the line is already in
+## the APK, so this is a dictionary lookup on the frame the button lands.
+func _npc_tick() -> void :
+	if dialog != null and dialog.active:
+		return
+	var idx: int = _nearest_npc(2.8)
+	if idx != _npc_near:
+		_npc_near = idx
+		if idx >= 0 and hud != null:
+			hud.show_text_toast(Locale.t("prompt_talk"))
+	if idx < 0:
+		return
+	_npc_bump_check()
+	var pad3: = get_node_or_null("/root/Pad")
+	var tapped: bool = Input.is_action_just_pressed("interact") or (pad3 != null and pad3.consume_interact())
+	if not tapped:
+		return
+	var met: = int(_npc_met.get(idx, 0))
+	_npc_met[idx] = met + 1
+	_npc_say(idx, "greeting" if met == 0 else "directions", true)
+
+## While he is driving: a pedestrian he drives too close to, at speed, is a
+## threat situation rather than a conversation, so it is a line on screen and not
+## a panel that stops the car.
+func _npc_drive_tick() -> void :
+	if car == null or car.speed_kmh < 10.0:
+		return
+	var idx: int = _nearest_npc(3.6)
+	if idx >= 0:
+		_npc_say(idx, "threatened", false)
+
+## Walking into someone is the bumped situation; the cooldown is per person and
+## per situation so one pedestrian cannot fill the screen.
+func _npc_bump_check() -> void :
+	if dialog != null and dialog.active:
+		return
+	var idx: int = _nearest_npc(0.9)
+	if idx >= 0:
+		_npc_say(idx, "bumped", false)
+
+func _npc_say(idx: int, situation: String, panel: bool) -> void :
+	var key: String = "%d|%s" % [idx, situation]
+	var now: float = float(Time.get_ticks_msec()) / 1000.0
+	if not panel and now - float(_npc_cool.get(key, - 999.0)) < 8.0:
+		return
+	_npc_cool[key] = now
+	var line: String = NpcSpeech.pick(situation, idx, Locale.lang)
+	if line == "":
+		return
+	if panel and dialog != null:
+		dialog.show_lines(NpcSpeech.name_of(idx, Locale.lang), [line])
+	elif hud != null:
+		hud.show_text_toast("%s: %s" % [NpcSpeech.name_of(idx, Locale.lang), line])
 
 ## The showroom is a shop: walk up to a car on the floor, it shows its price, and
 ## the interact button buys it. Buying swaps the player's car body for that
@@ -1429,6 +1522,90 @@ func _run_crashtest2() -> void :
 		if i % 40 == 0 or i == 419:
 			print("CRASH2 f=", i, " traffic_x=", snappedf(float(c0["pos"]), 0.01), " gap=", snappedf(gap, 0.01), " traffic_kmh=", int(float(c0["speed"]) * 3.6), " player_kmh=", int(car.linear_velocity.length() * 3.6))
 	print("CRASHTEST2 worst_gap=", snappedf(worst, 0.01), " => ", ("FAIL the traffic car drives into him" if worst < - 0.5 else "PASS the traffic car stops behind him"))
+	get_tree().quit()
+
+## Is the street dialogue bank complete, does it repeat, and how long does one
+## pick take? Also stands him next to a pedestrian and has that person speak, so
+## there is a frame of it on screen.
+func _run_npctest() -> void :
+	print("== npctest ==")
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var tries: = 0
+	while not _boot_closed and tries < 1200:
+		await _frames(1)
+		tries += 1
+	await _frames(10)
+	NpcSpeech.bank()
+	print("NPCTEST load_ms=", snappedf(NpcSpeech.load_ms(), 0.01), " situations=", NpcSpeech.situations())
+	for sit in NpcSpeech.situations():
+		var n_ar: int = NpcSpeech.variants(String(sit), "ar")
+		var n_en: int = NpcSpeech.variants(String(sit), "en")
+		var seen: Array = []
+		for k in range(n_ar):
+			seen.append(NpcSpeech.pick(String(sit), 3, "ar"))
+		var uniq: Dictionary = {}
+		for l in seen:
+			uniq[l] = true
+		print("NPCTEST situation=", sit, " ar=", n_ar, " en=", n_en, " cycle_unique=", uniq.size(), " first=", seen[0])
+	print("NPCTEST ", NpcSpeech.name_of(0, "ar"), " says ", NpcSpeech.pick("greeting", 0, "ar"))
+	print("NPCTEST ", NpcSpeech.name_of(1, "ar"), " says ", NpcSpeech.pick("greeting", 1, "ar"))
+	print("NPCTEST ", NpcSpeech.name_of(0, "en"), " says ", NpcSpeech.pick("greeting", 0, "en"))
+	var t0: int = Time.get_ticks_usec()
+	for k in range(10000):
+		NpcSpeech.pick("greeting", k % 12, "ar")
+	print("NPCTEST pick_us=", snappedf(float(Time.get_ticks_usec() - t0) / 10000.0, 0.05))
+	var ln: Node3D = _life_node()
+	if ln == null:
+		print("NPCTEST no life node")
+		get_tree().quit()
+		return
+	# he starts indoors where no pedestrian is drawn: put him on the pavement next
+	# to a real pedestrian and let the avatar assignment pick that one up
+	print("NPCTEST life_processing=", ln.is_processing(), " peds=", ln.peds.size(), " inside=", (places.inside() if places != null else false))
+	if not ln.peds.is_empty():
+		var pd: Dictionary = ln.peds[0]
+		var px: float
+		var pz: float
+		if int(pd["axis"]) == 0:
+			px = float(pd["pos"])
+			pz = float(pd["line"])
+		else:
+			px = float(pd["line"])
+			pz = float(pd["pos"])
+		player.global_position = Vector3(px + 1.8, 0.5, pz + 1.8)
+		player.frozen = false
+		print("NPCTEST placed_at=", player.global_position, " ped_at=", px, ",", pz)
+		await _frames(80)
+	var best: = - 1
+	var bd: float = 1.0e9
+	for i in range(ln.av_nodes.size()):
+		var nd: Node3D = ln.av_nodes[i]
+		if nd == null or not is_instance_valid(nd) or not nd.visible:
+			continue
+		var d: float = player.global_position.distance_to(nd.global_position)
+		if d < bd:
+			bd = d
+			best = i
+	print("NPCTEST avatars=", ln.av_nodes.size(), " nearest=", best, " dist=", snappedf(bd, 0.1))
+	if best >= 0:
+		var nd2: Node3D = ln.av_nodes[best]
+		var target: Vector3 = nd2.global_position
+		var dir: Vector3 = player.global_position - target
+		dir.y = 0.0
+		dir = dir.normalized() if dir.length() > 0.01 else Vector3(0.0, 0.0, 1.0)
+		player.global_position = Vector3(target.x + dir.x * 1.7, target.y + 0.2, target.z + dir.z * 1.7)
+		player.rotation.y = atan2(dir.x, dir.z)
+		await _frames(8)
+		print("NPCTEST talk_near=", _nearest_npc(2.8), " dialog_active=", dialog.active)
+		_npc_say(best, "greeting", true)
+		await _frames(4)
+		print("NPCTEST dialog_active_after=", dialog.active, " who=", dialog._who.text, " text=", dialog._text.text)
+		if "--npcshot" in OS.get_cmdline_user_args():
+			DirAccess.make_dir_recursive_absolute("/tmp/npc")
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("/tmp/npc/greeting.png")
+			print("NPCTEST shot=/tmp/npc/greeting.png")
 	get_tree().quit()
 
 func _run_steershot() -> void :
