@@ -1677,13 +1677,35 @@ func build_coarse_far() -> void :
 		var cn: = Node3D.new()
 		cn.name = "FarCoarse_" + String(grp)
 		add_child(cn)
+		# every building in the group merges into one surface, so the far version
+		# costs one draw call per group instead of one per material per building
+		var tool: = SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var built: int = 0
 		for sp in specs:
 			var meshes: Array = kit_src.build_meshes(float(sp["w"]), float(sp["d"]), int(sp["f"]), int(sp["c"].x * 7.0 + sp["c"].z * 13.0), bool(String(sp["dist"]) != "res"), String(sp["dist"]), true)
-			for mi in kit_src.nodes_from(meshes):
-				if mi == null:
-					continue
-				(mi as Node3D).position = sp["c"]
-				cn.add_child(mi)
+			var m: Mesh = meshes[0] if meshes.size() > 0 else null
+			if m == null:
+				continue
+			var arr: = m.surface_get_arrays(0)
+			var vv: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var nn: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+			var uu: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+			var cc: PackedColorArray = arr[Mesh.ARRAY_COLOR]
+			var ii: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+			var pos: Vector3 = sp["c"]
+			for k in ii:
+				tool.set_normal(nn[k])
+				tool.set_uv(uu[k])
+				tool.set_color(cc[k])
+				tool.add_vertex(vv[k] + pos)
+			built += 1
+		if built > 0:
+			tool.index()
+			var mi: = MeshInstance3D.new()
+			mi.mesh = tool.commit()
+			mi.material_override = kit_src.mats[0]
+			cn.add_child(mi)
 		lod_coarse[grp] = cn
 		(lod_groups[grp] as Node3D).visible = false
 	print("COARSE groups=", lod_coarse.size(), " ms=", Time.get_ticks_msec() - t0)

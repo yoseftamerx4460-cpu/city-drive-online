@@ -353,43 +353,114 @@ func _build_coarse(w: float, d: float, floors: int, seed_v: int, dist: String) -
 	# has to hand over to the near one without changing colour.
 	var bt: Array = []
 	var tt: Array = []
+	var mod_w: = 2.2
 	match dist:
 		"com":
 			bt = [Color(0.94, 0.90, 0.84), Color(0.84, 0.86, 0.88), Color(0.90, 0.84, 0.72), Color(0.80, 0.82, 0.84)]
 			tt = [Color(0.92, 0.90, 0.86), Color(0.70, 0.72, 0.75), Color(0.86, 0.78, 0.66)]
 			tint[SLOT_ROOF] = Color(0.26, 0.27, 0.30) * rng.randf_range(0.9, 1.1)
-			rng.randf_range(3.4, 4.4)
+			mod_w = rng.randf_range(3.4, 4.4)
 		"down":
 			bt = [Color(0.72, 0.78, 0.86), Color(0.62, 0.68, 0.76), Color(0.80, 0.84, 0.88)]
 			tt = [Color(0.44, 0.48, 0.54), Color(0.32, 0.35, 0.40)]
 			tint[SLOT_ROOF] = Color(0.20, 0.22, 0.26) * rng.randf_range(0.9, 1.1)
-			rng.randf_range(2.4, 3.2)
+			mod_w = rng.randf_range(2.4, 3.2)
 		"res":
 			bt = [Color(0.96, 0.82, 0.72), Color(0.86, 0.70, 0.62), Color(0.74, 0.60, 0.54), Color(0.90, 0.78, 0.66)]
 			tt = [Color(0.74, 0.68, 0.60), Color(0.60, 0.55, 0.48)]
 			tint[SLOT_ROOF] = Color(0.66, 0.32, 0.22) * rng.randf_range(0.85, 1.1)
-			rng.randf_range(2.2, 3.0)
+			mod_w = rng.randf_range(2.2, 3.0)
 		_:
 			bt = [Color(1.02, 0.97, 0.92), Color(0.88, 0.82, 0.76), Color(1.08, 1.0, 0.92), Color(0.76, 0.73, 0.71), Color(0.94, 0.86, 0.80)]
 			tt = [Color(0.60, 0.58, 0.54), Color(0.44, 0.44, 0.45), Color(0.70, 0.66, 0.60), Color(0.52, 0.50, 0.47)]
 			tint[SLOT_ROOF] = Color(0.30, 0.32, 0.36) * rng.randf_range(0.85, 1.12)
-			rng.randf_range(1.9, 2.6)
+			mod_w = rng.randf_range(1.9, 2.6)
 	tint[SLOT_BRICK] = bt[rng.randi_range(0, bt.size() - 1)] * rng.randf_range(0.94, 1.04)
 	tint[SLOT_TRIM] = tt[rng.randi_range(0, tt.size() - 1)]
 	var has_cornice: = rng.randf() < 0.7
-	rng.randf()   # has_parapet, drawn to keep the sequence aligned; not needed far
+	var has_parapet: = rng.randf() < 0.45
 	var st: Array = []
 	for s in range(4):
 		st.append({"v": PackedVector3Array(), "n": PackedVector3Array(), "uv": PackedVector2Array(), "c": PackedColorArray()})
 	var h: = float(floors) * STOREY
+	# One surface for the whole far building: walls, roof cap and window rows all
+	# go into slot 0 and carry their colour in the vertex colour, so a group of
+	# buildings is one draw call instead of one per material.
+	var wall_col: Color = tint[SLOT_BRICK]
+	# the far surface carries the brick material for every face, and that texture is
+	# brighter than the roof one, so the roof tint is scaled by the ratio measured
+	# between the two on screen (169.7 -> 126.5 at the handover) to keep the roof
+	# line the same brightness as the near building
+	var roof_col: Color = tint[SLOT_ROOF] * 0.78
+	var trim_col: Color = tint[SLOT_TRIM]
+	tint[SLOT_BRICK] = wall_col
 	_slab(st, Vector3(0, h * 0.5, 0), w, d, h, 4.0, SLOT_BRICK)
 	# the near building carries a brick cornice band at the roof line; the far one
 	# keeps the same band so the top edge does not change at the handover.
 	if has_cornice:
 		_slab(st, Vector3(0, h, 0), w + 0.6, d + 0.6, 0.6, 4.0, SLOT_BRICK)
-		_slab(st, Vector3(0, h + 0.3, 0), w, d, 0.1, 4.0, SLOT_ROOF)
-	else:
-		_slab(st, Vector3(0, h + 0.05, 0), w, d, 0.1, 4.0, SLOT_ROOF)
+	# parapet ring, same four slabs the near version puts round the roof
+	if has_parapet:
+		var cw: = w + 0.6
+		var cd: = d + 0.6
+		var pt: = 0.34
+		var ph: = 0.75
+		_slab(st, Vector3(0, h + ph * 0.5, cd * 0.5), cw + pt, pt, ph, 2.0, SLOT_BRICK)
+		_slab(st, Vector3(0, h + ph * 0.5, -cd * 0.5), cw + pt, pt, ph, 2.0, SLOT_BRICK)
+		_slab(st, Vector3(cw * 0.5, h + ph * 0.5, 0), pt, cd + pt, ph, 2.0, SLOT_BRICK)
+		_slab(st, Vector3(-cw * 0.5, h + ph * 0.5, 0), pt, cd + pt, ph, 2.0, SLOT_BRICK)
+	tint[SLOT_BRICK] = roof_col
+	_slab(st, Vector3(0, h + 0.16, 0), w + 0.5, d + 0.5, 0.32, 4.0, SLOT_BRICK)
+	# window rows: punched openings at the same heights as the near version, so the
+	# handover changes the shape of the openings instead of adding windows to a
+	# blank wall. Kept narrow with brick between them so they do not read as a band.
+	# window rows on the same module grid the near version uses, so the openings
+	# land where the near ones will be: n modules of mw across each facade.
+	var win_col: = Color(0.20, 0.23, 0.28)
+	var shop_col: = Color(0.15, 0.17, 0.21)
+	var off: = 0.03
+	var rows: Array = [[d * 0.5 + off, Vector3(0, 0, 1), w, true], [-d * 0.5 - off, Vector3(0, 0, -1), w, false]]
+	for f in range(floors):
+		var y0: = float(f) * STOREY + 0.95
+		var y1: = y0 + 1.5
+		for row in rows:
+			var zf: float = row[0]
+			var nrm: Vector3 = row[1]
+			var length: float = row[2]
+			var is_front: bool = row[3]
+			var n: int = maxi(1, int(round(length / mod_w)))
+			var mw: = length / float(n)
+			for i in range(n):
+				var t: = (float(i) + 0.5) * mw - length * 0.5
+				if f == 0 and is_front:
+					var sx0: float = t - mw * 0.5 + 0.10
+					var sx1: float = t + mw * 0.5 - 0.10
+					if nrm.z > 0.0:
+						_q(st[SLOT_BRICK], Vector3(sx0, 0.35, zf), Vector3(sx1, 0.35, zf), Vector3(sx1, 2.80, zf), Vector3(sx0, 2.80, zf), nrm, 2.0, true, shop_col)
+					else:
+						_q(st[SLOT_BRICK], Vector3(sx1, 0.35, zf), Vector3(sx0, 0.35, zf), Vector3(sx0, 2.80, zf), Vector3(sx1, 2.80, zf), nrm, 2.0, true, shop_col)
+					continue
+				var ww: float = mw * 0.60
+				var xa: float = t - ww * 0.5
+				var xb: float = t + ww * 0.5
+				if nrm.z > 0.0:
+					_q(st[SLOT_BRICK], Vector3(xa, y0, zf), Vector3(xb, y0, zf), Vector3(xb, y1, zf), Vector3(xa, y1, zf), nrm, 2.0, true, win_col)
+				else:
+					_q(st[SLOT_BRICK], Vector3(xb, y0, zf), Vector3(xa, y0, zf), Vector3(xa, y1, zf), Vector3(xb, y1, zf), nrm, 2.0, true, win_col)
+		var ns: int = maxi(1, int(round(d / mod_w)))
+		var ms: = d / float(ns)
+		for i in range(ns):
+			var t2: = (float(i) + 0.5) * ms - d * 0.5
+			var ww2: float = ms * 0.60
+			var za: float = t2 - ww2 * 0.5
+			var zb: float = t2 + ww2 * 0.5
+			_q(st[SLOT_BRICK], Vector3(w * 0.5 + off, y0, za), Vector3(w * 0.5 + off, y1, za), Vector3(w * 0.5 + off, y1, zb), Vector3(w * 0.5 + off, y0, zb), Vector3(1, 0, 0), 2.0, true, win_col)
+			_q(st[SLOT_BRICK], Vector3(-w * 0.5 - off, y0, zb), Vector3(-w * 0.5 - off, y1, zb), Vector3(-w * 0.5 - off, y1, za), Vector3(-w * 0.5 - off, y0, za), Vector3(-1, 0, 0), 2.0, true, win_col)
+	# shopfront awning along the front, the one thing on the near building that
+	# sticks out past the walls: 1.45 m deep for commercial blocks
+	tint[SLOT_BRICK] = trim_col
+	_slab(st, Vector3(0, 3.20, d * 0.5 + 0.725), w, 1.45, 0.12, 2.0, SLOT_BRICK)
+	tint[SLOT_BRICK] = wall_col
 	var out: Array = []
 	for slot in range(4):
 		var src: Dictionary = st[slot]

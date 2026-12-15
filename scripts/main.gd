@@ -4562,19 +4562,56 @@ func _run_loddiff() -> void :
 				first2 = false
 	print("LODDIFF far_box=", far_box, " kit_box=", kit_box)
 	print("LODDIFF far_children=", (city.lod_groups[grp] as Node3D).get_child_count(), " kit_children=", (kn as Node3D).get_child_count() if kn != null else -1)
+	# per building: the near box against the far box, so a size gap is attributed
+	if city.kit_src != null:
+		for sp2 in city.lod_specs.get(grp, []):
+			var w2: float = float(sp2["w"])
+			var d2: float = float(sp2["d"])
+			var f2: int = int(sp2["f"])
+			var s2: int = int(sp2["c"].x * 7.0 + sp2["c"].z * 13.0)
+			var dname: String = String(sp2["dist"])
+			var shop2: bool = dname != "res"
+			var mn: Array = city.kit_src.build_meshes(w2, d2, f2, s2, shop2, dname, false)
+			var mc: Array = city.kit_src.build_meshes(w2, d2, f2, s2, shop2, dname, true)
+			var bn: = AABB()
+			var f1: = true
+			for mm in mn:
+				if mm == null:
+					continue
+				var bb3: AABB = (mm as Mesh).get_aabb()
+				bn = bb3 if f1 else bn.merge(bb3)
+				f1 = false
+			var bc: = AABB()
+			if mc[0] != null:
+				bc = (mc[0] as Mesh).get_aabb()
+			var zmax: = -999.0
+			var zmin: = 999.0
+			var xmax: = -999.0
+			for mm in mn:
+				if mm == null:
+					continue
+				var arr2: = (mm as Mesh).surface_get_arrays(0)
+				var vv2: PackedVector3Array = arr2[Mesh.ARRAY_VERTEX]
+				for v2 in vv2:
+					zmax = maxf(zmax, v2.z)
+					zmin = minf(zmin, v2.z)
+					xmax = maxf(xmax, v2.x)
+			print("LODDIFF bld w=%.1f d=%.1f f=%d dist=%s near=%s far=%s zext=%.2f..%.2f xmax=%.2f" % [w2, d2, f2, dname, str(bn.size), str(bc.size), zmin, zmax, xmax])
 	# same camera, both versions: this is the handover difference with no parallax
 	if kn != null:
-		(city.lod_groups[grp] as Node3D).visible = true
+		(city.lod_groups[grp] as Node3D).visible = false
 		if city.lod_coarse.has(grp):
 			(city.lod_coarse[grp] as Node3D).visible = true
 		(kn as Node3D).visible = false
 		await _frames(8)
+		print("LODDIFF AB far_boxnode=", (city.lod_groups[grp] as Node3D).visible, " coarse=", (city.lod_coarse[grp] as Node3D).visible if city.lod_coarse.has(grp) else "none", " kit=", (kn as Node3D).visible, " shown=", city.lod_shown.get(grp, false))
 		_grab("/tmp/lod/03_far_at_in.png")
 		(city.lod_groups[grp] as Node3D).visible = false
 		if city.lod_coarse.has(grp):
 			(city.lod_coarse[grp] as Node3D).visible = false
 		(kn as Node3D).visible = true
 		await _frames(8)
+		print("LODDIFF AB2 far_boxnode=", (city.lod_groups[grp] as Node3D).visible, " coarse=", (city.lod_coarse[grp] as Node3D).visible if city.lod_coarse.has(grp) else "none", " kit=", (kn as Node3D).visible)
 		_grab("/tmp/lod/04_kit_at_in.png")
 	print("LODDIFF done")
 	get_tree().quit()
