@@ -382,6 +382,9 @@ func _ready() -> void :
 		await _run_kitshot()
 	elif "--dissolve" in args:
 		await _run_dissolve()
+	elif "--clip" in args:
+		await _run_clip()
+		return
 	elif "--uishots" in args:
 		await _run_uishots()
 		return
@@ -4500,6 +4503,38 @@ func _run_dissolve() -> void :
 					_grab("/tmp/diss/seq_%d.png" % k)
 		print("DISSOLVE dissolve=", tag, " frames=", n, " mean_ms=", snappedf(total / maxf(1.0, float(n)), 0.1), " worst_ms=", snappedf(worst, 0.1))
 	print("DISSOLVE done")
+	get_tree().quit()
+
+func _run_clip() -> void :
+	var which: = 1
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("clip="):
+			which = int(a.substr(5))
+	var dirp: = "/tmp/clip%d" % which
+	DirAccess.make_dir_recursive_absolute(dirp)
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var wt: = 0
+	while not _boot_closed and wt < 400:
+		await _frames(1)
+		wt += 1
+	var pad: = get_node_or_null("/root/Pad")
+	if pad != null:
+		pad.ui_enabled = false
+		pad.move_vec = Vector2(0.0, 1.0)
+	player.global_position = Vector3(60.0, 0.25, -300.0)
+	player.rotation.y = 0.0
+	cam.snap_now()
+	await _frames(4)
+	var frames: = 0
+	var t0: = Time.get_ticks_msec()
+	while frames < 165:
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/f%04d.png" % [dirp, frames])
+		frames += 1
+	var el: = Time.get_ticks_msec() - t0
+	print("CLIP n=", frames, " ms=", el, " fps=", snappedf(float(frames) * 1000.0 / float(el), 0.1), " size=", get_viewport().get_visible_rect().size, " pos=", player.global_position)
 	get_tree().quit()
 
 func _run_uishots() -> void :
