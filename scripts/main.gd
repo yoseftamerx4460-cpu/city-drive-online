@@ -4702,6 +4702,109 @@ func _run_teaser() -> void :
 		print("TEASER door pos=", player.global_position, " place=", places.current)
 		get_tree().quit()
 		return
+	if stage == "walktest":
+		# which stick direction walks him which way, with the camera in the street
+		# in front of him: four short walks, positions printed, nothing captured
+		if player.in_car:
+			player.exit_car()
+			await _frames(6)
+		var dp0: Vector3 = Vector3(85.3, 0.5, -395.0)
+		var cands: = [Vector2(0.0, - 1.0), Vector2(0.0, 1.0), Vector2( - 1.0, 0.0), Vector2(1.0, 0.0)]
+		for c in cands:
+			player.global_position = dp0
+			player.velocity = Vector3.ZERO
+			cam.set_interior(true, (places.places["apartment"] as Dictionary)["origin"])
+			cam.set("_yaw", - PI * 0.5)
+			cam.follow_dist = 5.4
+			cam.snap_now()
+			await _frames(4)
+			var a0: Vector3 = player.global_position
+			pad.move_vec = c
+			await _frames(8)
+			pad.move_vec = Vector2.ZERO
+			await _frames(2)
+			var a1: Vector3 = player.global_position
+			print("WALKTEST mv=", c, " delta=(", snappedf(a1.x - a0.x, 0.01), ", ", snappedf(a1.z - a0.z, 0.01), ") yaw=", snappedf(player.rotation.y, 0.01))
+		get_tree().quit()
+		return
+	if stage == "exit":
+		# out of the apartment door into the street: the game's own doorway, the
+		# leaf that swings on its own when he comes within 2.8 m of it, and the
+		# camera standing out in the street in front of him so the frame has him
+		# coming out through the door toward the lens
+		if player.in_car:
+			player.exit_car()
+			await _frames(6)
+		var din: Dictionary = {}
+		for d3 in places.doors:
+			if String(d3["place"]) == "apartment" and bool(d3["inside"]):
+				din = d3
+				break
+		if din.is_empty():
+			print("TEASER exit NO_DOOR")
+			get_tree().quit()
+			return
+		var dp: Vector3 = din["pos"]
+		var ddest: Vector3 = din["dest"]
+		var wd: Vector3 = Vector3(ddest.x - dp.x, 0.0, ddest.z - dp.z).normalized()
+		var pstart: Vector3 = dp - wd * 1.3
+		print("TEASER exit door=", dp, " dest=", ddest, " walkdir=", wd, " start=", pstart)
+		player.global_position = Vector3(pstart.x, dp.y + 0.05, pstart.z)
+		player.rotation.y = atan2(-wd.x, -wd.z)
+		player.velocity = Vector3.ZERO
+		cam.set_interior(true, (places.places["apartment"] as Dictionary)["origin"])
+		cam.set("_yaw", - PI * 0.5)
+		cam.snap_now()
+		await _frames(10)
+		await _ts_rate()
+		# the camera is driven by hand for this shot: it starts inside the room
+		# behind him, follows him through the doorway and out into the street. The
+		# rig's own update swings back behind him when he leaves the room and ends
+		# up pressed against his back inside the building, which is what broke the
+		# first two takes.
+		cam.set_physics_process(false)
+		var camz: float = dp.z + 1.9
+		# camera behind him now, so stick up walks him forward, through the door
+		pad.move_vec = Vector2(0.0, 1.0)
+		_ts_dir = "/tmp/teaser/exit"
+		DirAccess.make_dir_recursive_absolute(_ts_dir)
+		var stopped: bool = false
+		for i in range(64):
+			var tp: Vector3 = player.global_position
+			if not stopped and tp.x < dp.x - 6.2:
+				stopped = true
+			if not stopped:
+				# the stick is read against the camera, and this camera moves with
+				# him, so the stick vector is worked out from the camera basis every
+				# frame instead of being set once: set once, the walk turns as the
+				# camera swings and he ends up going the wrong way
+				var cf: Vector3 = tp - cam.global_position
+				cf.y = 0.0
+				cf = cf.normalized()
+				var cr: Vector3 = Vector3( - cf.z, 0.0, cf.x)
+				pad.move_vec = Vector2(wd.dot(cr), wd.dot(cf))
+			else:
+				pad.move_vec = Vector2.ZERO
+			# hold the camera at the doorway while he is going through it, so the
+			# frame keeps the room, the open door and him stepping out instead of
+			# burying the lens in the door frame; once he is clear it follows again
+			var camx: float = tp.x + 4.6
+			if tp.x > 78.4:
+				camx = clampf(camx, 80.0, 83.0)
+			cam.global_position = Vector3(camx, 2.15, camz)
+			# while he is in the doorway the frame is aimed at the doorway itself,
+			# not at him: aimed at him the lens swings past the open leaf and he
+			# drops out of the frame for a second as he steps through
+			if tp.x > 78.6:
+				cam.look_at(Vector3(dp.x - 0.4, dp.y + 0.9, dp.z))
+			else:
+				cam.look_at(Vector3(tp.x, tp.y + 1.1, tp.z))
+			await _ts_grab(i)
+		pad.move_vec = Vector2.ZERO
+		cam.set_physics_process(true)
+		print("TEASER exit end pos=", player.global_position, " place=", places.current)
+		get_tree().quit()
+		return
 	if stage == "rich" or stage == "poor" or stage == "police":
 		if player.in_car:
 			player.exit_car()
