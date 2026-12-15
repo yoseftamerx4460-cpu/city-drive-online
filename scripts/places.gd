@@ -791,7 +791,9 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 		for fsz in range(fsrows):
 			var fsv: float = 1.0 + 0.055 * float(((fsx * 7 + fsz * 13) % 5) - 2)
 			var fscol: Color = Color(floor_tint.r * fsv, floor_tint.g * fsv, floor_tint.b * fsv)
-			_box(r, Vector3(fsw - 0.03, 0.06, fsd - 0.03), Vector3( - (ROOM_X + 0.6) * 0.5 + fsw * (float(fsx) + 0.5), - 0.02, - (ROOM_Z + 0.6) * 0.5 + fsd * (float(fsz) + 0.5)), fscol, false)
+			# slabs overlap by a centimetre: the old 3 cm joint showed the dark void
+			# under the room as a seam across the floor
+			_box(r, Vector3(fsw + 0.01, 0.06, fsd + 0.01), Vector3( - (ROOM_X + 0.6) * 0.5 + fsw * (float(fsx) + 0.5), - 0.02, - (ROOM_Z + 0.6) * 0.5 + fsd * (float(fsz) + 0.5)), fscol, false)
 	# the floor needs a collider of its own: the room stands above the city ground,
 	# so without this he walks through the slabs and stands on the street below them
 	var fsb: = StaticBody3D.new()
