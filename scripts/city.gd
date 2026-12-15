@@ -167,11 +167,52 @@ func street_cars_left() -> int:
 			n += 1
 	return n
 
+## A command line switch is passed with its dashes, so looking for "noflat"
+## alone never matched and the switch silently did nothing.
+## The vendor paint is shinier than this sun can carry: a metallic bonnet with a
+## low roughness catches the sun and blows out to flat white, which reads as a
+## broken body. Clamping roughness and metallic keeps the highlight on the panel
+## instead of turning the panel into a white blob. Applied to the shared mesh, so
+## the cars he walks past, the traffic and the one he drives all match.
+func _clamp_paint(mesh: Mesh) -> Mesh:
+	var out: Mesh = mesh
+	for si in range(mesh.get_surface_count()):
+		var m: = mesh.surface_get_material(si)
+		if m == null or not (m is StandardMaterial3D):
+			continue
+		var sm: = m as StandardMaterial3D
+		if sm.resource_name == "glass" or sm.resource_name.begins_with("lamp"):
+			continue
+		var d: = sm.duplicate() as StandardMaterial3D
+		var r0: float = d.roughness
+		var m0: float = d.metallic
+		# the vendor ships a metallic and a roughness texture, so the scalar
+		# values on the material do nothing: the maps decide, and they make the
+		# bonnet a mirror. Dropping the maps and setting the paint by hand is the
+		# only thing that actually changes what reaches the screen.
+		d.metallic_texture = null
+		d.roughness_texture = null
+		d.metallic = 0.05
+		d.roughness = 0.55
+		d.metallic_specular = minf(d.metallic_specular, 0.28)
+		if out == mesh:
+			out = mesh.duplicate()
+		out.surface_set_material(si, d)
+		if si == 0:
+			print("PAINTCLAMP ", mesh.resource_path.get_file(), " rough ", snappedf(r0, 0.01), "->", snappedf(d.roughness, 0.01), " metal ", snappedf(m0, 0.01), "->", snappedf(d.metallic, 0.01), " mt=", d.metallic_texture != null, " rt=", d.roughness_texture != null)
+	return out
+
+func _arg_on(name: String) -> bool:
+	var a: = OS.get_cmdline_user_args()
+	return a.has(name) or a.has("--" + name)
+
 func _vehicle_mesh(model: String) -> Mesh:
 	if not _vehicle_mesh_cache.has(model):
 		var mesh: Mesh = load("res://assets/models/tevy/flat_%s_lod2.res" % model)
-		if mesh != null and not ("noflat" in OS.get_cmdline_user_args()):
+		if mesh != null and not _arg_on("noflat"):
 			mesh = MeshFlat.flat(mesh)
+		if mesh != null and not _arg_on("noclamp"):
+			mesh = MeshFlat.paint(mesh)
 		_vehicle_mesh_cache[model] = mesh
 	return _vehicle_mesh_cache[model] as Mesh
 

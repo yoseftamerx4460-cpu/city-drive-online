@@ -380,6 +380,10 @@ func _ready() -> void :
 		await _run_cpuprobe()
 	elif "--kitshot" in args:
 		await _run_kitshot()
+	elif "--uvdump" in args:
+		await _run_uvdump()
+	elif "--speckle" in args:
+		await _run_speckle()
 	elif "--wheelshot" in args:
 		await _run_wheelshot()
 	elif "--lodcheck" in args:
@@ -4377,6 +4381,126 @@ func _body_visibles() -> int:
 ## report, and it would hit buildings and cars alike.
 ## Close on the wheels of a stolen street car, standing and rolling, so the
 ## question "do they turn" is answered from the frame and not from the code.
+## One car body, one fixed camera, so the white speckle can be compared with the
+## surface merge on and off. Writes a frame and counts near-white pixels over the
+## body, which is the number the comparison turns on.
+## What is white on these car meshes? Prints each surface's material and its uv
+## range, because a surface that samples one texel of the palette comes out as
+## one flat colour, and white is what a missing texture looks like.
+func _run_uvdump() -> void :
+	var mesh: Mesh = load("res://assets/models/tevy/flat_family-sedan_lod2.res")
+	if mesh == null:
+		print("UVD no mesh")
+		get_tree().quit()
+		return
+	print("UVD surfaces=", mesh.get_surface_count())
+	for si in range(mesh.get_surface_count()):
+		var m: = mesh.surface_get_material(si)
+		var nm: = "null"
+		var ac: = "-"
+		var at: = "-"
+		var shade: = "-"
+		var transp: = "-"
+		var emis: = "-"
+		if m is StandardMaterial3D:
+			var sm: = m as StandardMaterial3D
+			nm = sm.resource_name
+			ac = sm.albedo_color.to_html(true)
+			at = sm.albedo_texture.resource_path.get_file() if sm.albedo_texture != null else "no-tex"
+			shade = str(sm.shading_mode)
+			transp = str(sm.transparency)
+			emis = "%s e=%.2f" % [sm.emission.to_html(true), sm.emission_energy_multiplier] if sm.emission_enabled else "off"
+		var arr: Array = mesh.surface_get_arrays(si)
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var u: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV] if arr[Mesh.ARRAY_TEX_UV] != null else PackedVector2Array()
+		var umin: = "-"
+		var umax: = "-"
+		if u.size() > 0:
+			var lo: = u[0]
+			var hi: = u[0]
+			for k in range(u.size()):
+				lo = Vector2(minf(lo.x, u[k].x), minf(lo.y, u[k].y))
+				hi = Vector2(maxf(hi.x, u[k].x), maxf(hi.y, u[k].y))
+			umin = "%s" % snappedf(lo.x, 0.001) + "," + "%s" % snappedf(lo.y, 0.001)
+			umax = "%s" % snappedf(hi.x, 0.001) + "," + "%s" % snappedf(hi.y, 0.001)
+		var texel: = "-"
+		if m is StandardMaterial3D:
+			var sm2: = m as StandardMaterial3D
+			if sm2.albedo_texture != null and u.size() > 0:
+				var img: Image = sm2.albedo_texture.get_image()
+				if img != null:
+					var px: int = clampi(int(u[0].x * float(img.get_width())), 0, img.get_width() - 1)
+					var py: int = clampi(int(u[0].y * float(img.get_height())), 0, img.get_height() - 1)
+					texel = img.get_pixel(px, py).to_html(true)
+		print("UVD s", si, " verts=", v.size(), " name=", nm, " texel=", texel, " tex=", at, " uv=", u.size(), " ux=", umin, "..", umax, " transp=", transp, " emis=", emis)
+	print("UVD done")
+	get_tree().quit()
+
+func _run_speckle() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/speckle")
+	var pad: = get_node("/root/Pad")
+	game_active = true
+	hud.show_fps = false
+	hud.visible = false
+	if hud._fps_lbl != null:
+		hud._fps_lbl.visible = false
+	if hud._frame_lbl != null:
+		hud._frame_lbl.visible = false
+	_control_frame = Engine.get_process_frames()
+	var guard: = 0
+	while not _boot_closed and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	pad.ui_enabled = false
+	pad.visible = false
+	# a street car, taken the way he takes one, so the body is the street mesh
+	var idx: = - 1
+	for i in range(city.parked_table.size()):
+		if String(city.parked_table[i]["model"]) == "family-sedan":
+			idx = i
+			break
+	_on_street_car(idx)
+	await _frames(30)
+	# fixed side-on camera at bonnet height, close enough to see the paint
+	var side: Vector3 = car.global_transform.basis.x * 5.2
+	cam.set_physics_process(false)
+	cam.global_position = car.global_position + side + Vector3.UP * 1.5
+	cam.look_at(car.global_position + Vector3.UP * 0.9, Vector3.UP)
+	var ua: = OS.get_cmdline_user_args()
+	# a diagnostic pass with the sun and the sky reflection taken out, which
+	# separates "this paint catches the light" from "this surface is white"
+	if ua.has("--nolight") or ua.has("nolight"):
+		for nl in find_children("*", "DirectionalLight3D", true, false):
+			(nl as DirectionalLight3D).light_energy = 0.0
+		for nw in find_children("*", "WorldEnvironment", true, false):
+			var e2: Environment = (nw as WorldEnvironment).environment
+			if e2 != null:
+				e2.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+				e2.ambient_light_energy = 0.0
+		await _frames(6)
+	var flat: bool = not (ua.has("noflat") or ua.has("--noflat"))
+	var tag: = "flat" if flat else "noflat"
+	if ua.has("--nolight") or ua.has("nolight"):
+		tag = tag + "_nolight"
+	await _frames(6)
+	var img: = get_viewport().get_texture().get_image()
+	img.save_png("/tmp/speckle/%s.png" % tag)
+	var w: int = img.get_width()
+	var h: int = img.get_height()
+	var white: = 0
+	var body: = 0
+	for yy in range(int(h * 0.35), int(h * 0.85)):
+		for xx in range(int(w * 0.15), int(w * 0.85)):
+			var c: = img.get_pixel(xx, yy)
+			# the body is the blue paint; anything near white inside it is the defect
+			if c.v > 0.92 and c.s < 0.25:
+				white += 1
+			elif c.b > c.r and c.v > 0.08:
+				body += 1
+	print("SPECKLE ", tag, " white_px=", white, " body_px=", body, " ratio=", snappedf(float(white) / maxf(1.0, float(body)), 0.0001))
+	print("SPECKLE done")
+	get_tree().quit()
+
 func _run_wheelshot() -> void :
 	DirAccess.make_dir_recursive_absolute("/tmp/wheel2")
 	var pad: = get_node("/root/Pad")

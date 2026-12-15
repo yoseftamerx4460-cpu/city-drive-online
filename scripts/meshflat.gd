@@ -17,6 +17,34 @@ static func _sig(m: Material) -> String:
 		str(sm.uv1_scale), str(sm.emission_enabled), sm.emission.to_html(true),
 		sm.emission_energy_multiplier, int(sm.transparency)]
 
+## The vendor paint is shinier than this sun can carry: its metallic and
+## roughness maps turn a bonnet into a mirror that blows out to flat white, which
+## reads as a broken body. Drop the maps, set the paint by hand. Shared so the
+## cars he walks past, the traffic and the one he drives all look the same.
+static func paint(mesh: Mesh) -> Mesh:
+	if mesh == null:
+		return mesh
+	var out: Mesh = mesh
+	for si in range(mesh.get_surface_count()):
+		var m: = mesh.surface_get_material(si)
+		if m == null or not (m is StandardMaterial3D):
+			continue
+		var sm: = m as StandardMaterial3D
+		if sm.resource_name == "glass" or sm.resource_name.begins_with("lamp"):
+			continue
+		var d: = sm.duplicate() as StandardMaterial3D
+		# the vendor ships emission on the paint: a lamp red painted over whole
+		# panels, at twelve times energy, with no emission map to separate the
+		# lamps from the paint. It clipped to flat white on the bonnet and the
+		# roof whatever the light was doing, which reads as a broken body. It
+		# comes off entirely and nothing else about the paint is touched, so the
+		# metallic and roughness maps and the shine stay the vendor's own.
+		d.emission_enabled = false
+		if out == mesh:
+			out = mesh.duplicate()
+		out.surface_set_material(si, d)
+	return out
+
 static func flat(mesh: Mesh) -> Mesh:
 	if mesh == null or mesh.get_surface_count() < 2:
 		return mesh

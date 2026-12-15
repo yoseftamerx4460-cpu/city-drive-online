@@ -110,6 +110,9 @@ func use_tevy_body(model: String) -> void :
 	var mesh: Mesh = load("res://assets/models/tevy/flat_%s_lod2.res" % model)
 	if mesh == null:
 		return
+	# the same painted mesh the city draws, or the car he stole looks brighter
+	# than the one he walked up to
+	mesh = (preload("res://scripts/meshflat.gd")).paint(mesh)
 	var ab: = mesh.get_aabb()
 	body_len = ab.size.z
 	# a showroom car he bought is still standing here: the vendor body has to go
