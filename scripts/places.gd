@@ -834,8 +834,8 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 		var near_door: bool = absf(lx) < 0.01
 		var ol: = OmniLight3D.new()
 		ol.position = Vector3(lx, ROOM_H - 0.35, 3.2 if near_door else 0.0)
-		ol.omni_range = 13.0 if near_door else 11.0
-		ol.light_energy = 1.35 if near_door else 0.8
+		ol.omni_range = 19.0 if near_door else 17.0
+		ol.light_energy = 1.05 if near_door else 0.62
 		ol.light_color = Color(1.0, 0.95, 0.85)
 		r.add_child(ol)
 	match id:
@@ -881,14 +881,19 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			_box(r, Vector3(0.9, 0.66, 0.05), Vector3(-5.9, 1.9, 0.2), Color(0.28, 0.22, 0.16), false)
 			_tbox(r, Vector3(0.76, 0.52, 0.02), Vector3(-5.87, 1.9, 0.2), "mg:RedBrick", 1.6, Color(0.85, 0.8, 0.78), false)
 			_clock(r, Vector3(2.2, 2.3, -0.86))
-			_box(r, Vector3(1.7, 1.95, 0.34), Vector3(-4.55, 0.97, - hz + 0.19), Color(0.38, 0.26, 0.17))
-			for sh in [0.55, 1.0, 1.45, 1.9]:
-				_box(r, Vector3(1.62, 0.05, 0.3), Vector3(-4.55, sh, - hz + 0.19), Color(0.26, 0.17, 0.11), false)
+			# an open shelf: back panel, two sides, boards, then books standing on
+			# the boards. A solid box read as a brown panel with nothing in it.
+			_box(r, Vector3(1.7, 1.95, 0.06), Vector3(-4.55, 0.97, - hz + 0.06), Color(0.30, 0.20, 0.13), false)
+			for sx2 in [-5.36, -3.74]:
+				_box(r, Vector3(0.07, 1.95, 0.34), Vector3(sx2, 0.97, - hz + 0.21), Color(0.38, 0.26, 0.17), false)
+			for sh in [0.02, 0.55, 1.0, 1.45, 1.9]:
+				_box(r, Vector3(1.7, 0.05, 0.34), Vector3(-4.55, sh, - hz + 0.21), Color(0.38, 0.26, 0.17), false)
 			var book_cols: = [Color(0.55, 0.2, 0.18), Color(0.2, 0.3, 0.45), Color(0.6, 0.5, 0.2), Color(0.25, 0.4, 0.3)]
 			for bi in range(9):
-				var bx: = -5.25 + float(bi) * 0.17
-				_box(r, Vector3(0.09, 0.30, 0.22), Vector3(bx, 0.72, - hz + 0.19), book_cols[bi % 4], false)
-				_box(r, Vector3(0.09, 0.28, 0.22), Vector3(bx, 1.17, - hz + 0.19), book_cols[(bi + 2) % 4], false)
+				var bx: = -5.28 + float(bi) * 0.17
+				_box(r, Vector3(0.10, 0.34, 0.24), Vector3(bx, 0.24, - hz + 0.22), book_cols[bi % 4], false)
+				_box(r, Vector3(0.10, 0.34, 0.24), Vector3(bx, 0.78, - hz + 0.22), book_cols[(bi + 2) % 4], false)
+				_box(r, Vector3(0.10, 0.34, 0.24), Vector3(bx, 1.23, - hz + 0.22), book_cols[(bi + 1) % 4], false)
 			_box(r, Vector3(0.42, 0.44, 0.42), Vector3(-5.3, 0.22, -3.3), Color(0.34, 0.21, 0.14))
 			_box(r, Vector3(0.06, 0.5, 0.06), Vector3(-5.3, 0.62, -3.3), Color(0.22, 0.3, 0.16), false)
 			_box(r, Vector3(0.62, 0.34, 0.5), Vector3(-5.3, 0.95, -3.3), Color(0.20, 0.36, 0.20), false)

@@ -59,8 +59,11 @@ func _ready() -> void :
 	# screen=WxH lays the HUD out on a different phone shape, so a clipping bug
 	# that only shows on a tall or a short screen can be seen on a frame
 	for a0 in args:
-		if a0.begins_with("screen="):
-			var wh: PackedStringArray = a0.substr(7).split("x")
+		# the switch arrives with its dashes on, so strip them before matching:
+		# "screen=1080x1920" never matched "--screen=1080x1920"
+		var a0s: String = a0.trim_prefix("--")
+		if a0s.begins_with("screen="):
+			var wh: PackedStringArray = a0s.substr(7).split("x")
 			if wh.size() == 2:
 				var wv: = int(wh[0])
 				var hv: = int(wh[1])
@@ -382,6 +385,9 @@ func _ready() -> void :
 		await _run_kitshot()
 	elif "--dissolve" in args:
 		await _run_dissolve()
+	elif "--teaser" in args:
+		await _run_teaser()
+		return
 	elif "--clip" in args:
 		await _run_clip()
 		return
@@ -4503,6 +4509,191 @@ func _run_dissolve() -> void :
 					_grab("/tmp/diss/seq_%d.png" % k)
 		print("DISSOLVE dissolve=", tag, " frames=", n, " mean_ms=", snappedf(total / maxf(1.0, float(n)), 0.1), " worst_ms=", snappedf(worst, 0.1))
 	print("DISSOLVE done")
+	get_tree().quit()
+
+var _ts_dir: = ""
+
+func _ts_grab(i: int) -> void:
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("%s/f%04d.png" % [_ts_dir, i])
+
+func _ts_rate() -> void:
+	await _frames(4)
+	var t0: = Time.get_ticks_usec()
+	await _frames(4)
+	var dt: = float(Time.get_ticks_usec() - t0) / 4.0 / 1000000.0
+	Engine.time_scale = clampf((1.0 / 20.0) / maxf(dt, 0.0001), 0.004, 1.0)
+	print("TEASER dt=%.3f time_scale=%.4f" % [dt, Engine.time_scale])
+
+func _ts_clip(tag: String, n: int) -> void:
+	_ts_dir = "/tmp/teaser/" + tag
+	DirAccess.make_dir_recursive_absolute(_ts_dir)
+	var t0: = Time.get_ticks_msec()
+	for i in range(n):
+		await _ts_grab(i)
+	print("TEASER clip=%s frames=%d ms=%d calls=%d prims=%d" % [tag, n, Time.get_ticks_msec() - t0, int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))])
+
+func _run_teaser() -> void :
+	var stage: = "room"
+	for a in OS.get_cmdline_user_args():
+		var arg1: String = a.trim_prefix("--")
+		if arg1.begins_with("stage="):
+			stage = arg1.substr(6)
+	DirAccess.make_dir_recursive_absolute("/tmp/teaser")
+	var pad: = get_node("/root/Pad")
+	game_active = true
+	hud.show_fps = false
+	hud._fps_lbl.visible = false
+	hud._frame_lbl.visible = false
+	_control_frame = Engine.get_process_frames()
+	var guard: = 0
+	while not _boot_closed and guard < 400:
+		guard += 1
+		await get_tree().process_frame
+	await _frames(6)
+	pad.ui_enabled = true
+	# indoor cost, from the room the player starts in
+	await RenderingServer.frame_post_draw
+	print("TEASER indoor calls=", int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), " prims=", int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)))
+	_ts_dir = "/tmp/teaser/room"
+	DirAccess.make_dir_recursive_absolute(_ts_dir)
+	await _ts_grab(0)
+	var c1: = Camera3D.new()
+	c1.far = 60.0
+	c1.fov = 70.0
+	add_child(c1)
+	var ro: Vector3 = Vector3.ZERO
+	if places.rooms.has("apartment"):
+		ro = (places.rooms["apartment"] as Node3D).global_position
+	c1.global_position = ro + Vector3(-4.6, 2.0, -3.4)
+	c1.look_at(ro + Vector3(2.6, 0.7, 2.6), Vector3.UP)
+	c1.current = true
+	await _ts_grab(1)
+	c1.global_position = ro + Vector3(-4.9, 1.7, 3.6)
+	c1.look_at(ro + Vector3(3.4, 0.9, -2.6), Vector3.UP)
+	await _ts_grab(2)
+	c1.global_position = ro + Vector3(4.4, 1.9, 4.2)
+	c1.look_at(ro + Vector3(-3.0, 0.8, -3.4), Vector3.UP)
+	await _ts_grab(3)
+	c1.queue_free()
+	await get_tree().process_frame
+	cam.make_current()
+	if stage == "room":
+		print("TEASER room done")
+		get_tree().quit()
+		return
+	# clip a: walk to a parked car, get in, pull away
+	var idx: = - 1
+	for i in range(city.parked_table.size()):
+		if String(city.parked_table[i]["model"]) == "city-taxi":
+			idx = i
+			break
+	if idx < 0:
+		idx = 0
+	var spot: Vector3 = city.parked_table[idx]["pos"]
+	player.global_position = Vector3(spot.x, spot.y + 0.3, spot.z + 3.2)
+	# yaw 0 walks toward -z, which is where the parked car is from here
+	player.rotation.y = 0.0
+	player.velocity = Vector3.ZERO
+	await _frames(4)
+	await _ts_rate()
+	pad.move_vec = Vector2(0.0, -1.0)
+	_ts_dir = "/tmp/teaser/a"
+	DirAccess.make_dir_recursive_absolute(_ts_dir)
+	var fa: int = 0
+	for i in range(16 if stage == "a" else 0):
+		await _ts_grab(fa)
+		fa += 1
+	pad.move_vec = Vector2.ZERO
+	await _frames(2)
+	if stage == "a":
+		Input.action_press("interact")
+		await _frames(2)
+		Input.action_release("interact")
+	for i in range(10 if stage == "a" else 0):
+		await _ts_grab(fa)
+		fa += 1
+	pad.throttle = 1.0
+	for i in range(40 if stage == "a" else 0):
+		await _ts_grab(fa)
+		fa += 1
+	pad.throttle = 0.0
+	print("TEASER a frames=", fa, " in_car=", player.in_car, " pos=", player.global_position, " car_spot=", spot)
+	if stage == "a":
+		print("TEASER stage a done")
+		get_tree().quit()
+		return
+	# clip c: a mission being played, the banner on screen
+	Engine.time_scale = 1.0
+	if player.in_car:
+		Input.action_press("interact")
+		await _frames(3)
+		Input.action_release("interact")
+		await _frames(10)
+	Story.stage = 1
+	Story._apply_unlocks()
+	if player.in_car:
+		player.exit_car()
+		await _frames(6)
+	player.global_position = Vector3(60.0, 0.25, -330.0)
+	player.rotation.y = 0.0
+	player.velocity = Vector3.ZERO
+	cam.snap_now()
+	await _frames(6)
+	await _ts_rate()
+	pad.move_vec = Vector2(0.0, 1.0)
+	_ts_dir = "/tmp/teaser/c"
+	DirAccess.make_dir_recursive_absolute(_ts_dir)
+	for i in range(90 if stage == "c" else 0):
+		await _ts_grab(i)
+	pad.move_vec = Vector2.ZERO
+	print("TEASER c pos=", player.global_position, " stage=", Story.stage)
+	if stage == "c":
+		print("TEASER stage c done")
+		get_tree().quit()
+		return
+	# clip b: into the showroom, the buy prompt on a car
+	Engine.time_scale = 1.0
+	if player.in_car:
+		player.exit_car()
+		await _frames(6)
+	var cx: float = city.road_x(6) + 8.0 + 52.0
+	player.global_position = Vector3(cx, 0.45, showroom_front_z + 9.0)
+	player.rotation.y = PI
+	player.velocity = Vector3.ZERO
+	cam.snap_now()
+	await _frames(6)
+	await _ts_rate()
+	# move_vec is world space: -z walks toward the showroom front
+	pad.move_vec = Vector2(0.0, -1.0)
+	_ts_dir = "/tmp/teaser/b"
+	DirAccess.make_dir_recursive_absolute(_ts_dir)
+	for i in range(120 if stage == "b" else 0):
+		await _ts_grab(i)
+	pad.move_vec = Vector2.ZERO
+	print("TEASER b pos=", player.global_position, " inside=", places.current)
+	if stage == "b":
+		print("TEASER stage b done")
+		get_tree().quit()
+		return
+	# clip d: driving with the minimap moving
+	Engine.time_scale = 1.0
+	player.global_position = Vector3(60.0, 0.25, -300.0)
+	cam.snap_now()
+	await _frames(6)
+	player.enter_car()
+	await _frames(10)
+	await _ts_rate()
+	pad.throttle = 1.0
+	_ts_dir = "/tmp/teaser/d"
+	DirAccess.make_dir_recursive_absolute(_ts_dir)
+	for i in range(90 if stage == "d" else 0):
+		await _ts_grab(i)
+	pad.throttle = 0.0
+	print("TEASER d in_car=", player.in_car, " pos=", player.global_position)
+	Engine.time_scale = 1.0
+	print("TEASER done")
 	get_tree().quit()
 
 func _run_clip() -> void :
