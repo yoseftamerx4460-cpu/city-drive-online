@@ -48,14 +48,29 @@ func _place() -> void :
 	_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_panel.position = r.position
 	_panel.size = r.size
-	var inner: float = r.size.x - 40.0
-	_who.position = Vector2(20.0, 12.0)
-	_who.size = Vector2(inner, 30.0)
-	_text.position = Vector2(20.0, 46.0)
-	_text.size = Vector2(inner, 82.0)
-	_text.custom_minimum_size = Vector2(inner, 82.0)
-	_hint.position = Vector2(20.0, r.size.y - 34.0)
-	_hint.size = Vector2(inner, 24.0)
+	# a minimum size left over from the first layout would win over the anchors and
+	# push the line out over the buttons, so it goes to nothing here
+	_who.custom_minimum_size = Vector2.ZERO
+	_text.custom_minimum_size = Vector2.ZERO
+	_hint.custom_minimum_size = Vector2.ZERO
+	# the labels are anchored to the panel's own width, not given a size, so a long
+	# line wraps inside the panel instead of running out over the buttons
+	_who.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_who.offset_left = 20.0
+	_who.offset_right = - 20.0
+	_who.offset_top = 12.0
+	_who.offset_bottom = 42.0
+	_text.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_text.offset_left = 20.0
+	_text.offset_right = - 20.0
+	_text.offset_top = 46.0
+	_text.offset_bottom = r.size.y - 46.0
+	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hint.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_hint.offset_left = 20.0
+	_hint.offset_right = - 20.0
+	_hint.offset_top = - 30.0
+	_hint.offset_bottom = - 6.0
 
 func _mk(size: int, col: Color, pos: Vector2) -> Label:
 	var l: = Label.new()

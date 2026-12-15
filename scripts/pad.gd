@@ -110,7 +110,7 @@ func subtitle_rect() -> Rect2:
 	var left: float = _steer_rect.position.x + _steer_rect.size.x + 12.0
 	var right: float = s.x - 382.0
 	var w: float = maxf(300.0, right - left)
-	return Rect2(left, s.y - 198.0, w, 170.0)
+	return Rect2(left, s.y - 200.0, w, 190.0)
 
 func _input(event: InputEvent) -> void :
 	if not ui_enabled:
