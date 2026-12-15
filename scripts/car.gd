@@ -142,6 +142,15 @@ func use_tevy_body(model: String) -> void :
 		(body_cs.shape as BoxShape3D).size = Vector3(maxf(1.4, ab.size.x * 0.92), clampf(ab.size.y * 0.5, 0.8, 1.1), maxf(3.0, ab.size.z * 0.92))
 		body_cs.position = Vector3(0, 0.15, 0)
 	mass = Spec.CAR_MASS * clampf(ab.size.x * ab.size.y * ab.size.z / 11.3, 0.85, 2.0)
+	# the driver sits where this vehicle's seat is, not where the sedan's is: in a
+	# bus the seat is further back, higher off the road and further from the door
+	if driver_rig != null:
+		# measured from the sedan he already sat in: the seat keeps the sedan's own
+		# place and only moves for a bigger body, forward for the length and up for
+		# the height, so nothing changes in the cars that were already right
+		var seat_y: float = - 0.95 + (ab.size.y - 1.44) * 0.30
+		var seat_z: float = 0.12 - (ab.size.z - 4.85) * 0.10
+		driver_rig.position = Vector3( - 0.36, seat_y, seat_z)
 	var hl: float = ab.size.z * 0.5
 	var hw: float = ab.size.x * 0.5
 	var r: float = clampf(ab.size.y * 0.115, 0.26, 0.48)

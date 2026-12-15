@@ -382,6 +382,8 @@ func _ready() -> void :
 		await _run_kitshot()
 	elif "--uvdump" in args:
 		await _run_uvdump()
+	elif "--seatshot" in args:
+		await _run_seatshot()
 	elif "--speckle" in args:
 		await _run_speckle()
 	elif "--wheelshot" in args:
@@ -4434,6 +4436,38 @@ func _run_uvdump() -> void :
 					texel = img.get_pixel(px, py).to_html(true)
 		print("UVD s", si, " verts=", v.size(), " name=", nm, " texel=", texel, " tex=", at, " uv=", u.size(), " ux=", umin, "..", umax, " transp=", transp, " emis=", emis)
 	print("UVD done")
+	get_tree().quit()
+
+## Where does he sit in a bus? The camera goes round to the driver's window and
+## the frame is the answer, because the seat is fitted from the model's own box.
+func _run_seatshot() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/seat")
+	var pad: = get_node("/root/Pad")
+	game_active = true
+	hud.visible = false
+	_control_frame = Engine.get_process_frames()
+	var guard: = 0
+	while not _boot_closed and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	pad.ui_enabled = false
+	for want in ["city-bus", "family-sedan"]:
+		var idx: = - 1
+		for i in range(city.parked_table.size()):
+			if String(city.parked_table[i]["model"]) == want and not bool(city.parked_table[i]["taken"]):
+				idx = i
+				break
+		_on_street_car(idx)
+		await _frames(30)
+		print("SEAT ", want, " driver_at=", car.driver_rig.position if car.driver_rig != null else "none", " body_len=", snappedf(float(car.body_len), 0.01))
+		var fwd: Vector3 = - car.global_transform.basis.z
+		var right: Vector3 = car.global_transform.basis.x
+		cam.set_physics_process(false)
+		cam.global_position = car.global_position + fwd * (float(car.body_len) * 0.45) + right * 4.6 + Vector3.UP * 1.9
+		cam.look_at(car.global_position + Vector3.UP * 1.2, Vector3.UP)
+		await _frames(6)
+		_grab("/tmp/seat/" + want + ".png")
+	print("SEAT done")
 	get_tree().quit()
 
 func _run_speckle() -> void :
