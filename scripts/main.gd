@@ -380,6 +380,8 @@ func _ready() -> void :
 		await _run_cpuprobe()
 	elif "--kitshot" in args:
 		await _run_kitshot()
+	elif "--streetminaret" in args:
+		await _run_streetminaret()
 	elif "--mosqueonly" in args:
 		await _run_mosqueonly()
 	elif "--findmosque" in args:
@@ -4423,6 +4425,37 @@ func _body_visibles() -> int:
 ## side of it. Prints both that and where the mosque's own code says it is.
 ## One mesh on its own: everything hidden except the merged mesh that carries the
 ## mosque, so the tower either shows up or it does not.
+## The minaret from the pavement, at the height and angle a person would see it,
+## so a before and an after are the same picture and it is his view, not a
+## diagnostic one.
+func _run_streetminaret() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/streetmin")
+	var ua: = OS.get_cmdline_user_args()
+	var tag: = "before" if (ua.has("--before") or ua.has("before")) else "after"
+	var pad: = get_node("/root/Pad")
+	game_active = true
+	hud.visible = false
+	_control_frame = Engine.get_process_frames()
+	var guard: = 0
+	while not _boot_closed and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	pad.ui_enabled = false
+	var cx: float = city.road_x(7) + city.ROAD_W * 0.5 + city.BLOCK * 0.5
+	var mx: float = cx + 24.0
+	var mz: float = cx - 14.0
+	cam.make_current()
+	cam.set_physics_process(false)
+	# standing on the plaza, on the minaret's side, eye height, looking up at the
+	# balconies: the tower runs to 26 m so the camera has to tilt up from the ground
+	cam.global_position = Vector3(mx - 4.0, 1.7, mz - 22.0)
+	cam.look_at(Vector3(mx, 15.0, mz), Vector3.UP)
+	await _frames(10)
+	_grab("/tmp/streetmin/" + tag + ".png")
+	print("STREETMIN saved ", tag, " cam=", cam.global_position)
+	print("STREETMIN done")
+	get_tree().quit()
+
 func _run_mosqueonly() -> void :
 	DirAccess.make_dir_recursive_absolute("/tmp/minaret")
 	var ua: = OS.get_cmdline_user_args()
@@ -4451,8 +4484,17 @@ func _run_mosqueonly() -> void :
 	print("ONLY mesh=", target.name, " box=", box, " visible=", target.is_visible_in_tree())
 	cam.make_current()
 	cam.set_physics_process(false)
-	cam.global_position = Vector3(c.x + 62.0, 34.0, c.z + 62.0)
-	cam.look_at(c, Vector3.UP)
+	if ua.has("--front") or ua.has("front"):
+		# straight on: anything sticking out of the tower shows on both sides at
+		# once, which tells a protrusion apart from an edge seen in perspective
+		cam.global_position = Vector3(384.0, 1.7, 324.0)
+		cam.look_at(Vector3(384.0, 15.0, 346.0), Vector3.UP)
+	elif ua.has("--street") or ua.has("street"):
+		cam.global_position = Vector3(380.0, 1.7, 324.0)
+		cam.look_at(Vector3(384.0, 15.0, 346.0), Vector3.UP)
+	else:
+		cam.global_position = Vector3(c.x + 62.0, 34.0, c.z + 62.0)
+		cam.look_at(c, Vector3.UP)
 	await _frames(10)
 	_grab("/tmp/minaret/" + tag + ".png")
 	print("ONLY saved ", tag)
