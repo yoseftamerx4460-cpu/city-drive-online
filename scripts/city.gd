@@ -1519,7 +1519,7 @@ func paint_map(img: Image, tex_size: int) -> void :
 	# footprints by alleys and courtyards instead of one tile per block
 	var ppm: = float(tex_size) / map_span()
 	var org: = map_origin()
-	var land: = Color("#EDE6D8")
+	var land: = Color("#D8CFBD")
 	# 0.18 sat too close to the land tone and the blocks dissolved at corner
 	# scale; 0.34 keeps the footprints readable without turning into zoning
 	var mass: = land.darkened(0.34)
@@ -1561,11 +1561,11 @@ func paint_map(img: Image, tex_size: int) -> void :
 		var fz: = int((fr.position.y + org.y) * ppm)
 		# the built mass has to sit well clear of the land at corner scale, so it
 		# is a real mid tone with its own edge, not a faint wash of the block tint
-		var dm: = land.lerp(cols[String(f["d"])], 0.22).darkened(0.34)
+		var dm: = land.lerp(cols[String(f["d"])], 0.22).darkened(0.42)
 		var fw: = maxi(2, int(fr.size.x * ppm))
 		var fh: = maxi(2, int(fr.size.y * ppm))
 		img.fill_rect(Rect2i(fx, fz, fw, fh), dm)
-		var ec: = dm.darkened(0.42)
+		var ec: = dm.darkened(0.18)
 		img.fill_rect(Rect2i(fx, fz, fw, 1), ec)
 		img.fill_rect(Rect2i(fx, fz + fh - 1, fw, 1), ec)
 		img.fill_rect(Rect2i(fx, fz, 1, fh), ec)

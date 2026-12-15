@@ -27,8 +27,8 @@ var _pad_was_visible: = false
 var _drawn_rng: = 0.0
 
 const MINI: = Vector2(210, 210)
-const RANGE_REST: = 180.0
-const RANGE_TOP: = 420.0
+const RANGE_REST: = 270.0
+const RANGE_TOP: = 640.0
 const SPEED_TOP: = 45.0
 const TEX_SIZE: = 1024
 const COVER: = 1.45
