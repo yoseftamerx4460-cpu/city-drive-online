@@ -380,6 +380,10 @@ func _ready() -> void :
 		await _run_cpuprobe()
 	elif "--kitshot" in args:
 		await _run_kitshot()
+	elif "--minaret" in args:
+		await _run_minaret()
+	elif "--wallshot" in args:
+		await _run_wallshot()
 	elif "--normcheck" in args:
 		await _run_normcheck()
 	elif "--glassdump" in args:
@@ -4404,6 +4408,75 @@ func _body_visibles() -> int:
 ## vertices carry no normal, how many normals are not unit length, and how many
 ## triangles wind against their own normals - the three ways a merge can turn a
 ## wall into something that shades like a broken shape.
+## One wall, up close, with its size and the texture repeats that size produces.
+## The walls are quads from add_box with the tile count computed from the box, so
+## an unusually big wall gets an unusual number of repeats and can read as a
+## smeared or stretched face.
+## The mosque minarets, close, from a fixed camera, so a before and an after are
+## the same picture. Writes /tmp/minaret/<tag>.png.
+func _run_minaret() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/minaret")
+	var ua: = OS.get_cmdline_user_args()
+	var tag: = "after" if (ua.has("--after") or ua.has("after")) else "before"
+	var pad: = get_node("/root/Pad")
+	game_active = true
+	hud.visible = false
+	_control_frame = Engine.get_process_frames()
+	var guard: = 0
+	while not _boot_closed and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	pad.ui_enabled = false
+	var cx: float = city.road_x(7) + city.ROAD_W * 0.5 + city.BLOCK * 0.5
+	var cz: float = cx
+	var mx: float = cx + 24.0
+	var mz: float = cz - 14.0
+	cam.set_physics_process(false)
+	# close and outside the tower: the minaret is 2.8 m across, so seven metres
+	# out at balcony height has the whole thing in frame
+	cam.global_position = Vector3(mx + 7.0, 22.0, mz + 7.0)
+	cam.look_at(Vector3(mx, 19.0, mz), Vector3.UP)
+	print("MINARET constants road_w=", city.ROAD_W, " block=", city.BLOCK, " cx=", cx, " cz=", cz, " mx=", mx, " mz=", mz)
+	await _frames(8)
+	_grab("/tmp/minaret/" + tag + ".png")
+	print("MINARET saved ", tag, " at ", cam.global_position)
+	print("MINARET done")
+	get_tree().quit()
+
+func _run_wallshot() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/wall")
+	var pad: = get_node("/root/Pad")
+	game_active = true
+	hud.visible = false
+	_control_frame = Engine.get_process_frames()
+	var guard: = 0
+	while not _boot_closed and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	pad.ui_enabled = false
+	# the biggest building boxes the city registered as colliders
+	var boxes: Array = []
+	for node in city.coll.get_children():
+		var cs: CollisionShape3D = node
+		var bx: BoxShape3D = cs.shape as BoxShape3D
+		if bx != null and bx.size.y > 8.0:
+			boxes.append([bx.size.x * bx.size.z, cs.global_position, bx.size])
+	boxes.sort_custom(func(a, b): return float(a[0]) > float(b[0]))
+	print("WALL boxes=", boxes.size())
+	for i in range(mini(4, boxes.size())):
+		var sz: Vector3 = boxes[i][2]
+		print("WALL big ", i, " size=", snappedf(sz.x, 0.1), "x", snappedf(sz.y, 0.1), "x", snappedf(sz.z, 0.1), " at=", boxes[i][1])
+	# photograph the biggest one from the street side
+	var big: Vector3 = boxes[0][1]
+	var bsz: Vector3 = boxes[0][2]
+	cam.set_physics_process(false)
+	cam.global_position = big + Vector3(0, 6.0, -(bsz.z * 0.5 + 14.0))
+	cam.look_at(big + Vector3(0, 6.0, 0), Vector3.UP)
+	await _frames(8)
+	_grab("/tmp/wall/01_big.png")
+	print("WALL done")
+	get_tree().quit()
+
 func _run_normcheck() -> void :
 	game_active = true
 	_control_frame = Engine.get_process_frames()
