@@ -168,10 +168,15 @@ func use_tevy_body(model: String) -> void :
 		# game's own wheels are shown on top of them, a little larger, and they
 		# cover the baked ones and turn with the car
 		var s2: float = (r * 1.10) / Spec.CAR_WHEEL_RADIUS
+		# a long vehicle keeps its own wheels: the game's wheels sit at the sedan's
+		# corners, which on a 12.4 m bus is under the cabin, so they poked up
+		# through the floor and doubled up with the bus's baked wheels. Hiding them
+		# leaves the bus with the wheels it was modelled with.
+		var show: bool = ab.size.z <= 7.0
 		for ch in w.get_children():
 			if ch is MeshInstance3D:
 				var wm: MeshInstance3D = ch
-				wm.visible = true
+				wm.visible = show
 				wm.scale = Vector3.ONE * s2
 
 
