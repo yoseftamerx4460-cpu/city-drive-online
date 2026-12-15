@@ -947,9 +947,13 @@ func _mosque() -> void :
 		add_box("detail", Vector3(mx, 16.0, mz), Vector3(2.2, 6.0, 2.2), 2.0, false, stone.lightened(0.03))
 
 		add_box("detail", Vector3(mx, 13.2, mz), Vector3(3.6, 0.5, 3.6), 2.0, true, stone.darkened(0.15))
-		add_box("detail", Vector3(mx, 13.8, mz), Vector3(3.6, 0.6, 0.18), 1.0, true, stone.darkened(0.25))
+		# the balcony rails run along the edge of the balcony, all four sides. They
+		# used to be one thin slab through the balcony's centre line, which stuck
+		# out of the tower on both sides and read as a slab jutting out of the
+		# minaret rather than as a railing.
+		_minaret_rail(mx, mz, 13.8, 3.6, stone)
 		add_box("detail", Vector3(mx, 19.2, mz), Vector3(3.0, 0.5, 3.0), 2.0, true, stone.darkened(0.15))
-		add_box("detail", Vector3(mx, 19.8, mz), Vector3(3.0, 0.6, 0.18), 1.0, true, stone.darkened(0.25))
+		_minaret_rail(mx, mz, 19.8, 3.0, stone)
 
 		for wi in range(3):
 			var wy: = 5.0 + float(wi) * 4.0
@@ -965,6 +969,16 @@ func _mosque() -> void :
 	var r: = _block_rng(7, 7, 55)
 	for i in range(10):
 		palm_spots.append(Vector3(cx + r.randf_range(-28.0, 28.0), 0.2, cz + r.randf_range(-2.0, 26.0)))
+
+## A railing round one minaret balcony: four thin panels on the balcony's edges,
+## set in from the slab by half their thickness so nothing hangs over the side.
+func _minaret_rail(mx: float, mz: float, y: float, span: float, stone: Color) -> void :
+	var e: float = span * 0.5 - 0.09
+	var rail: = stone.darkened(0.25)
+	add_box("detail", Vector3(mx, y, mz - e), Vector3(span, 0.6, 0.18), 1.0, true, rail)
+	add_box("detail", Vector3(mx, y, mz + e), Vector3(span, 0.6, 0.18), 1.0, true, rail)
+	add_box("detail", Vector3(mx - e, y, mz), Vector3(0.18, 0.6, span), 1.0, true, rail)
+	add_box("detail", Vector3(mx + e, y, mz), Vector3(0.18, 0.6, span), 1.0, true, rail)
 
 func _streetlights() -> void :
 	var step: = 44.0

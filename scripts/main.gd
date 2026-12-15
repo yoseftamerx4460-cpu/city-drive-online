@@ -380,6 +380,8 @@ func _ready() -> void :
 		await _run_cpuprobe()
 	elif "--kitshot" in args:
 		await _run_kitshot()
+	elif "--mosqueonly" in args:
+		await _run_mosqueonly()
 	elif "--findmosque" in args:
 		await _run_findmosque()
 	elif "--minaret" in args:
@@ -4419,6 +4421,44 @@ func _body_visibles() -> int:
 ## Where did the mosque actually end up? The dome cap is a sphere the city adds
 ## as a child of itself, so it is findable, and the minarets stand 24 m either
 ## side of it. Prints both that and where the mosque's own code says it is.
+## One mesh on its own: everything hidden except the merged mesh that carries the
+## mosque, so the tower either shows up or it does not.
+func _run_mosqueonly() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/minaret")
+	var ua: = OS.get_cmdline_user_args()
+	var tag: = "only_after" if (ua.has("--after") or ua.has("after")) else "only_before"
+	var pad: = get_node("/root/Pad")
+	game_active = true
+	hud.visible = false
+	_control_frame = Engine.get_process_frames()
+	var guard: = 0
+	while not _boot_closed and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	pad.ui_enabled = false
+	var target: MeshInstance3D = null
+	for n in city.get_children():
+		if n is MeshInstance3D and String(n.name) == "M_detail_8":
+			target = n
+	for n2 in find_children("*", "MeshInstance3D", true, false):
+		(n2 as MeshInstance3D).visible = (n2 == target)
+	if target == null:
+		print("ONLY no M_detail_8")
+		get_tree().quit()
+		return
+	var box: AABB = target.global_transform * target.mesh.get_aabb()
+	var c: Vector3 = box.get_center()
+	print("ONLY mesh=", target.name, " box=", box, " visible=", target.is_visible_in_tree())
+	cam.make_current()
+	cam.set_physics_process(false)
+	cam.global_position = Vector3(c.x + 62.0, 34.0, c.z + 62.0)
+	cam.look_at(c, Vector3.UP)
+	await _frames(10)
+	_grab("/tmp/minaret/" + tag + ".png")
+	print("ONLY saved ", tag)
+	print("ONLY done")
+	get_tree().quit()
+
 func _run_findmosque() -> void :
 	var pad: = get_node("/root/Pad")
 	game_active = true
