@@ -4526,6 +4526,29 @@ func _ts_rate() -> void:
 	Engine.time_scale = clampf((1.0 / 20.0) / maxf(dt, 0.0001), 0.004, 1.0)
 	print("TEASER dt=%.3f time_scale=%.4f" % [dt, Engine.time_scale])
 
+func _dump_ctl(n: Node, depth: int) -> void :
+	# name every Control near the top of the frame, by name and rect, so a stray
+	# widget can be identified instead of hunted through draw code
+	for c in n.get_children():
+		if c is Control:
+			var ctl: Control = c
+			var gp: Vector2 = ctl.global_position
+			var sz: Vector2 = ctl.size
+			if gp.y < 220.0:
+				var t: String = ""
+				if ctl is Label:
+					t = (ctl as Label).text
+				print("HUDNODE d=", depth, " ", ctl.name, " pos=(", snappedf(gp.x, 0.1), ",", snappedf(gp.y, 0.1), ") size=(", snappedf(sz.x, 0.1), ",", snappedf(sz.y, 0.1), ") vis=", ctl.visible, " txt=", t)
+		_dump_ctl(c, depth + 1)
+
+func _ts_rate30() -> void:
+	await _frames(4)
+	var t0: = Time.get_ticks_usec()
+	await _frames(4)
+	var dt: = float(Time.get_ticks_usec() - t0) / 4.0 / 1000000.0
+	Engine.time_scale = clampf((1.0 / 30.0) / maxf(dt, 0.0001), 0.004, 1.0)
+	print("TRAILER dt=%.3f time_scale=%.4f" % [dt, Engine.time_scale])
+
 func _ts_clip(tag: String, n: int) -> void:
 	_ts_dir = "/tmp/teaser/" + tag
 	DirAccess.make_dir_recursive_absolute(_ts_dir)
@@ -4700,6 +4723,315 @@ func _run_teaser() -> void :
 			await _ts_grab(i)
 		pad.move_vec = Vector2.ZERO
 		print("TEASER door pos=", player.global_position, " place=", places.current)
+		get_tree().quit()
+		return
+	if stage == "res":
+		# what the capture actually comes back at, whatever window size it was run in
+		await _frames(6)
+		print("RES window=", get_window().size, " viewport=", get_viewport().get_visible_rect().size)
+		for i in range(3):
+			var img: = get_viewport().get_texture().get_image()
+			print("RES frame=", i, " captured=", img.get_size())
+			img.save_png("/tmp/teaser/res_%d.png" % i)
+			await _frames(1)
+		get_tree().quit()
+		return
+	if stage == "trailer":
+		# cinematic capture for the trailer: no HUD at all on these shots, the
+		# camera driven by hand, real speed, one frame per 1/30 s of world time
+		var shot: = "1"
+		var want_frames: int = 0
+		# --hud=on keeps the game's own HUD in frame for the driving shots; the
+		# debug fps and frame counters stay off either way
+		var show_hud: bool = false
+		# --v0=N starts the shot at a cruise speed instead of pulling away from a
+		# standstill, because 70 frames is 2.3 s of world time and a car leaving a
+		# red light reads as parked in a trailer
+		var v0: float = 0.0
+		# --thr=N holds a light throttle for shots that must stay on one block
+		var thr: float = 1.0
+		for a in OS.get_cmdline_user_args():
+			var s2: String = a.trim_prefix("--")
+			if s2.begins_with("shot="):
+				shot = s2.substr(5)
+			elif s2.begins_with("frames="):
+				want_frames = int(s2.substr(7))
+			elif s2.begins_with("hud="):
+				show_hud = s2.substr(4) == "on"
+			elif s2.begins_with("v0="):
+				v0 = float(s2.substr(3))
+			elif s2.begins_with("thr="):
+				thr = float(s2.substr(4))
+		if hud != null:
+			hud.visible = show_hud
+			if show_hud:
+				hud.show_fps = false
+				if hud._fps_lbl != null:
+					hud._fps_lbl.visible = false
+				if hud._frame_lbl != null:
+					hud._frame_lbl.visible = false
+				if hud._banner != null:
+					hud._banner.visible = false
+				# an apartment objective over a downtown drive is wrong, and writing a
+				# driving objective would be inventing a mission the game does not have
+				hud.trailer_mode = true
+				# the objective is drawn by the HUD's own canvas item, not by the label,
+				# so clearing the text and forcing one redraw is what actually removes it
+				if hud._obj != null:
+					hud._obj.visible = false
+					hud._obj.text = ""
+				# this canvas item draws the objective, the hint and the speed block
+				# directly with draw_string, so clearing the label text is not enough:
+				# the item itself is switched off for these shots
+				if hud._left_col != null:
+					hud._left_col.visible = false
+				if hud._prompt != null:
+					hud._prompt.visible = false
+				# the walking stamina bar sits above the stat panel with nothing in it
+				# while he is driving: an empty trough with no label reads as broken
+				if hud._stamina_bg != null:
+					hud._stamina_bg.visible = false
+				if hud._stamina_fill != null:
+					hud._stamina_fill.visible = false
+		var padn: Node = get_node_or_null("/root/Pad")
+		if padn != null:
+			padn.visible = false
+		if map != null:
+			map.visible = show_hud
+			map.set_process(show_hud)
+		# where the shot starts: --at=k,z puts him on the k-th street at depth z
+		var atx: float = 60.0
+		var atz: float = - 300.0
+		var atk: int = 5
+		for a in OS.get_cmdline_user_args():
+			var s3: String = a.trim_prefix("--")
+			if s3.begins_with("at="):
+				var kv: PackedStringArray = s3.substr(3).split(",")
+				if kv.size() == 2:
+					atk = int(kv[0])
+					atx = city.road_x(atk) + 4.0
+					atz = float(kv[1])
+		player.global_position = Vector3(atx, 0.25, atz)
+		cam.snap_now()
+		await _frames(6)
+		player.enter_car()
+		await _frames(10)
+		var car2: Node3D = player.car
+		if car2 == null:
+			print("TRAILER NO_CAR")
+			get_tree().quit()
+			return
+		# the car node is the game's own car, not a copy of where the player was
+		# standing, so the shot's street is set on the car itself
+		car2.global_position = Vector3(atx, 0.7, atz)
+		# straight down the street: the car spawns a few degrees off the lane and
+		# over a long shot that walks it across the centreline and into the kerb
+		car2.rotation.y = 0.0
+		if "angular_velocity" in car2:
+			car2.angular_velocity = Vector3.ZERO
+		if "velocity" in car2:
+			car2.velocity = Vector3.ZERO
+		car2.reset_physics_interpolation()
+		await _frames(8)
+		# a spawn that lands inside a parked car pushes the player's car through the
+		# world and the whole shot renders as an empty grey void, so the spot is
+		# checked and moved on until the car is standing on the road
+		var spawn_guard: int = 0
+		while car2.global_position.y < - 1.0 and spawn_guard < 5:
+			spawn_guard += 1
+			car2.global_position = Vector3(atx, 0.7, atz + 8.0 * float(spawn_guard))
+			if "linear_velocity" in car2:
+				car2.linear_velocity = Vector3.ZERO
+			car2.reset_physics_interpolation()
+			await _frames(8)
+			print("TRAILER respawn ", spawn_guard, " car=", car2.global_position)
+		print("TRAILER placed car=", car2.global_position, " player=", player.global_position)
+		await _ts_rate30()
+		# the low quality preset stops drawing shadows 60 m from the camera, which
+		# puts a hard tonal band across the road in a long street shot. The trailer
+		# uses the game's own high quality distance so the road reads as one surface.
+		for l2 in find_children("*", "DirectionalLight3D", true, false):
+			(l2 as DirectionalLight3D).directional_shadow_max_distance = 120.0
+		cam.set_physics_process(false)
+		if v0 > 0.0 and "linear_velocity" in car2:
+			car2.linear_velocity = Vector3( - sin(car2.rotation.y), 0.0, - cos(car2.rotation.y)) * v0
+		# a long shot at full throttle runs out of this block and into the open
+		# junction district: this holds it on the canyon street instead
+		pad.throttle = thr
+		_ts_dir = "/tmp/trailer/shot" + shot
+		DirAccess.make_dir_recursive_absolute(_ts_dir)
+		var total: int = want_frames if want_frames > 0 else 150
+		# the first captured frame otherwise shows the camera where the game's own
+		# rig had it: put the hand camera in place and let a few frames pass before
+		# the first grab, or frame 0 of every clip is a different shot
+		cam.global_position = car2.global_position - Vector3(sin(car2.rotation.y), 0.0, cos(car2.rotation.y)) * 11.0 + Vector3.UP * 3.0
+		cam.look_at(car2.global_position + Vector3.UP)
+		await _frames(5)
+		if "--trafficprobe" in OS.get_cmdline_user_args():
+			var life2: Node3D = null
+			for ch in city.get_children():
+				if ch.get_script() == LifeScript:
+					life2 = ch
+					break
+			if life2 != null:
+				for k in range(0, 9):
+					var rx: float = city.road_x(k)
+					var zs: Array = []
+					for c in life2.cars:
+						var cxp: float = float(c["pos"]) if int(c["axis"]) == 0 else float(c["line"]) + float(c["lane"])
+						var czp: float = float(c["line"]) + float(c["lane"]) if int(c["axis"]) == 0 else float(c["pos"])
+						if absf(cxp - rx) < 6.0:
+							zs.append(int(round(czp)))
+					zs.sort()
+					print("TRAFFIC k=", k, " n=", zs.size(), " z=", zs)
+			get_tree().quit()
+			return
+		if "--hudump" in OS.get_cmdline_user_args():
+			await _frames(3)
+			print("HUDDUMP trailer_mode=", hud.trailer_mode, " obj_text_len=", hud._obj.text.length(), " hud_vis=", hud.visible, " processing=", hud.is_processing(), " proc_mode=", hud.process_mode)
+			_dump_ctl(get_tree().root, 0)
+			get_tree().quit()
+			return
+		for i in range(total):
+			if i < 3:
+				print("HUDFRAME i=", i, " obj_len=", hud._obj.text.length(), " trailer=", hud.trailer_mode)
+			var cp: Vector3 = car2.global_position
+			var fy: float = car2.rotation.y
+			var fwd: Vector3 = Vector3( - sin(fy), 0.0, - cos(fy))
+			var rgt: Vector3 = Vector3(fwd.z, 0.0, - fwd.x)
+			var t: float = float(i) / float(maxi(total - 1, 1))
+			var cpos: Vector3 = cp
+			var look: Vector3 = cp + Vector3.UP
+			if shot == "0":
+				# opening aerial: high behind the car over the street line, drifting down
+				# and in so the grid and the roofs carry the first frame and the car is
+				# already moving when the shot opens
+				var lat0: Vector3 = Vector3(city.road_x(atk) - cp.x, 0.0, 0.0)
+				# the low chase framing he approved is the destination, not the start: the
+				# shot opens only moderately high - 18 m back, 7.5 m up, so the car reads
+				# as a car in the first frame - and settles into 9.5 m back, 3.3 m up over
+				# the first two seconds, then holds that low look for the rest
+				var e0: float = pow(t, 0.45)
+				cpos = cp + lat0 - fwd * lerpf(18.0, 9.5, e0) + Vector3.UP * lerpf(7.5, 3.3, e0)
+				look = cp + lat0 + fwd * lerpf(9.0, 12.0, e0) + Vector3.UP * lerpf(1.2, 1.6, e0)
+			elif shot == "1":
+				# behind and above, looking up the street past the car so the city is
+				# in the frame, closing in and dropping as it goes
+				# centred on the road, not on the car's lane: the road and the car carry
+				# the frame and the sidewalks stay edges. The lateral shift also takes
+				# the trees at the kerb out of the bottom corner of the opening frame
+				# exactly over the centreline of this street, worked out from the city
+				# rather than guessed: the road and the car carry the frame and the
+				# sidewalks stay edges
+				var lat: Vector3 = Vector3(city.road_x(atk) - cp.x, 0.0, 0.0)
+				# low and close behind the car, between the tall blocks: the pavements
+				# fall outside the frame and the buildings carry both edges
+				cpos = cp + lat - fwd * lerpf(11.5, 9.5, t) + Vector3.UP * lerpf(3.2, 3.4, t)
+				look = cp + lat + fwd * 12.0 + Vector3.UP * 1.6
+			elif shot == "2":
+				# in front of it on the car's own line so it stays centred as it comes
+				# on, pulling back and rising
+				# started high enough that the cars parked along the kerb pass under the
+				# lens instead of slicing through the bottom corner of the frame
+				cpos = cp + fwd * lerpf(9.0, 13.0, t) + Vector3.UP * lerpf(2.8, 4.2, t)
+				cpos.x = cp.x
+				look = cp + Vector3.UP * lerpf(1.2, 2.0, t)
+				look.x = cp.x
+			elif shot == "4":
+				# the game's own view of the road, HUD live: close chase, closing in
+				cpos = cp - fwd * lerpf(7.2, 8.2, t) + Vector3.UP * lerpf(2.7, 3.0, t)
+				look = cp + fwd * lerpf(9.0, 10.0, t) + Vector3.UP * 1.0
+			elif shot == "5":
+				# lens down at kerb height ahead of the car, the road surface filling
+				# the bottom of the frame and the car coming onto it
+				cpos = cp + fwd * lerpf(9.0, 5.5, t) + rgt * 2.6 + Vector3.UP * 0.55
+				look = cp + Vector3.UP * 0.90
+			elif shot == "6":
+				# alongside the flank at door height, riding with it
+				# a profile shot shows the drawn wheels sitting off the body's own arches,
+				# which is a real defect in the car and cannot go in an advert, so this
+				# is a second chase from behind the right shoulder instead: rear views
+				# never show the offset
+				cpos = cp - fwd * lerpf(9.6, 8.6, t) + rgt * 2.5 + Vector3.UP * lerpf(3.4, 3.1, t)
+				look = cp + fwd * lerpf(8.0, 10.0, t) + Vector3.UP * 1.1
+			elif shot == "7":
+				# wide on the junction: the lens stands off the corner and watches the
+				# car come into the crossing
+				# wide and high from behind the right shoulder, so the junction opens
+				# ahead of the car as it crosses: a profile from the kerb would show the
+				# drawn wheels off the arches again
+				cpos = cp - fwd * lerpf(11.0, 9.5, t) + rgt * 2.6 + Vector3.UP * lerpf(5.5, 4.8, t)
+				look = cp + fwd * lerpf(9.0, 12.0, t) + Vector3.UP * 0.9
+			else:
+				# three-quarter and close, static, for the title to sit over
+				cpos = cp + rgt * 5.6 + fwd * 3.0 + Vector3.UP * 1.9
+				look = cp + Vector3.UP * 0.9
+				if i == int(total * 0.55):
+					pad.throttle = 0.0
+					pad.handbrake = true
+			cam.global_position = cpos
+			cam.look_at(look)
+			await _ts_grab(i)
+		pad.throttle = 0.0
+		pad.handbrake = false
+		print("TRAILER shot=", shot, " frames=", total, " car_end=", car2.global_position, " in_car=", player.in_car)
+		get_tree().quit()
+		return
+	if stage == "orbit":
+		# one arc round each car on the showroom floor: these are the game's own
+		# display cars standing where the shop puts them, not copies dressed for
+		# the trailer. No HUD, no pad, no player in the room.
+		var car_i: int = 0
+		var want2: int = 75
+		var rad: float = 4.6
+		var ofov: float = 42.0
+		for a in OS.get_cmdline_user_args():
+			var s5: String = a.trim_prefix("--")
+			if s5.begins_with("car="):
+				car_i = int(s5.substr(4))
+			elif s5.begins_with("frames="):
+				want2 = int(s5.substr(7))
+			elif s5.begins_with("rad="):
+				rad = float(s5.substr(4))
+			elif s5.begins_with("fov="):
+				ofov = float(s5.substr(4))
+		if hud != null:
+			hud.visible = false
+		var padn2: Node = get_node_or_null("/root/Pad")
+		if padn2 != null:
+			padn2.visible = false
+		if map != null:
+			map.visible = false
+			map.set_process(false)
+		if showroom != null:
+			showroom.visible = true
+		if shop_cars.is_empty():
+			print("ORBIT NO_CARS")
+			get_tree().quit()
+			return
+		for c2 in shop_cars:
+			print("ORBIT spot id=", c2.get("id", ""), " pos=", c2["pos"])
+		car_i = clampi(car_i, 0, shop_cars.size() - 1)
+		var cd: Dictionary = shop_cars[car_i]
+		var ctr: Vector3 = (cd["pos"] as Vector3) + Vector3.UP * 0.70
+		var oc: = Camera3D.new()
+		oc.fov = ofov
+		oc.far = 300.0
+		add_child(oc)
+		oc.current = true
+		_ts_dir = "/tmp/trailer/orbit" + str(car_i)
+		DirAccess.make_dir_recursive_absolute(_ts_dir)
+		# a little over a third of a turn: enough to read the car as a solid object
+		# without turning into a spin, and it never crosses the front of the next car
+		var a0: float = - PI * 0.62
+		var a1: float = a0 + PI * 0.58
+		for i in range(want2):
+			var t3: float = float(i) / float(maxi(want2 - 1, 1))
+			var ang: float = lerpf(a0, a1, t3)
+			oc.global_position = ctr + Vector3(sin(ang) * rad, 1.45, cos(ang) * rad)
+			oc.look_at(ctr, Vector3.UP)
+			await _ts_grab(i)
+		print("ORBIT car=", car_i, " frames=", want2, " id=", cd.get("id", ""), " ctr=", ctr)
 		get_tree().quit()
 		return
 	if stage == "walktest":

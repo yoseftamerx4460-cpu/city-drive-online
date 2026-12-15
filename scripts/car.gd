@@ -90,6 +90,7 @@ func _build_body() -> void :
 		_fix_tevy_materials(mi)
 		add_child(mi)
 		body_node = mi
+		_build_rear_dressing()
 	else:
 		_build_body_fallback()
 	var cs: = CollisionShape3D.new()
@@ -198,6 +199,54 @@ func _fix_tevy_materials(mi: MeshInstance3D) -> void :
 			var d: = (mat as StandardMaterial3D).duplicate() as StandardMaterial3D
 			d.albedo_color = Color(0.08, 0.08, 0.09, 1.0)
 			mi.set_surface_override_material(s, d)
+
+## On a chase shot the rear plate is the most-read detail on the car, and the
+## sedan had a dark recess where it should be with unlit tail lights. Both are
+## drawn here as flat quads on the car itself, so they follow it exactly.
+func _build_rear_dressing() -> void :
+	var z_rear: float = 2.44
+	var back: = MeshInstance3D.new()
+	var bq: = QuadMesh.new()
+	bq.size = Vector2(0.50, 0.15)
+	back.mesh = bq
+	back.position = Vector3(0, 0.07, z_rear - 0.010)
+	back.material_override = _mat(Color(0.05, 0.05, 0.06), 0.85, 0.15)
+	back.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(back)
+	var pl: = MeshInstance3D.new()
+	var pq: = QuadMesh.new()
+	pq.size = Vector2(0.46, 0.12)
+	pl.mesh = pq
+	pl.position = Vector3(0, 0.07, z_rear)
+	pl.material_override = _mat(Color(0.93, 0.92, 0.88), 0.65, 0.35)
+	pl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(pl)
+	# two dark characters on the plate: at this size a blank white bar reads as
+	# a white bar, and a couple of dark blocks read as a plate
+	for ci in range(2):
+		var cq: = QuadMesh.new()
+		cq.size = Vector2(0.11, 0.070)
+		var cmi: = MeshInstance3D.new()
+		cmi.mesh = cq
+		cmi.position = Vector3( - 0.085 + 0.17 * float(ci), 0.07, z_rear + 0.004)
+		cmi.material_override = _mat(Color(0.07, 0.07, 0.08), 0.8, 0.1)
+		cmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(cmi)
+	for sx in [ - 1.0, 1.0]:
+		var tl: = MeshInstance3D.new()
+		var tq: = QuadMesh.new()
+		tq.size = Vector2(0.36, 0.11)
+		tl.mesh = tq
+		tl.position = Vector3(0.54 * sx, 0.19, z_rear)
+		var tm: = StandardMaterial3D.new()
+		tm.albedo_color = Color(0.85, 0.10, 0.08)
+		tm.emission_enabled = true
+		tm.emission = Color(1.0, 0.12, 0.07)
+		tm.emission_energy_multiplier = 1.8
+		tm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		tl.material_override = tm
+		tl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(tl)
 
 func _build_body_fallback() -> void :
 	var packed: PackedScene = load("res://assets/models/player_sedan.glb")

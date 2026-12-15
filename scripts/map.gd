@@ -190,6 +190,16 @@ func _draw_map() -> void :
 		_draw_full(sz)
 	else:
 		_draw_mini(sz)
+		# the map is the brightest thing on a dark frame and it sat on top of the
+		# scene instead of in it: dim it and give it the menu button's rounded
+		# corners, without touching what the map itself draws
+		_c.draw_rect(Rect2(Vector2.ZERO, sz), Color(0.05, 0.05, 0.07, 0.30), true)
+		var rnd: = StyleBoxFlat.new()
+		rnd.bg_color = Color(0, 0, 0, 0)
+		rnd.border_color = Color(0.06, 0.06, 0.08, 0.55)
+		rnd.set_border_width_all(16)
+		rnd.set_corner_radius_all(14)
+		_c.draw_style_box(rnd, Rect2(Vector2(-8, -8), sz + Vector2(16, 16)))
 
 # --- corner map -------------------------------------------------------------
 

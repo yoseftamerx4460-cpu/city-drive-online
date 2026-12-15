@@ -21,6 +21,10 @@ var _stage: Label
 var _mode: Label
 var _prompt: Label
 var _obj: Label
+# trailer capture: the HUD keeps its driving elements but loses the mission line,
+# which belongs to a place the shot is not in. A one-time hide does not work
+# because the line is redrawn from this label every frame.
+var trailer_mode: bool = false
 var _money: Label
 var _save_btn: Button
 var _quality_btn: Button
@@ -81,22 +85,34 @@ func _ready() -> void :
 	_stamina_fill.position = Vector2(176, 194)
 	root.add_child(_stamina_fill)
 
-	var panel: = ColorRect.new()
-	panel.color = Color(0, 0, 0, 0.34)
-	panel.size = Vector2(236, 128)
-	panel.position = Vector2(28, 224)
+	# one plate behind the whole group, labels and bars together: with a plate per
+	# bar the labels sat on the building and vanished over pale blocks
+	var panel: = Panel.new()
+	var pstyle: = StyleBoxFlat.new()
+	pstyle.bg_color = Color(0, 0, 0, 0.42)
+	pstyle.corner_radius_top_left = 10
+	pstyle.corner_radius_top_right = 10
+	pstyle.corner_radius_bottom_left = 10
+	pstyle.corner_radius_bottom_right = 10
+	panel.add_theme_stylebox_override("panel", pstyle)
+	panel.size = Vector2(252, 96)
+	panel.position = Vector2(20, 222)
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(panel)
-	var names: = ["stamina", "strength", "driving", "stealth"]
+	# three rows: stamina, strength, driving. The fourth entry had no label of its
+	# own and duplicated the first, which drew an unnamed bar on top of the group
+	var names: = ["stamina", "strength", "driving"]
 	for i in range(names.size()):
 		var y: = 234.0 + i * 29.0
 		var lab: = _label(root, 15, Color(1, 1, 1, 0.85), Vector2(38, y))
 		lab.name = "lab_" + names[i]
 		lab.size = Vector2(120, 22)
+		# a dark trough with the fill inset inside it, so an empty bar and a full
+		# bar read differently instead of merging into one yellow shape
 		var bg: = ColorRect.new()
-		bg.color = Color(1, 1, 1, 0.16)
-		bg.size = Vector2(86, 6)
-		bg.position = Vector2(160, y + 8)
+		bg.color = Color(0.02, 0.02, 0.03, 0.55)
+		bg.size = Vector2(90, 10)
+		bg.position = Vector2(158, y + 6)
 		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		root.add_child(bg)
 		var fill: = ColorRect.new()
@@ -290,6 +306,12 @@ func show_text_toast(t: String) -> void :
 
 func _refresh() -> void :
 	_unit.text = Locale.t("speed_unit")
+	if trailer_mode:
+		# the objective is redrawn here as well as in _process, and this path ran
+		# second, which is why clearing it in _process alone left it on screen
+		_obj.text = ""
+		_money.text = Locale.t("money") % Story.money
+		return
 	_stage.text = Locale.t("stage")
 	_obj.text = Story.objective_text()
 	_lang_btn.text = Locale.t("language") + ": " + Locale.t("lang")
@@ -432,7 +454,10 @@ func _process(delta: float) -> void :
 				_prompt.text = Locale.t(player.near_label if player.near_label != "" else "prompt_enter")
 	else:
 		_prompt.visible = false
-	_obj.text = Story.mission_title() + ": " + Story.objective_text() if not Story.finished() else Story.objective_text()
+	if trailer_mode:
+		_obj.text = ""
+	else:
+		_obj.text = Story.mission_title() + ": " + Story.objective_text() if not Story.finished() else Story.objective_text()
 	_money.text = Locale.t("money") % Story.money
 	if _banner_t > 0.0:
 		_banner_t -= delta
