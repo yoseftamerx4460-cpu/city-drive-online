@@ -382,6 +382,9 @@ func _ready() -> void :
 		await _run_kitshot()
 	elif "--dissolve" in args:
 		await _run_dissolve()
+	elif "--uishots" in args:
+		await _run_uishots()
+		return
 	elif "--loddiff" in args:
 		await _run_loddiff()
 	elif "--popin" in args:
@@ -4497,6 +4500,43 @@ func _run_dissolve() -> void :
 					_grab("/tmp/diss/seq_%d.png" % k)
 		print("DISSOLVE dissolve=", tag, " frames=", n, " mean_ms=", snappedf(total / maxf(1.0, float(n)), 0.1), " worst_ms=", snappedf(worst, 0.1))
 	print("DISSOLVE done")
+	get_tree().quit()
+
+func _run_uishots() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/ui")
+	var pad: = get_node("/root/Pad")
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var guard: = 0
+	while not _boot_closed and guard < 200:
+		guard += 1
+		await get_tree().process_frame
+	pad.ui_enabled = false
+	await _frames(10)
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("/tmp/ui/01_playing.png")
+	print("UISHOT playing fps_visible=", hud._fps_lbl.visible, " frame_visible=", hud._frame_lbl.visible, " row_children=", hud._row.get_child_count())
+	hud._toggle_menu()
+	await _frames(6)
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("/tmp/ui/02_menu.png")
+	print("UISHOT menu_open=", hud._menu_panel.visible, " size=", hud._menu_panel.size)
+	hud.show_fps = true
+	hud._fps_lbl.visible = true
+	hud._frame_lbl.visible = true
+	hud._refresh()
+	await _frames(4)
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("/tmp/ui/03_menu_fps.png")
+	hud._close_menu()
+	hud.show_fps = false
+	hud._fps_lbl.visible = false
+	hud._frame_lbl.visible = false
+	hud._refresh()
+	await _frames(4)
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("/tmp/ui/04_closed.png")
+	print("UISHOT done")
 	get_tree().quit()
 
 func _run_loddiff() -> void :

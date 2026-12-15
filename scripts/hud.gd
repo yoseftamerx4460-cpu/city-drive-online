@@ -12,6 +12,10 @@ var _font: Font
 var _speed: Label
 var _unit: Label
 var _hint: Label
+var _menu_btn: Button
+var _menu_panel: Control
+var _menu_open: = false
+var _close_btn: Button
 var _lang_btn: Button
 var _stage: Label
 var _mode: Label
@@ -24,7 +28,7 @@ var _look_btn: Button
 var _fps_btn: Button
 var _fps_lbl: Label
 var _frame_lbl: Label
-var show_fps: = true
+var show_fps: = false
 var _fps_acc: = 0.0
 var _fps_n: = 0
 var _toast: Label
@@ -133,43 +137,63 @@ func _ready() -> void :
 	_row.mouse_filter = Control.MOUSE_FILTER_PASS
 	root.add_child(_row)
 
-	_lang_btn = Button.new()
-	_lang_btn.add_theme_font_override("font", _font)
-	_lang_btn.add_theme_font_size_override("font_size", 22)
-	_lang_btn.custom_minimum_size = Vector2(72, 52)
+	# one button where five used to be. The five dev controls live inside the menu.
+	_menu_btn = Button.new()
+	_menu_btn.custom_minimum_size = Vector2(64, 52)
+	_menu_btn.pressed.connect(_toggle_menu)
+	_row.add_child(_menu_btn)
+	for i in range(3):
+		var bar: = ColorRect.new()
+		bar.color = Color(1, 1, 1, 0.92)
+		bar.size = Vector2(28, 3)
+		bar.position = Vector2(18, 19 + i * 8)
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_menu_btn.add_child(bar)
+
+	_menu_panel = Control.new()
+	_menu_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_menu_panel.offset_left = -324
+	_menu_panel.offset_right = -22
+	_menu_panel.offset_top = 84
+	_menu_panel.offset_bottom = 84 + 372
+	_menu_panel.visible = false
+	root.add_child(_menu_panel)
+
+	var menu_bg: = ColorRect.new()
+	menu_bg.color = Color(0.05, 0.06, 0.08, 0.95)
+	menu_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	menu_bg.mouse_filter = Control.MOUSE_FILTER_STOP
+	_menu_panel.add_child(menu_bg)
+
+	var vb: = VBoxContainer.new()
+	vb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	vb.offset_left = 14
+	vb.offset_right = -14
+	vb.offset_top = 14
+	vb.offset_bottom = -14
+	vb.add_theme_constant_override("separation", 9)
+	_menu_panel.add_child(vb)
+
+	_lang_btn = _menu_button(vb)
 	_lang_btn.pressed.connect(_on_lang)
-	_row.add_child(_lang_btn)
-
-	_save_btn = Button.new()
-	_save_btn.add_theme_font_override("font", _font)
-	_save_btn.add_theme_font_size_override("font_size", 22)
-	_save_btn.custom_minimum_size = Vector2(72, 52)
-	_save_btn.pressed.connect( func() -> void : save_requested.emit())
-	_row.add_child(_save_btn)
-
-	_quality_btn = Button.new()
-	_quality_btn.add_theme_font_override("font", _font)
-	_quality_btn.add_theme_font_size_override("font_size", 22)
-	_quality_btn.custom_minimum_size = Vector2(72, 52)
+	_save_btn = _menu_button(vb)
+	_save_btn.pressed.connect( func() -> void :
+		save_requested.emit()
+		_close_menu())
+	_quality_btn = _menu_button(vb)
 	_quality_btn.pressed.connect( func() -> void : quality_requested.emit())
-	_row.add_child(_quality_btn)
-
-	_look_btn = Button.new()
-	_look_btn.add_theme_font_override("font", _font)
-	_look_btn.add_theme_font_size_override("font_size", 22)
-	_look_btn.custom_minimum_size = Vector2(72, 52)
-	_look_btn.pressed.connect( func() -> void : look_requested.emit())
-	_row.add_child(_look_btn)
-
-	_fps_btn = Button.new()
-	_fps_btn.add_theme_font_override("font", _font)
-	_fps_btn.add_theme_font_size_override("font_size", 22)
-	_fps_btn.custom_minimum_size = Vector2(72, 52)
-	_fps_btn.text = "FPS"
+	_look_btn = _menu_button(vb)
+	_look_btn.pressed.connect( func() -> void :
+		look_requested.emit()
+		_close_menu())
+	_fps_btn = _menu_button(vb)
 	_fps_btn.pressed.connect( func() -> void :
 		show_fps = not show_fps
-		_fps_lbl.visible = show_fps)
-	_row.add_child(_fps_btn)
+		_fps_lbl.visible = show_fps
+		_frame_lbl.visible = show_fps
+		_refresh())
+	_close_btn = _menu_button(vb)
+	_close_btn.pressed.connect(_close_menu)
 
 	_fps_lbl = _label(root, 18, Color(1, 1, 1, 0.8), Vector2(560, 668))
 	_fps_lbl.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -209,6 +233,25 @@ func _ready() -> void :
 	Locale.changed.connect(_refresh)
 	_refresh()
 
+func _menu_button(parent: Node) -> Button:
+	var b: = Button.new()
+	b.add_theme_font_override("font", _font)
+	b.add_theme_font_size_override("font_size", 21)
+	b.custom_minimum_size = Vector2(272, 52)
+	parent.add_child(b)
+	return b
+
+func _toggle_menu() -> void:
+	_menu_open = not _menu_open
+	_menu_panel.visible = _menu_open
+	if _menu_open:
+		_refresh()
+
+func _close_menu() -> void:
+	_menu_open = false
+	if _menu_panel != null:
+		_menu_panel.visible = false
+
 func _label(root: Control, size: int, col: Color, pos: Vector2) -> Label:
 	var l: = Label.new()
 	l.add_theme_font_override("font", _font)
@@ -246,13 +289,17 @@ func _refresh() -> void :
 	_unit.text = Locale.t("speed_unit")
 	_stage.text = Locale.t("stage")
 	_obj.text = Story.objective_text()
-	_lang_btn.text = Locale.t("lang")
+	_lang_btn.text = Locale.t("language") + ": " + Locale.t("lang")
 	for k in _bars.keys():
 		(_bars[k]["label"] as Label).text = Locale.t("stat_" + String(k))
 	_save_btn.text = Locale.t("save")
 	_quality_btn.text = Locale.t("quality")
 	_look_btn.text = Locale.t("look")
+	_fps_btn.text = Locale.t("fps_counter") + ": " + (Locale.t("on") if show_fps else Locale.t("off"))
+	_close_btn.text = Locale.t("close")
 	var dir: = Control.TEXT_DIRECTION_RTL if Locale.rtl() else Control.TEXT_DIRECTION_LTR
+	for b in [_lang_btn, _save_btn, _quality_btn, _look_btn, _fps_btn, _close_btn]:
+		(b as Button).text_direction = dir
 	for l in [_unit, _stage, _mode, _prompt, _hint, _obj, _banner, _toast, _money]:
 		(l as Label).text_direction = dir
 	for k in _bars.keys():

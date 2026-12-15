@@ -28,9 +28,25 @@ func _read_last_ms() -> int:
 	var parts: = String(lines[lines.size() - 1]).split(" ")
 	return int(parts[0]) if parts.size() > 0 else 0
 
+var _bar_bg: ColorRect = null
+var _bar_fill: ColorRect = null
+var _pct: Label = null
+var _done: int = 0
+const STEPS: = 8
+const STEP_KEYS: = {
+	"world": "boot_world", 
+	"city": "boot_city", 
+	"places": "boot_places", 
+	"properties": "boot_properties", 
+	"cars and people": "boot_cars", 
+	"map": "boot_map", 
+	"rooms": "boot_rooms", 
+	"ready": "boot_ready", 
+}
+
 func _ready() -> void :
 	layer = 20
-	_t0 = 0
+	_t0 = Time.get_ticks_msec()
 	_font = load("res://assets/fonts/NotoSansArabic-Regular.ttf")
 	var bg: = ColorRect.new()
 	bg.color = Color(0.04, 0.05, 0.07)
@@ -39,52 +55,78 @@ func _ready() -> void :
 	add_child(bg)
 	var title: = Label.new()
 	title.add_theme_font_override("font", _font)
-	title.add_theme_font_size_override("font_size", 46)
+	title.add_theme_font_size_override("font_size", 52)
 	title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 	title.text = "City Drive"
 	title.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	title.position = Vector2(-300, 180)
-	title.custom_minimum_size = Vector2(600, 60)
+	title.offset_left = -300
+	title.offset_right = 300
+	title.offset_top = 240
+	title.offset_bottom = 320
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bg.add_child(title)
 	_stage = Label.new()
 	_stage.add_theme_font_override("font", _font)
-	_stage.add_theme_font_size_override("font_size", 26)
-	_stage.add_theme_color_override("font_color", Color(0.85, 0.88, 0.95))
+	_stage.add_theme_font_size_override("font_size", 24)
+	_stage.add_theme_color_override("font_color", Color(0.86, 0.89, 0.95))
 	_stage.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_stage.position = Vector2(-400, 270)
-	_stage.custom_minimum_size = Vector2(800, 40)
+	_stage.offset_left = -400
+	_stage.offset_right = 400
+	_stage.offset_top = 340
+	_stage.offset_bottom = 380
 	_stage.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bg.add_child(_stage)
-	_last = _read_last_ms()
-	var prev: = Label.new()
-	prev.add_theme_font_override("font", _font)
-	prev.add_theme_font_size_override("font_size", 18)
-	prev.add_theme_color_override("font_color", Color(0.6, 0.64, 0.72))
-	prev.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	prev.position = Vector2(-400, 330)
-	prev.custom_minimum_size = Vector2(800, 30)
-	prev.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	prev.text = "" if _last <= 0 else "Last start: %d.%d s" % [_last / 1000, (_last % 1000) / 100]
-	bg.add_child(prev)
-	_phases = Label.new()
-	_phases.add_theme_font_override("font", _font)
-	_phases.add_theme_font_size_override("font_size", 17)
-	_phases.add_theme_color_override("font_color", Color(0.60, 0.64, 0.72))
-	_phases.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_phases.position = Vector2(20, -34)
-	_phases.custom_minimum_size = Vector2(760, 20)
-	_phases.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	bg.add_child(_phases)
+	# a real bar under the words: it only moves when a build step actually finished,
+	# so it never sits at 90 percent pretending to be nearly done
+	_bar_bg = ColorRect.new()
+	_bar_bg.color = Color(1, 1, 1, 0.13)
+	_bar_bg.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_bar_bg.offset_left = -220
+	_bar_bg.offset_right = 220
+	_bar_bg.offset_top = 408
+	_bar_bg.offset_bottom = 414
+	bg.add_child(_bar_bg)
+	_bar_fill = ColorRect.new()
+	_bar_fill.color = Color(1.0, 0.85, 0.3, 0.95)
+	_bar_fill.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_bar_fill.offset_left = -220
+	_bar_fill.offset_right = -220
+	_bar_fill.offset_top = 408
+	_bar_fill.offset_bottom = 414
+	bg.add_child(_bar_fill)
+	_pct = Label.new()
+	_pct.add_theme_font_override("font", _font)
+	_pct.add_theme_font_size_override("font_size", 17)
+	_pct.add_theme_color_override("font_color", Color(0.55, 0.59, 0.68))
+	_pct.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_pct.offset_left = -400
+	_pct.offset_right = 400
+	_pct.offset_top = 428
+	_pct.offset_bottom = 456
+	_pct.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	bg.add_child(_pct)
 	_log = FileAccess.open("user://boot.log", FileAccess.WRITE)
 	if _log != null:
 		_log.store_line("renderer=%s adapter=%s" % [ProjectSettings.get_setting("rendering/renderer/rendering_method", "?"), RenderingServer.get_video_adapter_name()])
 		_log.flush()
+	_refresh_bar()
+
+func _refresh_bar() -> void :
+	if _bar_fill == null:
+		return
+	var f: = clampf(float(_done) / float(STEPS), 0.0, 1.0)
+	_bar_fill.offset_right = -220.0 + 440.0 * f
+	if _pct != null:
+		_pct.text = "%d%%" % int(round(f * 100.0))
 
 func step(name: String) -> void :
 	var ms: = Time.get_ticks_msec() - _t0
+	if name != "ready":
+		_done += 1
 	if _stage != null:
-		_stage.text = "%s  %d.%d s" % [name, ms / 1000, (ms % 1000) / 100]
+		var key: String = STEP_KEYS.get(name, "")
+		_stage.text = Locale.t(key) if key != "" else name
+	_refresh_bar()
 	if _log != null:
 		_log.store_line("%d %s" % [ms, name])
 		_log.flush()
