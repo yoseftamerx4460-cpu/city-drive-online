@@ -101,6 +101,17 @@ func _layout() -> void :
 	_exit = Vector2(s.x - 268.0, s.y - 232.0)
 	_ctrl.queue_redraw()
 
+## The free strip along the bottom of the screen between the stick on the left
+## and the buttons on the right, in canvas pixels, measured from where those
+## controls are actually drawn. A subtitle panel belongs in here: it hugs the
+## bottom edge and covers neither hand.
+func subtitle_rect() -> Rect2:
+	var s: = get_viewport().get_visible_rect().size
+	var left: float = _steer_rect.position.x + _steer_rect.size.x + 12.0
+	var right: float = s.x - 382.0
+	var w: float = maxf(300.0, right - left)
+	return Rect2(left, s.y - 198.0, w, 170.0)
+
 func _input(event: InputEvent) -> void :
 	if not ui_enabled:
 		return
