@@ -360,6 +360,10 @@ func _ready() -> void :
 		_run_proptest()
 	elif "--steertest" in args:
 		await _run_steertest()
+	elif "--crashtest" in args:
+		await _run_crashtest()
+	elif "--crashtest2" in args:
+		await _run_crashtest2()
 	elif "--steershot" in args:
 		await _run_steershot()
 	elif "--feeltest" in args:
@@ -1257,6 +1261,174 @@ func _run_steertest() -> void :
 		print("STEERTEST input=", dir, " v0=", v0, " v1=", v1, " cross_y=", snappedf(cross_y, 0.001), " turn=", turn, " speed=", snappedf(car.linear_velocity.length(), 0.1))
 	pad.throttle = 0.0
 	pad.steer = 0.0
+	get_tree().quit()
+
+## Does a car stop at another car, or drive through it? One traffic car is held
+## still in its own lane, the car he drives is put 22 m behind it in the same
+## lane and driven at it at full throttle. The gap is bumper to bumper, measured
+## in metres, and every frame the two bodies overlap is counted.
+func _run_crashtest() -> void :
+	print("== crashtest ==")
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var boot_tries: = 0
+	while not _boot_closed and boot_tries < 1200:
+		await _frames(1)
+		boot_tries += 1
+	await _frames(10)
+	player.enter_car()
+	var pad: = get_node("/root/Pad")
+	await _frames(20)
+	var life: Node3D = null
+	for ch in city.get_children():
+		if ch.get_script() == LifeScript:
+			life = ch
+			break
+	if life == null:
+		print("CRASHTEST no life node")
+		get_tree().quit()
+		return
+	var idx: = - 1
+	for i in range(life.cars.size()):
+		var c: Dictionary = life.cars[i]
+		if int(c["axis"]) == 0 and float(c["dir"]) > 0.0 and not bool(c["far"]):
+			idx = i
+			break
+	if idx < 0:
+		print("CRASHTEST no traffic car")
+		get_tree().quit()
+		return
+	var c0: Dictionary = life.cars[idx]
+	c0["speed"] = 0.0
+	c0["last_turn"] = float(c0["pos"])
+	var tz: float = float(c0["line"]) + float(c0["lane"])
+	var tx: float = float(c0["pos"])
+	var tab: AABB = (c0["mm"] as MultiMesh).mesh.get_aabb()
+	var half_len: float = tab.size.z * 0.5
+	var start_x: float = tx - 22.0
+	car.global_transform = Transform3D(Basis(Vector3.UP, - PI * 0.5), Vector3(start_x, 1.0, tz))
+	car.linear_velocity = Vector3.ZERO
+	car.angular_velocity = Vector3.ZERO
+	car.steering = 0.0
+	await _frames(20)
+	print("CRASHTEST target model_z=", snappedf(tab.size.z, 0.01), " at x=", snappedf(tx, 0.01), " z=", snappedf(tz, 0.01), " player_start_x=", snappedf(car.global_position.x, 0.01))
+	var min_gap: float = 999.0
+	var worst_pen: float = 0.0
+	var overlap_frames: int = 0
+	var contact_frame: int = - 1
+	var phys_ms: float = 0.0
+	var phys_max: float = 0.0
+	var phys_n: int = 0
+	# frames of the same drive, from the same camera, for the before/after pair
+	var shot: bool = "--crashshot" in OS.get_cmdline_user_args()
+	var tag: String = "with" if not ("--nocarcollide" in OS.get_cmdline_user_args()) else "without"
+	var ccam: Camera3D = null
+	if shot:
+		DirAccess.make_dir_recursive_absolute("/tmp/crash")
+		ccam = Camera3D.new()
+		ccam.far = 400.0
+		ccam.fov = 55.0
+		add_child(ccam)
+		ccam.current = true
+	pad.throttle = 1.0
+	pad.steer = 0.0
+	for i in range(240):
+		await get_tree().physics_frame
+		if shot and i % 10 == 0:
+			var mid: Vector3 = Vector3((car.global_position.x + tx) * 0.5, car.global_position.y, (car.global_position.z + tz) * 0.5)
+			ccam.global_position = mid + Vector3(-5.0, 3.4, 8.5)
+			ccam.look_at(mid + Vector3(0.0, 0.5, 0.0), Vector3.UP)
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("/tmp/crash/%s_%03d.png" % [tag, i])
+		var pms: float = float(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0
+		phys_ms += pms
+		phys_max = maxf(phys_max, pms)
+		phys_n += 1
+		var cp: Vector3 = car.global_position
+		var gap: float = (tx - half_len) - (cp.x + 2.15)
+		var side: float = absf(cp.z - tz)
+		min_gap = minf(min_gap, gap)
+		# a car resting against another car sits at zero; only real penetration
+		# (more than half a metre of it) counts as going through
+		if side < 1.7:
+			worst_pen = maxf(worst_pen, - gap)
+			if - gap > 0.5:
+				overlap_frames += 1
+				if contact_frame < 0:
+					contact_frame = i
+		if i == 10:
+			print("CRASHFRAME calls=", int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), " prims=", int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)))
+		if i % 20 == 0 or i == 239:
+			print("CRASH f=", i, " car_x=", snappedf(cp.x, 0.01), " gap=", snappedf(gap, 0.01), " side=", snappedf(side, 0.01), " kmh=", int(car.linear_velocity.length() * 3.6))
+	pad.throttle = 0.0
+	pad.steer = 0.0
+	var bodies: int = - 1
+	if life.has_method("collider_count"):
+		bodies = int(life.collider_count())
+	if ccam != null:
+		ccam.current = false
+		ccam.queue_free()
+		cam.make_current()
+		print("CRASHSTATS calls=", int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), " prims=", int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)))
+	print("CRASHTEST min_gap=", snappedf(min_gap, 0.01), " worst_penetration=", snappedf(worst_pen, 0.01), " through_frames=", overlap_frames, " first_through_frame=", contact_frame, " bodies=", bodies, " physics_ms_avg=", snappedf(phys_ms / float(maxi(phys_n, 1)), 0.2), " physics_ms_max=", snappedf(phys_max, 0.2), " => ", ("FAIL the car drives through it" if overlap_frames > 0 else "PASS the car stops at it"))
+	get_tree().quit()
+
+## The other direction: he is stopped in a lane and the traffic comes at him.
+## The traffic already brakes for a car ahead of it; this is the frame-by-frame
+## gap to the bumper, and whether the car ever ends up inside his.
+func _run_crashtest2() -> void :
+	print("== crashtest2 ==")
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var boot_tries: = 0
+	while not _boot_closed and boot_tries < 1200:
+		await _frames(1)
+		boot_tries += 1
+	await _frames(10)
+	player.enter_car()
+	var pad: = get_node("/root/Pad")
+	await _frames(20)
+	var life: Node3D = null
+	for ch in city.get_children():
+		if ch.get_script() == LifeScript:
+			life = ch
+			break
+	if life == null:
+		print("CRASHTEST2 no life node")
+		get_tree().quit()
+		return
+	var idx: = - 1
+	for i in range(life.cars.size()):
+		var c: Dictionary = life.cars[i]
+		if int(c["axis"]) == 0 and float(c["dir"]) > 0.0 and not bool(c["far"]):
+			idx = i
+			break
+	if idx < 0:
+		print("CRASHTEST2 no traffic car")
+		get_tree().quit()
+		return
+	var c0: Dictionary = life.cars[idx]
+	var tz: float = float(c0["line"]) + float(c0["lane"])
+	var tab: AABB = (c0["mm"] as MultiMesh).mesh.get_aabb()
+	var half_len: float = tab.size.z * 0.5
+	car.global_transform = Transform3D(Basis(Vector3.UP, - PI * 0.5), Vector3(float(c0["pos"]) + 16.0, 1.0, tz))
+	car.linear_velocity = Vector3.ZERO
+	car.angular_velocity = Vector3.ZERO
+	car.steering = 0.0
+	pad.throttle = 0.0
+	pad.steer = 0.0
+	await _frames(20)
+	var worst: float = 999.0
+	for i in range(420):
+		await get_tree().physics_frame
+		pad.throttle = 0.0
+		var front: float = float(c0["pos"]) + half_len
+		var rear: float = car.global_position.x - 2.15
+		var gap: float = rear - front
+		worst = minf(worst, gap)
+		if i % 40 == 0 or i == 419:
+			print("CRASH2 f=", i, " traffic_x=", snappedf(float(c0["pos"]), 0.01), " gap=", snappedf(gap, 0.01), " traffic_kmh=", int(float(c0["speed"]) * 3.6), " player_kmh=", int(car.linear_velocity.length() * 3.6))
+	print("CRASHTEST2 worst_gap=", snappedf(worst, 0.01), " => ", ("FAIL the traffic car drives into him" if worst < - 0.5 else "PASS the traffic car stops behind him"))
 	get_tree().quit()
 
 func _run_steershot() -> void :
@@ -4985,6 +5157,7 @@ func _run_teaser() -> void :
 		var want2: int = 75
 		var rad: float = 4.6
 		var ofov: float = 42.0
+		var ch: float = 0.70
 		for a in OS.get_cmdline_user_args():
 			var s5: String = a.trim_prefix("--")
 			if s5.begins_with("car="):
@@ -4995,6 +5168,8 @@ func _run_teaser() -> void :
 				rad = float(s5.substr(4))
 			elif s5.begins_with("fov="):
 				ofov = float(s5.substr(4))
+			elif s5.begins_with("ch="):
+				ch = float(s5.substr(3))
 		if hud != null:
 			hud.visible = false
 		var padn2: Node = get_node_or_null("/root/Pad")
@@ -5013,7 +5188,7 @@ func _run_teaser() -> void :
 			print("ORBIT spot id=", c2.get("id", ""), " pos=", c2["pos"])
 		car_i = clampi(car_i, 0, shop_cars.size() - 1)
 		var cd: Dictionary = shop_cars[car_i]
-		var ctr: Vector3 = (cd["pos"] as Vector3) + Vector3.UP * 0.70
+		var ctr: Vector3 = (cd["pos"] as Vector3) + Vector3.UP * ch
 		var oc: = Camera3D.new()
 		oc.fov = ofov
 		oc.far = 300.0

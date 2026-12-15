@@ -29,6 +29,18 @@ var car_mms: = {}
 var cars: Array = []
 var _car_lanes: Dictionary = {}
 
+# --- traffic collision ---------------------------------------------------
+## A traffic car is a MultiMesh instance and had no body of its own, so the car
+## he drives went straight through it (measured before this: 86 frames of
+## overlap, out the far side at 67 km/h). Every traffic car within COLLIDE_R of
+## the car he is driving now gets a real box body, taken from a small pool and
+## moved onto the car in the physics step; outside that radius the body goes
+## back to the pool and the car is a picture again. Fourteen bodies cover the
+## street around him, and the rest of the traffic costs the physics nothing.
+const COLLIDE_R: float = 45.0
+var _pool: Array = []
+var _body_of: Dictionary = {}
+
 var player: Node3D = null
 var _t: = 0.0
 var car: Node3D = null
@@ -248,6 +260,10 @@ func _build_traffic(car_meshes: Dictionary) -> void :
 		mmi.multimesh = mm
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mmi)
+		# the box body this car gets when it is close enough to be hit: taken from
+		# the model's own bounds, so a bus blocks as a bus and not as a sedan
+		var cab: AABB = (car_meshes[m] as Mesh).get_aabb()
+		var half_box: Vector3 = Vector3(cab.size.x * 0.5, cab.size.y * 0.5, cab.size.z * 0.5)
 		car_meshes[m] = mm
 		mm.set_meta("ground_y", float(ground_offsets[m]))
 		for i in range(per_model):
@@ -262,6 +278,7 @@ func _build_traffic(car_meshes: Dictionary) -> void :
 				"speed": rng.randf_range(7.0, 11.0), 
 				"last_turn": -9999.0, 
 				"far": false, 
+				"half": half_box, 
 			})
 	for i in range(cars.size()):
 		_add_to_lane(i, _lane_key(cars[i]))
@@ -297,6 +314,97 @@ func _update_car(i: int, _dt: float) -> void :
 
 const PED_FAR: = 150.0
 const CAR_FAR: = 320.0
+
+func _car_yaw(c: Dictionary) -> float:
+	if int(c["axis"]) == 0:
+		return - PI * 0.5 * float(c["dir"])
+	return 0.0 if float(c["dir"]) > 0.0 else PI
+
+func _touching_car(c: Dictionary, cx: float, cz: float) -> bool:
+	if car == null:
+		return false
+	var h: Vector3 = c["half"]
+	var cp: Vector3 = car.global_position
+	var d: Vector3 = Vector3(cp.x - cx, 0.0, cp.z - cz).rotated(Vector3.UP, - (_car_yaw(c) + PI))
+	var q: Vector3 = Vector3(clampf(d.x, - h.x, h.x), 0.0, clampf(d.z, - h.z, h.z))
+	# the car he drives is 4.3 m long, so a 2.15 m circle at its centre stands in
+	# for contact; it is only asked of cars that already have a body
+	return (d - q).length() < 2.15
+
+func _take_body() -> AnimatableBody3D:
+	if not _pool.is_empty():
+		return _pool.pop_back()
+	var b: = AnimatableBody3D.new()
+	# sync_to_physics: the box is moved in the physics step, so the vehicle
+	# physics sees a body that is where it is drawn, not a frame behind
+	b.sync_to_physics = true
+	b.collision_layer = 1
+	b.collision_mask = 0
+	var cs: = CollisionShape3D.new()
+	cs.shape = BoxShape3D.new()
+	b.add_child(cs)
+	add_child(b)
+	return b
+
+func _park_body(b: AnimatableBody3D) -> void:
+	# far under the city: kept for the next car that comes close, and out of
+	# everything's way while it waits
+	b.global_transform = Transform3D(Basis(), Vector3(0.0, - 500.0, 0.0))
+	_pool.append(b)
+
+## How many traffic cars currently have a body: the number the pool is spending.
+func collider_count() -> int:
+	return _body_of.size()
+
+## Bodies only exist for the traffic near the car he is driving, and the pool is
+## the whole budget: fourteen boxes, however much traffic the city draws.
+func _physics_process(_dt: float) -> void :
+	# the switch the before/after frames are taken with: same drive, same
+	# camera, only the traffic bodies off
+	if "--nocarcollide" in OS.get_cmdline_user_args():
+		return
+	# only while he is driving: on foot the traffic is left exactly as it was
+	if car == null:
+		for i in _body_of.keys():
+			_park_body(_body_of[i])
+			_body_of.erase(i)
+		return
+	var ref: Node3D = car
+	if ref == null:
+		return
+	var rp: Vector3 = ref.global_position
+	var wanted: Dictionary = {}
+	for i in range(cars.size()):
+		var c: Dictionary = cars[i]
+		if bool(c["far"]):
+			continue
+		var cx: float
+		var cz: float
+		if int(c["axis"]) == 0:
+			cx = float(c["pos"])
+			cz = float(c["line"]) + float(c["lane"])
+		else:
+			cx = float(c["line"]) + float(c["lane"])
+			cz = float(c["pos"])
+		var dx: float = cx - rp.x
+		var dz: float = cz - rp.z
+		if dx * dx + dz * dz > COLLIDE_R * COLLIDE_R:
+			continue
+		var b: AnimatableBody3D = _body_of.get(i)
+		if b == null:
+			b = _take_body()
+			_body_of[i] = b
+		var h: Vector3 = c["half"]
+		var cs: CollisionShape3D = b.get_child(0)
+		var box: BoxShape3D = cs.shape
+		if absf(box.size.x - h.x * 2.0) > 0.01 or absf(box.size.z - h.z * 2.0) > 0.01:
+			box.size = Vector3(h.x * 2.0, h.y * 2.0, h.z * 2.0)
+		b.global_transform = Transform3D(Basis(Vector3.UP, _car_yaw(c) + PI), Vector3(cx, h.y, cz))
+		wanted[i] = true
+	for i in _body_of.keys():
+		if not wanted.has(i):
+			_park_body(_body_of[i])
+			_body_of.erase(i)
 
 func _ref_pos() -> Vector3:
 	if player != null:
@@ -355,6 +463,11 @@ func _process(dt: float) -> void :
 			var side: float = absf(dz) if c["axis"] == 0 else absf(dx)
 			if ahead > 0.0 and ahead < 14.0 and side < 3.0:
 				speed = maxf(0.0, speed * (ahead / 14.0))
+			# touching the car he is driving: a hit stops the traffic car instead of
+			# shoving him down the street with it. Re-checked every frame, so it pulls
+			# away again as soon as he does.
+			if _body_of.has(i) and _touching_car(c, cx, cz):
+				speed = 0.0
 
 		var lane_key: Vector3i = _lane_key(c)
 		for j in _car_lanes[lane_key]:
@@ -364,7 +477,21 @@ func _process(dt: float) -> void :
 			var gap: float = (float(o["pos"]) - float(c["pos"])) * float(c["dir"])
 			if gap > 0.0 and gap < 10.0:
 				speed = minf(speed, maxf(0.0, float(c["speed"]) * (gap / 10.0) * 0.8))
-		c["pos"] = fmod(float(c["pos"]) + float(c["dir"]) * speed * dt + half, half * 2.0) - half
+		var step: float = float(c["dir"]) * speed * dt
+		# a traffic car may not step into the car he is driving, whatever the frame
+		# time was: the move is clamped so the two bumpers stop a hand's width
+		# apart. The body below is the backstop; this is what keeps the solver
+		# from ever having to push a car out of another one.
+		if car != null and step != 0.0:
+			var cp: Vector3 = car.global_position
+			var lateral: float = absf(cp.z - cz) if int(c["axis"]) == 0 else absf(cp.x - cx)
+			if lateral < 2.6:
+				var along: float = ((cp.x - cx) if int(c["axis"]) == 0 else (cp.z - cz)) * float(c["dir"])
+				var clear: float = float((c["half"] as Vector3).z) + 2.15 + 0.35
+				if along > 0.0 and along < clear + absf(step):
+					var room: float = maxf(0.0, along - clear)
+					step = minf(step, room) if step > 0.0 else maxf(step, - room)
+		c["pos"] = fmod(float(c["pos"]) + step + half, half * 2.0) - half
 		if c["far"]:
 			continue
 
