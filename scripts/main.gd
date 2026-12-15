@@ -380,6 +380,8 @@ func _ready() -> void :
 		await _run_cpuprobe()
 	elif "--kitshot" in args:
 		await _run_kitshot()
+	elif "--dissolve" in args:
+		await _run_dissolve()
 	elif "--loddiff" in args:
 		await _run_loddiff()
 	elif "--popin" in args:
@@ -4440,6 +4442,63 @@ func _body_visibles() -> int:
 ## outside and just inside the near ring. The camera does not move, so anything
 ## that changes between the two frames is the block changing shape as the LOD
 ## hands over - which is what "it appears suddenly" looks like.
+## Dissolve on and off, same run, same path: cross one block's near-ring boundary
+## again and again with the camera fixed, and record frame times for both modes.
+## Also writes a short sequence of frames through one handover.
+func _run_dissolve() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/diss")
+	var pad: = get_node("/root/Pad")
+	game_active = true
+	hud.visible = false
+	_control_frame = Engine.get_process_frames()
+	var guard: = 0
+	while not _boot_closed and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	pad.ui_enabled = false
+	var grp: String = ""
+	var cen: Vector3 = Vector3.ZERO
+	for g in city.lod_groups.keys():
+		grp = String(g)
+		cen = city.lod_centres.get(g, Vector3.ZERO)
+		break
+	cam.make_current()
+	cam.set_physics_process(false)
+	cam.global_position = cen + Vector3(0.0, 30.0, 110.0)
+	cam.look_at(cen + Vector3(0.0, 8.0, 0.0), Vector3.UP)
+	var far_d: float = city.LOD_NEAR + 6.0
+	var in_d: float = city.LOD_NEAR - 10.0
+	for mode in [false, true]:
+		city.lod_dissolve = mode
+		var tag: String = "on" if mode else "off"
+		var worst: float = 0.0
+		var total: float = 0.0
+		var n: int = 0
+		for crossing in range(6):
+			player.global_position = cen + Vector3(far_d, 1.2, 0.0)
+			for k in range(4):
+				var t0: int = Time.get_ticks_usec()
+				await get_tree().process_frame
+				var dt: float = float(Time.get_ticks_usec() - t0) / 1000.0
+				if crossing > 0:
+					worst = maxf(worst, dt)
+					total += dt
+					n += 1
+			player.global_position = cen + Vector3(in_d, 1.2, 0.0)
+			for k in range(6):
+				var t1: int = Time.get_ticks_usec()
+				await get_tree().process_frame
+				var dt2: float = float(Time.get_ticks_usec() - t1) / 1000.0
+				if crossing > 0:
+					worst = maxf(worst, dt2)
+					total += dt2
+					n += 1
+				if mode and crossing == 2 and k < 4:
+					_grab("/tmp/diss/seq_%d.png" % k)
+		print("DISSOLVE dissolve=", tag, " frames=", n, " mean_ms=", snappedf(total / maxf(1.0, float(n)), 0.1), " worst_ms=", snappedf(worst, 0.1))
+	print("DISSOLVE done")
+	get_tree().quit()
+
 func _run_loddiff() -> void :
 	DirAccess.make_dir_recursive_absolute("/tmp/lod")
 	var pad: = get_node("/root/Pad")
