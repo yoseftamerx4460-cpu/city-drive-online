@@ -1601,6 +1601,12 @@ func _run_npctest() -> void :
 		_npc_say(best, "greeting", true)
 		await _frames(4)
 		print("NPCTEST dialog_active_after=", dialog.active, " who=", dialog._who.text, " text=", dialog._text.text)
+		print("NPCTEST hud pad_left=", hud._pad_left, " left_col=", (hud._left_col.size if hud._left_col != null else Vector2.ZERO), " row=", (hud._row.size if hud._row != null else Vector2.ZERO), " canvas=", get_viewport().get_visible_rect().size, " screen=", DisplayServer.screen_get_size(), " safe=", DisplayServer.get_display_safe_area())
+		var pad4: = get_node_or_null("/root/Pad")
+		var vr: Vector2 = get_viewport().get_visible_rect().size
+		print("NPCTEST viewport=", vr, " panel=", dialog._panel.position, " ", dialog._panel.size)
+		if pad4 != null:
+			print("NPCTEST pad_rect=", pad4.subtitle_rect(), " fgas=", pad4._fgas, " fbrake=", pad4._fbrake, " fhand=", pad4._fhand, " stick=", pad4._steer_rect)
 		if "--npcshot" in OS.get_cmdline_user_args():
 			DirAccess.make_dir_recursive_absolute("/tmp/npc")
 			await RenderingServer.frame_post_draw

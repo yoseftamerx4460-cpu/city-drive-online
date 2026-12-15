@@ -1,4 +1,16 @@
-# HUD left column: text paints left of its own control (open)
+# HUD left column: text paints left of its own control (fixed)
+
+Fixed by the rewrite the note below called for: the left column is now one
+canvas item that draws its own text with draw_string at explicit pixel
+positions (`_draw_left_col` in scripts/hud.gd), and the labels that used to
+paint at x=0 are gone from that column.
+
+Re-checked 15 Dec at 1:1 on the assembled build: a 1280x720 window and a
+1920x1080 window, both with the stat block, the speed unit, the mode, the stage
+and the cash line fully inside the frame (crops: hud_check.png). The canvas is
+1280x720 in both because the project scales to a fixed base size, so the same
+layout is what a phone gets.
+
 
 Symptom, in a real 1600x720 frame (xvfb, opengl3, --vipersshot --lowq --phone):
 "كم/س", "على القدمين", "المرحلة 0.5 — الفصل الأول" paint starting at x=0 and are cut by
