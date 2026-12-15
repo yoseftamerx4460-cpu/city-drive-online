@@ -382,6 +382,8 @@ func _ready() -> void :
 		await _run_kitshot()
 	elif "--uvdump" in args:
 		await _run_uvdump()
+	elif "--busview" in args:
+		await _run_busview()
 	elif "--seatshot" in args:
 		await _run_seatshot()
 	elif "--speckle" in args:
@@ -4440,6 +4442,50 @@ func _run_uvdump() -> void :
 
 ## Where does he sit in a bus? The camera goes round to the driver's window and
 ## the frame is the answer, because the seat is fitted from the model's own box.
+## Two questions in one run: can he see out of the bus from the driver's seat,
+## and do the game's wheels sit in the bus's own arches.
+func _run_busview() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/busview")
+	var pad: = get_node("/root/Pad")
+	game_active = true
+	hud.visible = false
+	_control_frame = Engine.get_process_frames()
+	var guard: = 0
+	while not _boot_closed and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	pad.ui_enabled = false
+	var idx: = - 1
+	for i in range(city.parked_table.size()):
+		if String(city.parked_table[i]["model"]) == "city-bus" and not bool(city.parked_table[i]["taken"]):
+			idx = i
+			break
+	_on_street_car(idx)
+	print("BUSVIEW f0 w0=", (car.wheels[0] as Node3D).position)
+	await _frames(2)
+	print("BUSVIEW f2 w0=", (car.wheels[0] as Node3D).position)
+	await _frames(28)
+	# 1. side on, wheels and arches
+	var right: Vector3 = car.global_transform.basis.x
+	cam.set_physics_process(false)
+	cam.global_position = car.global_position + right * 9.5 + Vector3.UP * 2.2
+	cam.look_at(car.global_position + Vector3.UP * 1.0, Vector3.UP)
+	await _frames(6)
+	_grab("/tmp/busview/01_side.png")
+	for w in car.wheels:
+		print("BUSVIEW wheel pos=", (w as Node3D).position, " r=", snappedf((w as VehicleWheel3D).wheel_radius, 0.01), " vis=", (w.get_child(0) as Node3D).visible if w.get_child_count() > 0 else "-")
+	# 2. from the driver's seat, looking down the road
+	var seat: Vector3 = car.driver_rig.position if car.driver_rig != null else Vector3.ZERO
+	var eye: Vector3 = car.global_position + car.global_transform.basis * (seat + Vector3(0, 1.25, 0))
+	cam.global_position = eye
+	var fwd: Vector3 = - car.global_transform.basis.z
+	cam.look_at(eye + fwd * 30.0 - Vector3.UP * 0.6, Vector3.UP)
+	await _frames(6)
+	_grab("/tmp/busview/02_driver_view.png")
+	print("BUSVIEW eye=", eye, " seat=", seat)
+	print("BUSVIEW done")
+	get_tree().quit()
+
 func _run_seatshot() -> void :
 	DirAccess.make_dir_recursive_absolute("/tmp/seat")
 	var pad: = get_node("/root/Pad")
