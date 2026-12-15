@@ -80,6 +80,11 @@ const KitScript = preload("res://scripts/kit.gd")
 var key_prefix: = ""          # set while a building is emitted, so its boxes land in its block group
 var building_prefix: = ""     # block group the next _building() belongs to (LOD swap unit)
 var lod_groups: = {}          # grp -> Node3D holding that block's far box meshes
+## The far version of each near-ring block, built from the same kit data as the
+## near version with the detail dropped, so the handover changes detail and not
+## shape. The merged box mesh underneath it is kept only as a fallback.
+var lod_coarse: = {}
+var lod_use_coarse: = true
 var lod_specs: = {}           # grp -> Array of {c, w, d, f}
 var lod_centres: = {}         # grp -> Vector3 block centre
 var lod_kit: = {}             # grp -> Node3D holding the kit version (null until built)
@@ -119,6 +124,7 @@ func build(seed_value: int) -> void :
 	_step("props", _street_props)
 	_step("shadows", _shadows)
 	_step("commit", _commit)
+	_step("coarse_far", build_coarse_far)
 
 # Moving and parked instances can share this immutable render mesh. Flattening
 # a fresh copy per region recalculates and uploads the same surfaces repeatedly.
@@ -1651,6 +1657,36 @@ func _process(_dt: float) -> void :
 				lod_kit.erase(grp)
 				kn_old.queue_free()
 	_pump_kit()
+
+## Build the far version of every near-ring block once, at load: the same kit
+## buildings with their windows, cornice and parapet dropped, so what stands in
+## for a block at 80 m is the same shape as what replaces it at 79 m.
+func build_coarse_far() -> void :
+	if not lod_use_coarse:
+		return
+	if kit_src == null:
+		kit_src = KitScript.new()
+		add_child(kit_src)
+		kit_src._make_mats()
+		kit_src.prewarm_pieces()
+	var t0: = Time.get_ticks_msec()
+	for grp in lod_groups.keys():
+		var specs: Array = lod_specs.get(grp, [])
+		if specs.is_empty():
+			continue
+		var cn: = Node3D.new()
+		cn.name = "FarCoarse_" + String(grp)
+		add_child(cn)
+		for sp in specs:
+			var meshes: Array = kit_src.build_meshes(float(sp["w"]), float(sp["d"]), int(sp["f"]), int(sp["c"].x * 7.0 + sp["c"].z * 13.0), bool(String(sp["dist"]) != "res"), String(sp["dist"]), true)
+			for mi in kit_src.nodes_from(meshes):
+				if mi == null:
+					continue
+				(mi as Node3D).position = sp["c"]
+				cn.add_child(mi)
+		lod_coarse[grp] = cn
+		(lod_groups[grp] as Node3D).visible = false
+	print("COARSE groups=", lod_coarse.size(), " ms=", Time.get_ticks_msec() - t0)
 
 func _kit_request(grp: String) -> void :
 	if lod_queue.has(grp) or lod_shown.get(grp, false):

@@ -248,7 +248,13 @@ func _wall(st: Array, centre: Vector3, along: Vector3, length: float, floors: in
 ## Geometry only, no Node and no material creation: this is the part that is
 ## safe to run on a worker thread. Call _make_mats() on the main thread first,
 ## then turn the result into nodes with nodes_from().
-func build_meshes(w: float, d: float, floors: int, seed_v: int, shop: bool = true, dist: String = "old") -> Array:
+## The coarse pass is the same building with its detail dropped: one solid mass
+## of the same footprint and height, and the same flat roof. It exists so the far
+## version of a block and the near version are the same shape, and the handover
+## changes detail instead of shape.
+func build_meshes(w: float, d: float, floors: int, seed_v: int, shop: bool = true, dist: String = "old", coarse: bool = false) -> Array:
+	if coarse:
+		return _build_coarse(w, d, floors, seed_v, dist)
 	district = dist
 	var t0: = Time.get_ticks_msec()
 	var rng: = RandomNumberGenerator.new()
@@ -337,6 +343,70 @@ func build_meshes(w: float, d: float, floors: int, seed_v: int, shop: bool = tru
 		out.append(tool.commit())
 	if OS.has_environment("KIT_TIME"):
 		print("KITTIME emit=%d merge=%d" % [t1 - t0, Time.get_ticks_msec() - t1])
+	return out
+
+func _build_coarse(w: float, d: float, floors: int, seed_v: int, dist: String) -> Array:
+	district = dist
+	var rng: = RandomNumberGenerator.new()
+	rng.seed = seed_v
+	# same palette draws, in the same order, as the near version: the far building
+	# has to hand over to the near one without changing colour.
+	var bt: Array = []
+	var tt: Array = []
+	match dist:
+		"com":
+			bt = [Color(0.94, 0.90, 0.84), Color(0.84, 0.86, 0.88), Color(0.90, 0.84, 0.72), Color(0.80, 0.82, 0.84)]
+			tt = [Color(0.92, 0.90, 0.86), Color(0.70, 0.72, 0.75), Color(0.86, 0.78, 0.66)]
+			tint[SLOT_ROOF] = Color(0.26, 0.27, 0.30) * rng.randf_range(0.9, 1.1)
+			rng.randf_range(3.4, 4.4)
+		"down":
+			bt = [Color(0.72, 0.78, 0.86), Color(0.62, 0.68, 0.76), Color(0.80, 0.84, 0.88)]
+			tt = [Color(0.44, 0.48, 0.54), Color(0.32, 0.35, 0.40)]
+			tint[SLOT_ROOF] = Color(0.20, 0.22, 0.26) * rng.randf_range(0.9, 1.1)
+			rng.randf_range(2.4, 3.2)
+		"res":
+			bt = [Color(0.96, 0.82, 0.72), Color(0.86, 0.70, 0.62), Color(0.74, 0.60, 0.54), Color(0.90, 0.78, 0.66)]
+			tt = [Color(0.74, 0.68, 0.60), Color(0.60, 0.55, 0.48)]
+			tint[SLOT_ROOF] = Color(0.66, 0.32, 0.22) * rng.randf_range(0.85, 1.1)
+			rng.randf_range(2.2, 3.0)
+		_:
+			bt = [Color(1.02, 0.97, 0.92), Color(0.88, 0.82, 0.76), Color(1.08, 1.0, 0.92), Color(0.76, 0.73, 0.71), Color(0.94, 0.86, 0.80)]
+			tt = [Color(0.60, 0.58, 0.54), Color(0.44, 0.44, 0.45), Color(0.70, 0.66, 0.60), Color(0.52, 0.50, 0.47)]
+			tint[SLOT_ROOF] = Color(0.30, 0.32, 0.36) * rng.randf_range(0.85, 1.12)
+			rng.randf_range(1.9, 2.6)
+	tint[SLOT_BRICK] = bt[rng.randi_range(0, bt.size() - 1)] * rng.randf_range(0.94, 1.04)
+	tint[SLOT_TRIM] = tt[rng.randi_range(0, tt.size() - 1)]
+	var has_cornice: = rng.randf() < 0.7
+	rng.randf()   # has_parapet, drawn to keep the sequence aligned; not needed far
+	var st: Array = []
+	for s in range(4):
+		st.append({"v": PackedVector3Array(), "n": PackedVector3Array(), "uv": PackedVector2Array(), "c": PackedColorArray()})
+	var h: = float(floors) * STOREY
+	_slab(st, Vector3(0, h * 0.5, 0), w, d, h, 4.0, SLOT_BRICK)
+	# the near building carries a brick cornice band at the roof line; the far one
+	# keeps the same band so the top edge does not change at the handover.
+	if has_cornice:
+		_slab(st, Vector3(0, h, 0), w + 0.6, d + 0.6, 0.6, 4.0, SLOT_BRICK)
+		_slab(st, Vector3(0, h + 0.3, 0), w, d, 0.1, 4.0, SLOT_ROOF)
+	else:
+		_slab(st, Vector3(0, h + 0.05, 0), w, d, 0.1, 4.0, SLOT_ROOF)
+	var out: Array = []
+	for slot in range(4):
+		var src: Dictionary = st[slot]
+		var vv: PackedVector3Array = src["v"]
+		if vv.is_empty():
+			out.append(null)
+			continue
+		var tool: = SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var cc: PackedColorArray = src["c"]
+		for i in range(vv.size()):
+			tool.set_normal(src["n"][i])
+			tool.set_uv(src["uv"][i])
+			tool.set_color(cc[i])
+			tool.add_vertex(vv[i])
+		tool.index()
+		out.append(tool.commit())
 	return out
 
 ## Main thread only: wrap finished meshes in nodes that carry the shared materials.

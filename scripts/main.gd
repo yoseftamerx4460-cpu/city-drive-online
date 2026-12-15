@@ -4542,9 +4542,12 @@ func _run_loddiff() -> void :
 	var kn = city.lod_kit.get(grp, null)
 	print("LODDIFF inside dist=", d_in, " kit_shown=", city.lod_shown.get(grp, false), " far_visible=", (city.lod_groups[grp] as Node3D).visible, " kit_children=", (kn as Node3D).get_child_count() if kn != null else -1)
 	_grab("/tmp/lod/02_inside.png")
+	var far_node: Node3D = city.lod_groups[grp]
+	if city.lod_coarse.has(grp):
+		far_node = city.lod_coarse[grp]
 	var far_box: = AABB()
 	var first: = true
-	for ch in (city.lod_groups[grp] as Node3D).get_children():
+	for ch in far_node.get_children():
 		if ch is MeshInstance3D and (ch as MeshInstance3D).mesh != null:
 			var bb: AABB = (ch as Node3D).global_transform * (ch as MeshInstance3D).mesh.get_aabb()
 			far_box = bb if first else far_box.merge(bb)
@@ -4559,6 +4562,20 @@ func _run_loddiff() -> void :
 				first2 = false
 	print("LODDIFF far_box=", far_box, " kit_box=", kit_box)
 	print("LODDIFF far_children=", (city.lod_groups[grp] as Node3D).get_child_count(), " kit_children=", (kn as Node3D).get_child_count() if kn != null else -1)
+	# same camera, both versions: this is the handover difference with no parallax
+	if kn != null:
+		(city.lod_groups[grp] as Node3D).visible = true
+		if city.lod_coarse.has(grp):
+			(city.lod_coarse[grp] as Node3D).visible = true
+		(kn as Node3D).visible = false
+		await _frames(8)
+		_grab("/tmp/lod/03_far_at_in.png")
+		(city.lod_groups[grp] as Node3D).visible = false
+		if city.lod_coarse.has(grp):
+			(city.lod_coarse[grp] as Node3D).visible = false
+		(kn as Node3D).visible = true
+		await _frames(8)
+		_grab("/tmp/lod/04_kit_at_in.png")
 	print("LODDIFF done")
 	get_tree().quit()
 
