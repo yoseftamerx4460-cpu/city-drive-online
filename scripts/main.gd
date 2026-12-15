@@ -380,6 +380,8 @@ func _ready() -> void :
 		await _run_cpuprobe()
 	elif "--kitshot" in args:
 		await _run_kitshot()
+	elif "--findmosque" in args:
+		await _run_findmosque()
 	elif "--minaret" in args:
 		await _run_minaret()
 	elif "--wallshot" in args:
@@ -4414,6 +4416,54 @@ func _body_visibles() -> int:
 ## smeared or stretched face.
 ## The mosque minarets, close, from a fixed camera, so a before and an after are
 ## the same picture. Writes /tmp/minaret/<tag>.png.
+## Where did the mosque actually end up? The dome cap is a sphere the city adds
+## as a child of itself, so it is findable, and the minarets stand 24 m either
+## side of it. Prints both that and where the mosque's own code says it is.
+func _run_findmosque() -> void :
+	var pad: = get_node("/root/Pad")
+	game_active = true
+	hud.visible = false
+	_control_frame = Engine.get_process_frames()
+	var guard: = 0
+	while not _boot_closed and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	pad.ui_enabled = false
+	var cx: float = city.road_x(7) + city.ROAD_W * 0.5 + city.BLOCK * 0.5
+	print("MOSQUE code_says cx=", cx, " cz=", cx, " minaret_a=", Vector3(cx - 24.0, 13.0, cx - 14.0), " minaret_b=", Vector3(cx + 24.0, 13.0, cx - 14.0))
+	var found: = 0
+	for n in city.get_children():
+		if n is MeshInstance3D:
+			var mi: MeshInstance3D = n
+			if mi.mesh is SphereMesh:
+				var sp: SphereMesh = mi.mesh
+				print("MOSQUE sphere at=", (mi as Node3D).global_position, " r=", sp.radius, " name=", mi.name)
+				found += 1
+	print("MOSQUE spheres_found=", found)
+	var probe_pt: = Vector3(384.0, 13.0, 346.0)
+	var hits: = 0
+	for n3 in find_children("*", "MeshInstance3D", true, false):
+		var mi3: MeshInstance3D = n3
+		if mi3.mesh == null:
+			continue
+		var box3: AABB = mi3.global_transform * mi3.mesh.get_aabb()
+		if box3.has_point(probe_pt):
+			hits += 1
+			if hits <= 6:
+				print("MOSQUE hit node=", mi3.name, " parent=", mi3.get_parent().name if mi3.get_parent() != null else "-", " visible=", mi3.is_visible_in_tree(), " box=", box3, " surf=", mi3.mesh.get_surface_count())
+	print("MOSQUE meshes_covering_minaret=", hits)
+	print("MOSQUE lod_enabled=", city.lod_enabled, " near=", city.LOD_NEAR, " groups=", city.lod_groups.size(), " shown=", city.lod_shown.values().count(true))
+	var player_at: Vector3 = player.global_position
+	for grp in city.lod_groups.keys():
+		var cen: Vector3 = city.lod_centres.get(grp, Vector3.ZERO)
+		var d: float = Vector2(cen.x - player_at.x, cen.z - player_at.z).length()
+		if d < 200.0:
+			var gn: Node3D = city.lod_groups[grp]
+			var kn = city.lod_kit.get(grp, null)
+			print("MOSQUE grp=", grp, " centre=", cen, " dist=", snappedf(d, 0.1), " kit_shown=", city.lod_shown.get(grp, false), " far_visible=", gn.visible, " far_children=", gn.get_child_count(), " kit_node=", kn != null)
+	print("MOSQUE done")
+	get_tree().quit()
+
 func _run_minaret() -> void :
 	DirAccess.make_dir_recursive_absolute("/tmp/minaret")
 	var ua: = OS.get_cmdline_user_args()
@@ -4434,10 +4484,16 @@ func _run_minaret() -> void :
 	cam.set_physics_process(false)
 	# close and outside the tower: the minaret is 2.8 m across, so seven metres
 	# out at balcony height has the whole thing in frame
-	cam.global_position = Vector3(mx + 7.0, 22.0, mz + 7.0)
-	cam.look_at(Vector3(mx, 19.0, mz), Vector3.UP)
+	# fourteen metres out at mid-tower height, looking level at the balconies: the
+	# tower runs from the ground to 26 m, so a camera looking down at it puts the
+	# top out of frame
+	cam.global_position = Vector3(mx + 46.0, 26.0, mz + 46.0)
+	cam.look_at(Vector3(mx - 6.0, 12.0, mz - 4.0), Vector3.UP)
 	print("MINARET constants road_w=", city.ROAD_W, " block=", city.BLOCK, " cx=", cx, " cz=", cz, " mx=", mx, " mz=", mz)
+	cam.make_current()
 	await _frames(8)
+	var active: Camera3D = get_viewport().get_camera_3d()
+	print("MINARET active_cam=", active.name if active != null else "none", " same_as_cam=", active == cam, " active_at=", active.global_position if active != null else Vector3.ZERO, " cam_at=", cam.global_position)
 	_grab("/tmp/minaret/" + tag + ".png")
 	print("MINARET saved ", tag, " at ", cam.global_position)
 	print("MINARET done")
