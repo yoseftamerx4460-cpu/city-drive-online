@@ -1604,8 +1604,10 @@ func _run_npctest() -> void :
 		if "--npcshot" in OS.get_cmdline_user_args():
 			DirAccess.make_dir_recursive_absolute("/tmp/npc")
 			await RenderingServer.frame_post_draw
-			get_viewport().get_texture().get_image().save_png("/tmp/npc/greeting.png")
-			print("NPCTEST shot=/tmp/npc/greeting.png")
+			var vs: Vector2 = get_viewport().get_visible_rect().size
+			var path: String = "/tmp/npc/greeting_%dx%d.png" % [int(vs.x), int(vs.y)]
+			get_viewport().get_texture().get_image().save_png(path)
+			print("NPCTEST shot=", path, " canvas=", vs)
 	get_tree().quit()
 
 func _run_steershot() -> void :

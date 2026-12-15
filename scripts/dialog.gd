@@ -19,10 +19,6 @@ func _ready() -> void :
 	_panel = ColorRect.new()
 	_panel.color = Color(0.04, 0.05, 0.08, 0.86)
 	_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	_panel.offset_top = -190
-	_panel.offset_left = 60
-	_panel.offset_right = -60
-	_panel.offset_bottom = -26
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_panel.gui_input.connect(_on_gui)
 	add_child(_panel)
@@ -34,6 +30,31 @@ func _ready() -> void :
 	_panel.visible = false
 	Locale.changed.connect(_dir)
 	_dir()
+	get_viewport().size_changed.connect(_place)
+	_place()
+
+## The stick and the buttons are drawn in the bottom band of the screen, so the
+## panel sits above that band and never under them: the controls stay reachable
+## and no line is ever covered, in landscape or in portrait. The band is in
+## canvas pixels, which is the same number on every screen.
+const CTRL_BAND: float = 300.0
+const PANEL_H: float = 190.0
+
+func _place() -> void :
+	var s: Vector2 = get_viewport().get_visible_rect().size
+	_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	# the stat block is drawn down the left edge of the HUD, so the panel starts
+	# clear of it rather than over it
+	_panel.offset_left = 300.0 if s.x > 900.0 else 40.0
+	_panel.offset_right = - 40.0
+	_panel.offset_bottom = - CTRL_BAND
+	_panel.offset_top = - CTRL_BAND - PANEL_H
+	# the labels are laid out inside the panel, so their width follows the screen
+	# instead of the 1280 the panel was first drawn at
+	var w: float = maxf(320.0, s.x - 40.0 - _panel.offset_left)
+	for l in [_who, _text, _hint]:
+		(l as Label).size = Vector2(w - 48.0, (l as Label).size.y)
+	_text.custom_minimum_size = Vector2(w - 48.0, 80.0)
 
 func _mk(size: int, col: Color, pos: Vector2) -> Label:
 	var l: = Label.new()
