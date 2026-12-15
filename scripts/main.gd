@@ -4462,10 +4462,20 @@ func _run_loddiff() -> void :
 	cam.set_physics_process(false)
 	cam.global_position = cen + Vector3(0.0, 34.0, 120.0)
 	cam.look_at(cen + Vector3(0.0, 8.0, 0.0), Vector3.UP)
+	for g2 in city.lod_groups.keys():
+		if String(g2) == grp:
+			continue
+		(city.lod_groups[g2] as Node3D).visible = false
+		var kn2 = city.lod_kit.get(g2, null)
+		if kn2 != null:
+			(kn2 as Node3D).visible = false
 	var d_out: float = city.LOD_NEAR + 4.0
 	var d_in: float = city.LOD_NEAR - 6.0
 	player.global_position = cen + Vector3(d_out, 1.2, 0.0)
 	await _frames(12)
+	var t0: int = Time.get_ticks_usec()
+	await _frames(6)
+	print("LODDIFF ms_per_frame=", snappedf(float(Time.get_ticks_usec() - t0) / 6000.0, 0.1))
 	print("LODDIFF outside dist=", d_out, " kit_shown=", city.lod_shown.get(grp, false), " far_visible=", (city.lod_groups[grp] as Node3D).visible)
 	_grab("/tmp/lod/01_outside.png")
 	player.global_position = cen + Vector3(d_in, 1.2, 0.0)
@@ -4473,6 +4483,23 @@ func _run_loddiff() -> void :
 	var kn = city.lod_kit.get(grp, null)
 	print("LODDIFF inside dist=", d_in, " kit_shown=", city.lod_shown.get(grp, false), " far_visible=", (city.lod_groups[grp] as Node3D).visible, " kit_children=", (kn as Node3D).get_child_count() if kn != null else -1)
 	_grab("/tmp/lod/02_inside.png")
+	var far_box: = AABB()
+	var first: = true
+	for ch in (city.lod_groups[grp] as Node3D).get_children():
+		if ch is MeshInstance3D and (ch as MeshInstance3D).mesh != null:
+			var bb: AABB = (ch as Node3D).global_transform * (ch as MeshInstance3D).mesh.get_aabb()
+			far_box = bb if first else far_box.merge(bb)
+			first = false
+	var kit_box: = AABB()
+	var first2: = true
+	if kn != null:
+		for ch2 in (kn as Node3D).get_children():
+			if ch2 is MeshInstance3D and (ch2 as MeshInstance3D).mesh != null:
+				var bb2: AABB = (ch2 as Node3D).global_transform * (ch2 as MeshInstance3D).mesh.get_aabb()
+				kit_box = bb2 if first2 else kit_box.merge(bb2)
+				first2 = false
+	print("LODDIFF far_box=", far_box, " kit_box=", kit_box)
+	print("LODDIFF far_children=", (city.lod_groups[grp] as Node3D).get_child_count(), " kit_children=", (kn as Node3D).get_child_count() if kn != null else -1)
 	print("LODDIFF done")
 	get_tree().quit()
 
