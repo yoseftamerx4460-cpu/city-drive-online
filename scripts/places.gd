@@ -807,27 +807,34 @@ func _dress_marchetti(ext: Node3D, zc: float) -> void :
 	_box(ext, Vector3(0.52, 0.40, 0.58), Vector3(79.56, 0.34, zc - 5.15), Color(0.48, 0.36, 0.22), true)
 	for cy in [0.30, 0.52]:
 		_box(ext, Vector3(0.58, 0.03, 0.64), Vector3(79.58, float(cy), zc - 5.85), Color(0.30, 0.24, 0.14), false)
-	# a hand truck against the wall beside them
-	_box(ext, Vector3(0.10, 1.20, 0.10), Vector3(79.30, 0.74, zc - 4.55), Color(0.42, 0.20, 0.12), false)
-	_box(ext, Vector3(0.10, 1.20, 0.10), Vector3(79.30, 0.74, zc - 4.30), Color(0.42, 0.20, 0.12), false)
-	_box(ext, Vector3(0.09, 0.09, 0.36), Vector3(79.30, 0.20, zc - 4.42), Color(0.42, 0.20, 0.12), false)
-	for tz in [zc - 4.55, zc - 4.30]:
+	# a hand truck against the wall beside them: one upright, a base plate and a
+	# pair of wheels, so it reads as a truck and not as a ladder
+	_box(ext, Vector3(0.09, 1.14, 0.09), Vector3(79.30, 0.71, zc - 4.42), Color(0.42, 0.20, 0.12), false)
+	_box(ext, Vector3(0.34, 0.07, 0.60), Vector3(79.30, 0.18, zc - 4.42), Color(0.42, 0.20, 0.12), false)
+	for tz in [zc - 4.68, zc - 4.16]:
 		var tw: = CylinderMesh.new()
-		tw.top_radius = 0.14
-		tw.bottom_radius = 0.14
-		tw.height = 0.07
+		tw.top_radius = 0.15
+		tw.bottom_radius = 0.15
+		tw.height = 0.08
 		var twm: = MeshInstance3D.new()
 		twm.mesh = tw
 		twm.material_override = _m(Color(0.10, 0.10, 0.11))
 		twm.rotation.z = PI * 0.5
-		twm.position = Vector3(79.30, 0.14, float(tz))
+		twm.position = Vector3(79.30, 0.15, float(tz))
 		ext.add_child(twm)
-	# the menu on its stand by the door
-	_box(ext, Vector3(0.09, 1.02, 0.68), Vector3(78.34, 0.67, zc - 1.16), deep, true)
-	for i in range(3):
-		_box(ext, Vector3(0.10, 0.04, 0.46 - 0.07 * float(i)), Vector3(78.28, 1.00 - 0.20 * float(i), zc - 1.16), cream, false)
-	_box(ext, Vector3(0.10, 0.04, 0.30), Vector3(78.28, 0.34, zc - 1.16), gold, false)
-	_gang_member(ext, Vector3(78.55, 0.0, zc + 1.10), - PI * 0.5 + 0.2, Color(0.12, 0.12, 0.14))
+	# the menu on its stand, out from the door frame and wide enough to read as a
+	# menu and not as a crate
+	_box(ext, Vector3(0.09, 1.10, 0.94), Vector3(78.10, 0.72, zc - 1.30), deep, true)
+	_box(ext, Vector3(0.10, 0.05, 0.90), Vector3(78.04, 1.22, zc - 1.30), gold, false)
+	for i in range(4):
+		_box(ext, Vector3(0.10, 0.04, 0.70 - 0.08 * float(i)), Vector3(78.04, 1.06 - 0.18 * float(i), zc - 1.30), cream, false)
+	_box(ext, Vector3(0.08, 0.62, 0.08), Vector3(78.10, 0.31, zc - 1.30), Color(0.22, 0.22, 0.24), false)
+	# he stands out on the pavement, clear of the doorway and clear of the glass,
+	# so he is a man in a dark suit and not a hole in the window
+	# he stands at the kerb beside the long black car, which is where the place put
+	# him to begin with: out of the doorway, out of the glass, and in the open where
+	# the sky lights him instead of the room behind
+	_gang_member(ext, Vector3(74.95, 0.0, zc + 5.85), - PI * 0.5 + 0.9, Color(0.12, 0.12, 0.14))
 	# the side elevation: green and gold carry round the building, with a lit
 	# window and a service door, so it reads from the side as well as the front
 	for sz in [-1.0, 1.0]:
