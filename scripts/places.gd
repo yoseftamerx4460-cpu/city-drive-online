@@ -595,9 +595,15 @@ func _dress_vipers(ext: Node3D, zc: float) -> void :
 	var amber: = Color(0.95, 0.68, 0.18)
 	# the shutter is up: a dark mouth with the workshop light in it, so the front
 	# is open for business instead of shut
-	_box(ext, Vector3(0.10, 1.35, 6.4), Vector3(79.40, 3.05, zc + 3.75), Color(0.10, 0.09, 0.11), false)
-	_box(ext, Vector3(0.06, 1.25, 6.2), Vector3(79.36, 3.00, zc + 3.75), Color(1.0, 0.84, 0.55), false, 0.45)
-	_box(ext, Vector3(0.12, 0.16, 6.6), Vector3(79.34, 2.36, zc + 3.75), steel, false)
+	_box(ext, Vector3(0.10, 2.45, 5.9), Vector3(79.40, 1.23, zc + 3.75), Color(0.07, 0.07, 0.08), false)
+	# the light is inside the bay, not on the frontage: the lit band sits behind
+	# the dark frame, with a car on the floor of the bay between them
+	_box(ext, Vector3(0.05, 1.90, 5.4), Vector3(79.62, 1.10, zc + 3.75), Color(1.0, 0.82, 0.52), false, 0.30)
+	_box(ext, Vector3(0.60, 0.50, 3.60), Vector3(79.90, 0.62, zc + 3.60), Color(0.10, 0.09, 0.10), false)
+	_box(ext, Vector3(0.52, 0.34, 1.70), Vector3(79.90, 0.96, zc + 3.60), Color(0.09, 0.09, 0.10), false)
+	_box(ext, Vector3(0.12, 0.14, 6.1), Vector3(79.33, 2.50, zc + 3.75), steel, false)
+	for jamb in [zc + 0.85, zc + 6.65]:
+		_box(ext, Vector3(0.16, 2.50, 0.14), Vector3(79.34, 1.25, float(jamb)), steel, false)
 	# the trade, in Arabic, on its own plate under the name
 	_box(ext, Vector3(0.08, 0.62, 3.6), Vector3(79.36, 2.92, zc + 3.75), Color(0.12, 0.11, 0.12), false)
 	_text3d(ext, "ورشة وكهرباء سيارات", Vector3(79.30, 2.92, zc + 3.75), -90.0, 54, amber)
@@ -607,9 +613,26 @@ func _dress_vipers(ext: Node3D, zc: float) -> void :
 	job.rotation.y = 0.14
 	ext.add_child(job)
 	var shell: = Color(0.62, 0.62, 0.60)
-	_box(job, Vector3(1.84, 0.46, 4.10), Vector3(0, 0.86, 0), shell, true)
-	_box(job, Vector3(1.70, 0.44, 1.70), Vector3(0, 1.20, 0.15), shell, true)
-	_box(job, Vector3(1.56, 0.30, 1.56), Vector3(0, 1.24, 0.15), Color(0.10, 0.12, 0.15), false)
+	_box(job, Vector3(1.84, 0.46, 4.10), Vector3(0, 1.14, 0), shell, true)
+	_box(job, Vector3(1.70, 0.44, 1.70), Vector3(0, 1.48, 0.15), shell, true)
+	_box(job, Vector3(1.56, 0.30, 1.56), Vector3(0, 1.52, 0.15), Color(0.10, 0.12, 0.15), false)
+	# wheels still on the hubs and clear of the ground: that is what says the car
+	# is up on stands rather than parked on a table
+	for wx in [ - 0.92, 0.92]:
+		for wz in [ - 1.42, 1.42]:
+			var jw: = CylinderMesh.new()
+			jw.top_radius = 0.34
+			jw.bottom_radius = 0.34
+			jw.height = 0.22
+			var jm: = MeshInstance3D.new()
+			jm.mesh = jw
+			jm.material_override = _m(Color(0.08, 0.08, 0.09))
+			jm.rotation.z = PI * 0.5
+			jm.position = Vector3(float(wx), 0.72, float(wz))
+			job.add_child(jm)
+	# a trolley jack under the front axle, handle up
+	_box(job, Vector3(0.34, 0.22, 0.60), Vector3(0.0, 0.11, -1.30), Color(0.70, 0.10, 0.08), true)
+	_box(job, Vector3(0.05, 0.05, 0.90), Vector3(0.0, 0.22, -0.60), Color(0.35, 0.35, 0.36), false)
 	# the engine bay, open: a dark hole where the bonnet was
 	_box(job, Vector3(1.60, 0.10, 1.10), Vector3(0, 1.10, -1.42), Color(0.07, 0.07, 0.08), false)
 	for sx in [ - 0.80, 0.80]:
@@ -628,16 +651,16 @@ func _dress_vipers(ext: Node3D, zc: float) -> void :
 			var tm: = MeshInstance3D.new()
 			tm.mesh = ty
 			tm.material_override = _m(Color(0.09, 0.09, 0.10))
-			tm.position = Vector3(78.9, 0.13 + 0.26 * float(h), zc + 6.6 + 0.80 * float(t))
+			tm.position = Vector3(78.2, 0.13 + 0.26 * float(h), zc + 1.4 + 0.85 * float(t))
 			ext.add_child(tm)
 	# tool chest, and a bench with the vice on it
 	_box(ext, Vector3(0.58, 0.92, 1.30), Vector3(79.0, 0.46, zc - 1.6), Color(0.62, 0.12, 0.10), true)
 	for d in range(3):
 		_box(ext, Vector3(0.62, 0.03, 1.20), Vector3(79.0, 0.28 + 0.24 * float(d), zc - 1.6), Color(0.10, 0.10, 0.11), false)
-	_box(ext, Vector3(0.70, 0.08, 2.20), Vector3(78.9, 0.86, zc - 4.4), Color(0.40, 0.28, 0.18), false)
-	for lz in [zc - 5.4, zc - 3.4]:
-		_box(ext, Vector3(0.10, 0.86, 0.10), Vector3(78.9, 0.43, float(lz)), steel, false)
-	_box(ext, Vector3(0.22, 0.20, 0.30), Vector3(78.8, 0.98, zc - 4.9), steel, false)
+	_box(ext, Vector3(0.70, 0.08, 2.20), Vector3(78.3, 0.86, zc - 3.2), Color(0.40, 0.28, 0.18), false)
+	for lz in [zc - 4.2, zc - 2.2]:
+		_box(ext, Vector3(0.10, 0.86, 0.10), Vector3(78.3, 0.43, float(lz)), steel, false)
+	_box(ext, Vector3(0.22, 0.20, 0.30), Vector3(78.2, 0.98, zc - 3.7), steel, false)
 	# engine hoist, folded against the wall: two legs, a mast and a boom
 	_box(ext, Vector3(0.90, 0.10, 0.10), Vector3(78.3, 0.10, zc + 1.0), rust, false)
 	_box(ext, Vector3(0.10, 1.70, 0.10), Vector3(78.3, 0.85, zc + 1.0), rust, false)
