@@ -2365,7 +2365,9 @@ func _run_viperdev() -> void :
 	cam.far = 900.0
 	add_child(cam)
 	cam.current = true
-	var shots: = [[Vector3(187.30, 1.95, 364.00), Vector3(191.20, 2.70, 364.00), "vz_mouth.png"], 
+	var shots: = [[Vector3(166.0, 3.20, 352.0), Vector3(191.0, 3.60, 364.0), "vz_wide.png"], 
+		[Vector3(181.0, 2.30, 358.5), Vector3(191.5, 2.60, 365.0), "vz_street.png"], 
+		[Vector3(188.62, 1.45, 363.40), Vector3(191.30, 2.50, 365.60), "vz_fA.png"], 
 		[Vector3(190.55, 3.35, 366.20), Vector3(189.55, 0.50, 362.40), "vz_dA.png"]]
 	for sh in shots:
 		cam.global_position = sh[0]

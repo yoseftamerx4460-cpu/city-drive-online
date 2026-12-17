@@ -631,15 +631,18 @@ func _dress_vipers(ext: Node3D, zc: float) -> void :
 	var mez_roof: = _box(ext, Vector3(mez_rl, 0.16, 6.20), Vector3((77.10 + bay_back) * 0.5, (4.30 + MEZ_UP) * 0.5 - 0.08, bay_zc), Color(0.24, 0.23, 0.24), true)
 	mez_roof.rotation.z = mez_slope
 	mez_roof.name = "mezroof"
-	_box(ext, Vector3(77.10 - 76.90, 0.16, 1.00), Vector3((76.90 + 77.10) * 0.5, MEZ_UP + 0.08, 361.50), Color(0.24, 0.23, 0.24), true)
+	_box(ext, Vector3(77.10 - 76.90, 0.16, 1.00), Vector3((76.90 + 77.10) * 0.5, 4.30 - 0.08, 361.50), Color(0.24, 0.23, 0.24), true)
+	# the void between the low ceiling and the canopy is filled solid: it was open
+	# to the sky over the mouth and daylight showed through it from inside
+	_box(ext, Vector3(77.10 - bay_mouth, 3.54 - 2.88, bay_z1 - bay_z0), Vector3((bay_mouth + 77.10) * 0.5, (3.54 + 2.88) * 0.5, bay_zc), Color(0.20, 0.19, 0.20), true)
 	# the step face over the low ceiling: from the floor this is the change in
 	# height, and it is the only place the roof reads as stepped
-	_box(ext, Vector3(77.10 - 76.90, MEZ_UP - 2.88, 0.12), Vector3((76.90 + 77.10) * 0.5, (MEZ_UP + 2.88) * 0.5, 362.00), Color(0.44, 0.40, 0.36), true)
+	_box(ext, Vector3(77.10 - 76.90, MEZ_UP - 2.88, 0.12), Vector3((76.90 + 77.10) * 0.5, (MEZ_UP + 2.88) * 0.5, 362.00), Color(0.30, 0.30, 0.31), true)
 	# and the face of the step over the low ceiling, all the way across
 	# the face of the extension: dark fascia returning down to meet the canopy,
 	# with a pale coping line along the top so it reads as built, not broken
 	_box(ext, Vector3(0.16, 4.30 - 3.54, bay_z1 - bay_z0), Vector3(77.10, (4.30 + 3.54) * 0.5, bay_zc), Color(0.13, 0.13, 0.14), true)
-	_box(ext, Vector3(0.40, 0.09, bay_z1 - bay_z0 + 0.20), Vector3(77.10, 4.34, bay_zc), Color(0.68, 0.65, 0.60), false)
+	_box(ext, Vector3(0.26, 0.07, bay_z1 - bay_z0), Vector3(77.10, 4.33, bay_zc), Color(0.33, 0.34, 0.36), false)
 	# the back wall is a wall, not a lightbox: warm painted concrete with a dark
 	# dado band along the bottom and a pale line where the two paints meet
 	_tbox(ext, Vector3(0.12, 2.80, 6.20), Vector3(bay_back, 1.40, bay_zc), "mg:Concrete", 1.5, Color(0.62, 0.55, 0.45), true)
@@ -847,7 +850,7 @@ func _dress_vipers(ext: Node3D, zc: float) -> void :
 	var mez_rail: = Color(0.34, 0.35, 0.37)
 	var mez_half: float = (MEZ_FRONT + bay_back) * 0.5
 	var mez_len: float = bay_z1 - bay_z0 - 0.20
-	var mz_slab: = _tbox(ext, Vector3(bay_back - MEZ_FRONT - 0.04, 0.12, mez_len), Vector3(mez_half, MEZ_TOP - 0.06, bay_zc), "metal", 1.8, Color(0.52, 0.53, 0.55), true)
+	var mz_slab: = _tbox(ext, Vector3(bay_back - MEZ_FRONT - 0.04, 0.12, mez_len), Vector3(mez_half, MEZ_TOP - 0.06, bay_zc), "metal", 1.8, Color(0.33, 0.34, 0.36), true)
 	mz_slab.name = "mezdeck"
 	_keep("mezz", mz_slab)
 	var mz_beam: = _box(ext, Vector3(0.12, 0.20, mez_len), Vector3(MEZ_FRONT + 0.06, MEZ_TOP - 0.24, bay_zc), mez_dark, true)
