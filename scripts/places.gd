@@ -2090,7 +2090,7 @@ func _build_yard(c: Vector3, col: Color, key: String, id: String) -> void :
 	# the sloping bonnet: a panel tipped down at the front, a shade lighter
 	var bon: = _box(bc, Vector3(1.36, 0.10, 1.80), Vector3(-1.62, gnd + 1.00, 0), body_col.lightened(0.10), true)
 	bon.rotation.z = - 0.17
-	_box(bc, Vector3(1.10, 0.30, 1.78), Vector3(1.52, gnd + 1.02, 0), body_col.darkened(0.06), true)
+	_box(bc, Vector3(0.92, 0.22, 1.74), Vector3(1.40, gnd + 0.96, 0), body_col.darkened(0.06), true)
 	# the cabin: four pillars and a roof, so you see the dark inside, not a box
 	_box(bc, Vector3(1.46, 0.50, 1.50), Vector3(0, gnd + 1.30, 0), inside_col, false)
 	for px in [-0.76, 0.76]:
@@ -2123,21 +2123,43 @@ func _build_yard(c: Vector3, col: Color, key: String, id: String) -> void :
 	for lz2 in [lz - 1.80, lz + 1.80]:
 		_box(yr, Vector3(0.34, 4.40, 0.34), Vector3(lx, gnd + 2.20, float(lz2)), Color(0.22, 0.26, 0.32), true)
 	_box(yr, Vector3(0.28, 0.26, 3.96), Vector3(lx, gnd + 4.32, lz), Color(0.22, 0.26, 0.32), false)
-	_box(yr, Vector3(3.90, 0.66, 1.78), Vector3(lx, gnd + 2.50, lz), Color(0.34, 0.40, 0.46), true)
-	_box(yr, Vector3(1.60, 0.52, 1.58), Vector3(lx - 0.20, gnd + 3.06, lz), Color(0.20, 0.24, 0.28), false)
-	_box(yr, Vector3(1.66, 0.09, 1.62), Vector3(lx - 0.20, gnd + 3.35, lz), Color(0.56, 0.58, 0.58), false)
 	for lz3 in [lz - 1.28, lz + 1.28]:
 		_box(yr, Vector3(0.60, 0.15, 0.26), Vector3(lx, gnd + 2.06, float(lz3)), Color(0.22, 0.26, 0.32), false)
+	# the car in the air, built like the wreck below: bonnet, body, cabin narrower
+	# than the body, roof in its own colour, dark wheel arches, no pale lid
+	var lift_car: = Node3D.new()
+	lift_car.position = Vector3(lx, gnd + 2.14, lz)
+	yr.add_child(lift_car)
+	var lc: Color = Color(0.30, 0.35, 0.40)
+	_box(lift_car, Vector3(3.70, 0.56, 1.76), Vector3(0, 0.28, 0), lc, true)
+	var lbon: = _box(lift_car, Vector3(0.98, 0.09, 1.68), Vector3(-1.30, 0.60, 0), lc.lightened(0.05), true)
+	lbon.rotation.z = - 0.13
+	_box(lift_car, Vector3(0.92, 0.20, 1.72), Vector3(1.36, 0.62, 0), lc.darkened(0.08), true)
+	_box(lift_car, Vector3(1.44, 0.46, 1.46), Vector3(0.05, 0.79, 0), inside_col, false)
+	for px2 in [-0.62, 0.72]:
+		for pz2 in [-0.72, 0.72]:
+			_box(lift_car, Vector3(0.11, 0.50, 0.11), Vector3(float(px2), 0.79, float(pz2)), lc.darkened(0.12), false)
+	_box(lift_car, Vector3(1.56, 0.08, 1.58), Vector3(0.05, 1.05, 0), lc, true)
+	for wx3 in [-1.24, 1.24]:
+		for wz3 in [-0.72, 0.72]:
+			_box(lift_car, Vector3(0.84, 0.36, 0.20), Vector3(float(wx3), 0.18, float(wz3)), Color(0.06, 0.06, 0.07), false)
 	# a project under a tarp, roped down, wheels showing under the hem
 	var tx: float = c.x + 30.2
 	var tz: float = c.z - 29.5
-	_box(yr, Vector3(3.90, 0.86, 1.76), Vector3(tx, gnd + 0.43, tz), tarp, true)
-	_box(yr, Vector3(1.90, 0.52, 1.60), Vector3(tx - 0.10, gnd + 1.10, tz), tarp.lightened(0.05), true)
-	_box(yr, Vector3(1.40, 0.14, 1.56), Vector3(tx - 0.10, gnd + 1.42, tz), tarp.lightened(0.14), false)
-	for rz in [tz - 0.80, tz + 0.80]:
-		_box(yr, Vector3(3.96, 0.05, 0.05), Vector3(tx, gnd + 0.36, float(rz)), Color(0.42, 0.38, 0.28), false)
-	for wx2 in [-1.24, 1.24]:
-		_box(yr, Vector3(0.62, 0.38, 1.62), Vector3(tx + float(wx2), gnd + 0.19, tz), Color(0.07, 0.07, 0.08), false)
+	# a car under the tarp: the hem rides up over the wheels, the body is long and
+	# low, the bonnet slopes at one end and the cabin lifts the canvas over it
+	_box(yr, Vector3(3.94, 0.70, 1.82), Vector3(tx, gnd + 0.57, tz), tarp, true)
+	var tbon: = _box(yr, Vector3(1.24, 0.10, 1.74), Vector3(tx - 1.42, gnd + 0.86, tz), tarp.lightened(0.07), true)
+	tbon.rotation.z = - 0.15
+	var thump: = _box(yr, Vector3(1.94, 0.46, 1.64), Vector3(tx + 0.08, gnd + 1.06, tz), tarp.lightened(0.06), true)
+	thump.rotation.z = 0.04
+	var tback: = _box(yr, Vector3(0.60, 0.44, 1.56), Vector3(tx + 0.98, gnd + 1.02, tz), tarp.lightened(0.02), false)
+	tback.rotation.z = - 0.30
+	for rz in [tz - 0.72, tz + 0.72]:
+		_box(yr, Vector3(3.98, 0.05, 0.05), Vector3(tx, gnd + 0.52, float(rz)), Color(0.42, 0.38, 0.28), false)
+	for wz4 in [tz - 0.70, tz + 0.70]:
+		for wx4 in [-1.26, 1.26]:
+			_box(yr, Vector3(0.66, 0.36, 0.22), Vector3(tx + float(wx4), gnd + 0.18, float(wz4)), Color(0.07, 0.07, 0.08), false)
 	# the crew, in their colours, where a crew actually stands
 	if not ("noyardcrew" in OS.get_cmdline_user_args()):
 		_gang_member(yr, Vector3(c.x - H + 4.0, 0.0, c.z + 8.5), deg_to_rad(90.0), yellow)
