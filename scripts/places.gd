@@ -498,6 +498,13 @@ func _dress_vipers(ext: Node3D, zc: float) -> void :
 	var purple: = Color(0.44, 0.16, 0.58)
 	var deep: = Color(0.24, 0.08, 0.32)
 	var pale: = Color(0.72, 0.55, 0.82)
+	# the mezzanine: the rear of the hall only goes up, so the street elevation
+	# the road already has stays exactly as it is
+	var MEZ_TOP: float = 2.60
+	var MEZ_FRONT: float = 78.42
+	var MEZ_UP: float = 4.60
+	var MEZ_ST_X0: float = 76.95
+	var MEZ_ST_Z: float = 361.52
 	# the whole frontage is shut: one roller shutter, wall to wall, no glass
 	# the shutter is up at the side door: a purple panel either side of the way in
 	# and the roll drum over it. A wall to wall shutter left him standing at a
@@ -614,10 +621,22 @@ func _dress_vipers(ext: Node3D, zc: float) -> void :
 	# building, and a concrete floor a step up from the pavement
 	for wz in [bay_z0, bay_z1]:
 		_box(ext, Vector3(bay_back - bay_mouth, 2.80, 0.18), Vector3(bay_mid, 1.40, wz), Color(0.50, 0.45, 0.41), true)
-	_box(ext, Vector3(bay_back - bay_mouth, 0.16, 6.20), Vector3(bay_mid, 2.80, bay_zc), Color(0.20, 0.19, 0.20), true)
+	_box(ext, Vector3(bay_back - 76.90, MEZ_UP - 2.80, 0.18), Vector3((76.90 + bay_back) * 0.5, (MEZ_UP + 2.80) * 0.5, bay_z0), Color(0.50, 0.45, 0.41), true)
+	_box(ext, Vector3(bay_back - 78.42, MEZ_UP - 2.80, 0.18), Vector3((78.42 + bay_back) * 0.5, (MEZ_UP + 2.80) * 0.5, bay_z1), Color(0.50, 0.45, 0.41), true)
+	_box(ext, Vector3(78.42 - bay_mouth, 0.16, bay_z1 - 362.00), Vector3((bay_mouth + 78.42) * 0.5, 2.80, (362.00 + bay_z1) * 0.5), Color(0.20, 0.19, 0.20), true)
+	_box(ext, Vector3(76.90 - bay_mouth, 0.16, 1.00), Vector3((bay_mouth + 76.90) * 0.5, 2.80, 361.50), Color(0.20, 0.19, 0.20), true)
+	# the raised rear roof and the stairwell roof over it
+	_box(ext, Vector3(bay_back - 78.42, 0.16, 6.20), Vector3((78.42 + bay_back) * 0.5, MEZ_UP + 0.08, bay_zc), Color(0.24, 0.23, 0.24), true)
+	_box(ext, Vector3(78.42 - 76.90, 0.16, 1.00), Vector3((76.90 + 78.42) * 0.5, MEZ_UP + 0.08, 361.50), Color(0.24, 0.23, 0.24), true)
+	# the step face over the low ceiling: from the floor this is the change in
+	# height, and it is the only place the roof reads as stepped
+	_box(ext, Vector3(78.42 - 76.90, MEZ_UP - 2.88, 0.12), Vector3((76.90 + 78.42) * 0.5, (MEZ_UP + 2.88) * 0.5, 362.00), Color(0.44, 0.40, 0.36), true)
+	# and the face of the step over the low ceiling, all the way across
+	_box(ext, Vector3(0.12, MEZ_UP - 2.88, bay_z1 - 362.00), Vector3(78.42, (MEZ_UP + 2.88) * 0.5, (362.00 + bay_z1) * 0.5), Color(0.44, 0.40, 0.36), true)
 	# the back wall is a wall, not a lightbox: warm painted concrete with a dark
 	# dado band along the bottom and a pale line where the two paints meet
 	_tbox(ext, Vector3(0.12, 2.80, 6.20), Vector3(bay_back, 1.40, bay_zc), "mg:Concrete", 1.5, Color(0.62, 0.55, 0.45), true)
+	_tbox(ext, Vector3(0.12, MEZ_UP - 2.80, 6.20), Vector3(bay_back, (MEZ_UP + 2.80) * 0.5, bay_zc), "mg:Concrete", 1.5, Color(0.62, 0.55, 0.45), true)
 	_box(ext, Vector3(0.05, 0.75, 6.20), Vector3(bay_back - 0.09, 0.575, bay_zc), Color(0.38, 0.35, 0.31), false)
 	_box(ext, Vector3(0.06, 0.04, 6.20), Vector3(bay_back - 0.09, 0.97, bay_zc), Color(0.70, 0.66, 0.56), false)
 	_tbox(ext, Vector3(bay_back - bay_mouth, 0.06, 6.20), Vector3(bay_mid, 0.17, bay_zc), "mg:Concrete", 1.1, Color(0.54, 0.52, 0.48), false)
@@ -811,6 +830,114 @@ func _dress_vipers(ext: Node3D, zc: float) -> void :
 		lpad.rotation.y = ay
 		lpad.name = "baylift"
 		_keep("lift", lpad)
+	# --- the mezzanine: the hangout half, over the back of the hall -----------
+	# The street is not touched: only the rear of the hall goes up, the deck sits
+	# on that raised section, and it looks down over the edge of the low ceiling
+	# onto the bay floor and the lift. Steel plate on a beam frame, carried on two
+	# posts at the front edge and a ledger on the back wall.
+	var mez_steel: = Color(0.30, 0.31, 0.33)
+	var mez_dark: = Color(0.22, 0.22, 0.24)
+	var mez_rail: = Color(0.34, 0.35, 0.37)
+	var mez_half: float = (MEZ_FRONT + bay_back) * 0.5
+	var mez_len: float = bay_z1 - bay_z0 - 0.20
+	var mz_slab: = _tbox(ext, Vector3(bay_back - MEZ_FRONT - 0.04, 0.12, mez_len), Vector3(mez_half, MEZ_TOP - 0.06, bay_zc), "metal", 1.8, Color(0.52, 0.53, 0.55), true)
+	mz_slab.name = "mezdeck"
+	_keep("mezz", mz_slab)
+	var mz_beam: = _box(ext, Vector3(0.12, 0.20, mez_len), Vector3(MEZ_FRONT + 0.06, MEZ_TOP - 0.24, bay_zc), mez_dark, true)
+	mz_beam.name = "mezdeck"
+	_keep("mezz", mz_beam)
+	_box(ext, Vector3(0.10, 0.20, mez_len), Vector3(bay_back - 0.06, MEZ_TOP - 0.24, bay_zc), mez_dark, false)
+	for mz_p in [bay_zc - 2.55, bay_zc + 2.55]:
+		var mz_post: = _box(ext, Vector3(0.10, MEZ_TOP - 0.34, 0.10), Vector3(MEZ_FRONT + 0.06, (MEZ_TOP - 0.34) * 0.5, float(mz_p)), mez_steel, true)
+		mz_post.name = "mezdeck"
+		_keep("mezz", mz_post)
+		_box(ext, Vector3(0.20, 0.03, 0.20), Vector3(MEZ_FRONT + 0.06, 0.245, float(mz_p)), mez_dark, false)
+	for mz_j in range(6):
+		_box(ext, Vector3(bay_back - MEZ_FRONT - 0.10, 0.08, 0.09), Vector3(mez_half, MEZ_TOP - 0.16, bay_z0 + 0.55 + float(mz_j) * 0.94), mez_steel, false)
+	# the rail along the front edge, and a rail across each end of the deck
+	for mz_r in range(6):
+		var mz_rp: = _box(ext, Vector3(0.06, 1.02, 0.06), Vector3(MEZ_FRONT + 0.06, MEZ_TOP + 0.51, bay_z0 + 0.30 + float(mz_r) * 1.06), mez_rail, true)
+		mz_rp.name = "mezrail"
+		_keep("mezz", mz_rp)
+	_box(ext, Vector3(0.08, 0.06, mez_len), Vector3(MEZ_FRONT + 0.06, MEZ_TOP + 1.00, bay_zc), mez_rail, true)
+	_box(ext, Vector3(0.06, 0.05, mez_len), Vector3(MEZ_FRONT + 0.06, MEZ_TOP + 0.54, bay_zc), mez_rail, false)
+	_box(ext, Vector3(0.05, 0.12, mez_len), Vector3(MEZ_FRONT + 0.06, MEZ_TOP + 0.08, bay_zc), mez_rail, false)
+	for mz_e in [bay_z0 + 0.14, bay_z1 - 0.14]:
+		_box(ext, Vector3(bay_back - MEZ_FRONT - 0.14, 0.06, 0.06), Vector3(mez_half, MEZ_TOP + 1.00, float(mz_e)), mez_rail, false)
+		_box(ext, Vector3(0.06, 0.06, 0.06), Vector3(bay_back - 0.10, MEZ_TOP + 0.51, float(mz_e)), mez_rail, false)
+	# the stair: steep, against the south wall, so it takes no floor out of the bay
+	var st_x1: float = MEZ_FRONT + 0.06
+	var st_n: int = 10
+	var st_dx: float = (st_x1 - MEZ_ST_X0) / float(st_n)
+	var st_dy: float = (MEZ_TOP - 0.23) / float(st_n)
+	for st_i in range(st_n):
+		var st_tr: = _box(ext, Vector3(st_dx + 0.03, 0.05, 0.80), Vector3(MEZ_ST_X0 + st_dx * (float(st_i) + 0.5), 0.23 + st_dy * (float(st_i) + 1.0) - 0.02, MEZ_ST_Z), mez_steel, true)
+		st_tr.name = "mezstair"
+		_keep("mezz", st_tr)
+	var st_len: float = sqrt(pow(st_x1 - MEZ_ST_X0, 2.0) + pow(MEZ_TOP - 0.23, 2.0))
+	var st_ang: float = atan2(MEZ_TOP - 0.23, st_x1 - MEZ_ST_X0)
+	for st_z in [MEZ_ST_Z - 0.42, MEZ_ST_Z + 0.42]:
+		var st_st: = _box(ext, Vector3(st_len, 0.16, 0.05), Vector3((MEZ_ST_X0 + st_x1) * 0.5, (0.23 + MEZ_TOP) * 0.5 - 0.09, float(st_z)), mez_dark, true)
+		st_st.rotation.z = st_ang
+	var st_hr: = _box(ext, Vector3(st_len, 0.05, 0.05), Vector3((MEZ_ST_X0 + st_x1) * 0.5, (0.23 + MEZ_TOP) * 0.5 + 0.92, MEZ_ST_Z + 0.42), mez_rail, true)
+	st_hr.rotation.z = st_ang
+	_box(ext, Vector3(0.05, 1.00, 0.05), Vector3(MEZ_ST_X0 + 0.06, 0.73, MEZ_ST_Z + 0.42), mez_rail, false)
+	_box(ext, Vector3(0.05, 1.00, 0.05), Vector3(st_x1 - 0.06, MEZ_TOP + 0.50, MEZ_ST_Z + 0.42), mez_rail, false)
+	# up there: a rug, a couch on the back wall, a crate table with two bottles, a
+	# crate to sit on, the poster, a bulb over it. Someone uses this, it is not a
+	# shelf with a rail round it.
+	_tbox(ext, Vector3(0.98, 0.012, 3.30), Vector3(79.24, MEZ_TOP + 0.008, 364.10), "paint", 1.3, Color(0.32, 0.15, 0.38), false)
+	_box(ext, Vector3(0.58, 0.30, 1.80), Vector3(79.56, MEZ_TOP + 0.15, 364.40), Color(0.34, 0.15, 0.40), true)
+	_box(ext, Vector3(0.16, 0.58, 1.80), Vector3(79.82, MEZ_TOP + 0.44, 364.40), Color(0.26, 0.11, 0.32), true)
+	for mz_c in [363.80, 364.95]:
+		_box(ext, Vector3(0.44, 0.14, 0.72), Vector3(79.50, MEZ_TOP + 0.37, float(mz_c)), Color(0.42, 0.22, 0.48), false)
+	_box(ext, Vector3(0.46, 0.24, 0.58), Vector3(78.86, MEZ_TOP + 0.12, 362.70), Color(0.40, 0.29, 0.18), true)
+	_box(ext, Vector3(0.44, 0.02, 0.56), Vector3(78.86, MEZ_TOP + 0.25, 362.70), Color(0.52, 0.40, 0.26), false)
+	for mz_b in [[-0.14, 0.10], [0.12, -0.08]]:
+		var mz_bot: = CylinderMesh.new()
+		mz_bot.top_radius = 0.035
+		mz_bot.bottom_radius = 0.045
+		mz_bot.height = 0.24
+		var mz_bm: = MeshInstance3D.new()
+		mz_bm.mesh = mz_bot
+		mz_bm.material_override = _m(Color(0.22, 0.36, 0.20))
+		mz_bm.position = Vector3(78.86 + float(mz_b[0]), MEZ_TOP + 0.37, 362.70 + float(mz_b[1]))
+		ext.add_child(mz_bm)
+	_box(ext, Vector3(0.44, 0.42, 0.44), Vector3(78.92, MEZ_TOP + 0.21, 366.05), Color(0.42, 0.31, 0.19), true)
+	_box(ext, Vector3(0.40, 0.36, 0.40), Vector3(79.02, MEZ_TOP + 0.18, 366.30), Color(0.46, 0.35, 0.22), true)
+	_box(ext, Vector3(0.03, 0.58, 0.76), Vector3(bay_back - 0.10, MEZ_TOP + 0.78, 362.30), Color(0.20, 0.05, 0.28), false)
+	_box(ext, Vector3(0.02, 0.46, 0.64), Vector3(bay_back - 0.13, MEZ_TOP + 0.78, 362.30), Color(0.72, 0.55, 0.82), false)
+	_box(ext, Vector3(0.03, 0.70, 0.03), Vector3(79.30, MEZ_UP - 0.35, 364.30), Color(0.14, 0.14, 0.15), false)
+	var mz_shade: = CylinderMesh.new()
+	mz_shade.top_radius = 0.06
+	mz_shade.bottom_radius = 0.22
+	mz_shade.height = 0.16
+	var mz_sm: = MeshInstance3D.new()
+	mz_sm.mesh = mz_shade
+	mz_sm.material_override = _texmat("metal", 1.2, Color(0.42, 0.38, 0.34))
+	mz_sm.position = Vector3(79.30, MEZ_UP - 0.78, 364.30)
+	ext.add_child(mz_sm)
+	var mz_bulb: = _box(ext, Vector3(0.10, 0.10, 0.10), Vector3(79.30, MEZ_UP - 0.90, 364.30), Color(1.0, 0.88, 0.62), false, 2.4)
+	mz_bulb.name = "mezlight"
+	var mz_light: = OmniLight3D.new()
+	mz_light.position = Vector3(79.30, MEZ_TOP + 1.10, 364.30)
+	mz_light.light_color = Color(1.0, 0.88, 0.66)
+	mz_light.light_energy = 1.5
+	mz_light.omni_range = 6.5
+	mz_light.name = "mezlight"
+	_keep("mezz", mz_light)
+	ext.add_child(mz_light)
+	var mz_under: = _box(ext, Vector3(1.10, 0.05, 0.10), Vector3(79.20, MEZ_TOP - 0.16, 364.60), Color(1.0, 0.92, 0.72), false, 0.8)
+	mz_under.name = "mezlight"
+	var mz_ulight: = OmniLight3D.new()
+	mz_ulight.position = Vector3(79.20, MEZ_TOP - 0.45, 364.60)
+	mz_ulight.light_color = Color(1.0, 0.92, 0.78)
+	mz_ulight.light_energy = 0.75
+	mz_ulight.omni_range = 3.2
+	ext.add_child(mz_ulight)
+	# two of them up there: one leaning on the rail with the bay under him
+	_gang_member(ext, Vector3(MEZ_FRONT + 0.22, MEZ_TOP, 364.90), - PI * 0.5, Color(0.24, 0.13, 0.36))
+	_gang_member(ext, Vector3(78.98, MEZ_TOP, 365.60), - PI * 0.5 + 0.55, Color(0.34, 0.2, 0.46))
 	var body_col: = Color(0.46, 0.19, 0.16)
 	# the engine, out on the floor of the bay in front of the car
 	# a stack of tyres in the corner of the bay, in front of the car's rear wheel:
@@ -823,7 +950,7 @@ func _dress_vipers(ext: Node3D, zc: float) -> void :
 		var tm: = MeshInstance3D.new()
 		tm.mesh = ty
 		tm.material_override = _m(Color(0.09, 0.09, 0.10))
-		tm.position = Vector3(77.00, 0.34 + 0.22 * float(h), bay_zc - 2.50)
+		tm.position = Vector3(77.05, 0.34 + 0.22 * float(h), bay_zc + 2.25)
 		ext.add_child(tm)
 	var hub2: = CylinderMesh.new()
 	hub2.top_radius = 0.16
@@ -832,7 +959,7 @@ func _dress_vipers(ext: Node3D, zc: float) -> void :
 	var hm2: = MeshInstance3D.new()
 	hm2.mesh = hub2
 	hm2.material_override = _m(Color(0.55, 0.55, 0.53))
-	hm2.position = Vector3(77.00, 0.58, bay_zc - 2.50)
+	hm2.position = Vector3(77.05, 0.58, bay_zc + 2.25)
 	ext.add_child(hm2)
 	# tool chest and a shelf at the back of the bay, clear of the car
 	# a dark patch under each of them: without one they float over the floor, and
@@ -856,7 +983,7 @@ func _dress_vipers(ext: Node3D, zc: float) -> void :
 	_box(ext, Vector3(0.90, 0.10, 0.10), Vector3(78.30, 0.10, zc - 1.00), rust, false)
 	_box(ext, Vector3(0.10, 1.70, 0.10), Vector3(78.30, 0.85, zc - 1.00), rust, false)
 	_box(ext, Vector3(1.40, 0.10, 0.10), Vector3(77.70, 1.62, zc - 1.00), rust, false)
-	_box(ext, Vector3(0.04, 0.52, 0.04), Vector3(77.10, 1.36, zc - 1.00), Color(0.35, 0.35, 0.36), false)
+	_box(ext, Vector3(0.04, 0.52, 0.04), Vector3(78.42, 1.36, zc - 1.00), Color(0.35, 0.35, 0.36), false)
 	# the crew is out front, standing, watching the street
 	# the pavement stands 0.14 proud and the pad 0.23: at y 0 every one of them was
 	# sunk into the ground to the ankles

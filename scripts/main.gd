@@ -497,6 +497,8 @@ func _ready() -> void :
 		await _run_walkshot()
 	elif "--vipersshot" in args:
 		await _run_vipersshot()
+	elif "--viperdev" in args:
+		await _run_viperdev()
 	elif "--startprobe" in args:
 		await _run_startprobe()
 	elif "--redprobe" in args:
@@ -2341,6 +2343,52 @@ func _run_vipersshot() -> void :
 		await _frames(3)
 		RenderingServer.force_draw(false)
 		get_viewport().get_texture().get_image().save_png("/tmp/shots4/" + String(shot[2]))
+	get_tree().quit()
+
+func _run_viperdev() -> void :
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var tries: = 0
+	while not _boot_closed and tries < 1200:
+		await _frames(1)
+		tries += 1
+	player.frozen = true
+	await _frames(30)
+	print("VDEV vipers=", places.places["vipers"])
+	if places.rooms.has("vipers"):
+		print("VDEV room=", (places.rooms["vipers"] as Node3D).global_transform)
+	for dd in places.doors:
+		if String(dd["place"]) == "vipers":
+			print("VDEV door=", dd["inside"], " ", dd["pos"], " dest=", dd["dest"])
+	var cam: = Camera3D.new()
+	cam.fov = 70.0
+	cam.far = 900.0
+	add_child(cam)
+	cam.current = true
+	var shots: = [[Vector3(184.8, 2.40, 364.0), Vector3(191.3, 2.20, 364.0), "vz_mouth.png"], 
+		[Vector3(181.0, 2.30, 358.5), Vector3(191.5, 2.60, 365.0), "vz_street.png"], 
+		[Vector3(188.62, 1.45, 363.40), Vector3(191.30, 2.60, 365.60), "vz_fA.png"], 
+		[Vector3(188.55, 1.45, 365.90), Vector3(191.20, 2.45, 361.70), "vz_fB.png"], 
+		[Vector3(190.36, 3.60, 364.80), Vector3(189.10, 0.40, 363.20), "vz_dA.png"], 
+		[Vector3(190.50, 3.75, 366.60), Vector3(190.70, 2.90, 362.10), "vz_dB.png"]]
+	for sh in shots:
+		cam.global_position = sh[0]
+		cam.look_at(sh[1], Vector3.UP)
+		await _frames(20)
+		RenderingServer.force_draw(false)
+		await _frames(2)
+		# every UI layer off on the frame that gets saved
+		if is_instance_valid(boot):
+			boot.visible = false
+		for ch in get_children():
+			if ch is CanvasLayer:
+				ch.visible = false
+		var padn: = get_node_or_null("/root/Pad")
+		if padn is CanvasLayer:
+			(padn as CanvasLayer).visible = false
+		RenderingServer.force_draw(false)
+		get_viewport().get_texture().get_image().save_png("/tmp/shots4/" + String(sh[2]))
+	print("VIPERDEV done")
 	get_tree().quit()
 
 func _ray_aabb(o: Vector3, d: Vector3, ab: AABB) -> Variant :
