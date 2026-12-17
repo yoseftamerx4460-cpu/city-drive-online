@@ -2,6 +2,7 @@
 extends Node3D
 
 const PerfClock = preload("res://scripts/perf_clock.gd")
+const Signals = preload("res://scripts/signals.gd")
 
 
 
@@ -312,6 +313,41 @@ func _update_car(i: int, _dt: float) -> void :
 	(c["mm"] as MultiMesh).set_instance_transform(c["idx"], Transform3D(b, Vector3(x, float((c["mm"] as MultiMesh).get_meta("ground_y")), z)))
 
 
+## How fast this car may still be going because of the light ahead. It looks at
+## the next crossing in the direction it is travelling and, if that light is red
+## or amber, brakes so it stops at the line rather than in the middle of the
+## junction.
+func _signal_speed(c: Dictionary, cx: float, cz: float) -> float:
+	var dir: float = float(c["dir"])
+	var axis: int = int(c["axis"])
+	var along: float = cx if axis == 0 else cz
+	var across: float = cz if axis == 0 else cx
+	var g0: float = _road_c(0)
+	var k: int = roundi((along - g0) / pitch)
+	var centre: float = g0 + float(k) * pitch
+	if dir > 0.0 and centre < along:
+		k += 1
+	elif dir < 0.0 and centre > along:
+		k -= 1
+	if k < 0 or k > GRID:
+		return 999.0
+	var other: int = roundi((across - g0) / pitch)
+	if other < 0 or other > GRID:
+		return 999.0
+	var ix: int = k if axis == 0 else other
+	var iz: int = other if axis == 0 else k
+	var lit: int = Signals.state(ix, iz, axis, Signals.now())
+	if lit == Signals.GREEN:
+		return 999.0
+	var stop: float = (g0 + float(k) * pitch) - dir * (ROAD_W * 0.5 + 0.8)
+	var dist: float = (stop - along) * dir
+	if dist < 0.0:
+		return 999.0
+	if dist < 0.6:
+		return 0.0
+	# v = sqrt(2 a d) with a comfortable 4 m/s^2, so it rolls to the line
+	return sqrt(8.0 * dist)
+
 const PED_FAR: = 150.0
 const CAR_FAR: = 320.0
 
@@ -469,6 +505,10 @@ func _process(dt: float) -> void :
 			if _body_of.has(i) and _touching_car(c, cx, cz):
 				speed = 0.0
 
+		# signals: a red or an amber at the crossing ahead is a stop, and the car
+		# brakes for the line instead of driving through it
+		if speed > 0.0:
+			speed = minf(speed, _signal_speed(c, cx, cz))
 		var lane_key: Vector3i = _lane_key(c)
 		for j in _car_lanes[lane_key]:
 			if j == i:

@@ -13,6 +13,7 @@ const Spec = preload("res://scripts/spec.gd")
 const PlacesScript = preload("res://scripts/places.gd")
 const DialogScript = preload("res://scripts/dialog.gd")
 const NpcSpeech = preload("res://scripts/npc_speech.gd")
+const Signals = preload("res://scripts/signals.gd")
 const IntroScript = preload("res://scripts/intro.gd")
 const MapScript = preload("res://scripts/map.gd")
 const Showroom = preload("res://scripts/showroom.gd")
@@ -367,6 +368,8 @@ func _ready() -> void :
 		await _run_crashtest2()
 	elif "--npctest" in args:
 		await _run_npctest()
+	elif "--lighttest" in args:
+		await _run_lighttest()
 	elif "--steershot" in args:
 		await _run_steershot()
 	elif "--feeltest" in args:
@@ -1614,6 +1617,195 @@ func _run_npctest() -> void :
 			var path: String = "/tmp/npc/greeting_%dx%d.png" % [int(vs.x), int(vs.y)]
 			get_viewport().get_texture().get_image().save_png(path)
 			print("NPCTEST shot=", path, " canvas=", vs)
+	get_tree().quit()
+
+## Do the signals actually hold the traffic? Parks the camera on one junction,
+## then watches every traffic car near it for 400 physics frames: a car inside
+## the junction box on a red or amber is a violation, and cars queued at the
+## line while it is red are the proof it works. Also grabs a red frame and a
+## green frame from the same camera.
+func _run_lighttest() -> void :
+	print("== lighttest ==")
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var tries: = 0
+	while not _boot_closed and tries < 1200:
+		await _frames(1)
+		tries += 1
+	await _frames(10)
+	var life: Node3D = null
+	for ch in city.get_children():
+		if ch.get_script() == LifeScript:
+			life = ch
+			break
+	# stand the player in the middle of the city: the traffic mesh is only drawn
+	# and only turns within CAR_FAR of the player, and this has to measure the
+	# traffic the player can actually see
+	player.global_position = Vector3(city.road_x(4) + 13.0, 0.0, city.road_x(4) + 13.0)
+	print("LIGHTTEST hero_car=", ("null" if car == null else str(car.global_position)))
+	if car != null:
+		# parked on the pavement: on the road it stops the traffic it stands next
+		# to, and the probe would be measuring its own car
+		car.global_transform = Transform3D(Basis(), Vector3(city.road_x(4) + 13.0, 0.0, city.road_x(4) + 13.0))
+	await _frames(40)
+	var fcam: = Camera3D.new()
+	fcam.far = 500.0
+	fcam.fov = 50.0
+	add_child(fcam)
+	var cx: float = city.road_x(4)
+	var cz: float = city.road_x(4)
+	fcam.global_position = Vector3(cx, 60.0, cz)
+	fcam.look_at(Vector3(cx, 0.0, cz), Vector3.UP)
+	fcam.current = true
+	await _frames(6)
+	DirAccess.make_dir_recursive_absolute("/tmp/lights")
+	var entered_on_red: int = 0
+	var queued_on_red: int = 0
+	var crossings_on_green: int = 0
+	var stuck_inside: int = 0
+	var inside: Dictionary = {}
+	var last_pos: Dictionary = {}
+	var last_axis: Dictionary = {}
+	var turned_cars: int = 0
+	var turned_on_red: int = 0
+	var saw_red: bool = false
+	var saw_green: bool = false
+	var shot_red: bool = false
+	var shot_green: bool = false
+	var last_pf: int = -1
+	var stuck_now: int = 0
+	var moved_cars: int = 0
+	var e0: int = 0
+	var s0: int = 0
+	var q0: int = 0
+	var g0: int = 0
+	var t0: int = 0
+	var r0: int = 0
+	for f in range(500):
+		await get_tree().physics_frame
+		var pf: int = Engine.get_physics_frames()
+		if pf == last_pf:
+			continue
+		last_pf = pf
+		var t: float = Signals.now()
+		# the sim runs at the render rate, so a read can land between two sim
+		# steps: nothing moved, and that frame would read as a whole traffic jam
+		if moved_cars == 0:
+			entered_on_red = e0
+			stuck_inside = s0
+			queued_on_red = q0
+			crossings_on_green = g0
+			turned_cars = t0
+			turned_on_red = r0
+		stuck_now = 0
+		moved_cars = 0
+		e0 = entered_on_red
+		s0 = stuck_inside
+		q0 = queued_on_red
+		g0 = crossings_on_green
+		t0 = turned_cars
+		r0 = turned_on_red
+		for i in range(life.cars.size()):
+			var c: Dictionary = life.cars[i]
+			var axis: int = int(c["axis"])
+			var px: float = float(c["pos"]) if axis == 0 else float(c["line"]) + float(c["lane"])
+			var pz: float = float(c["line"]) + float(c["lane"]) if axis == 0 else float(c["pos"])
+			var ni: int = roundi((px + city.half - 8.0) / 120.0)
+			var nj: int = roundi((pz + city.half - 8.0) / 120.0)
+			if ni < 0 or ni > 8 or nj < 0 or nj > 8:
+				continue
+			var gx: float = city.road_x(ni)
+			var gz: float = city.road_x(nj)
+			var lit: int = Signals.state(ni, nj, axis, t)
+			if lit == Signals.RED:
+				saw_red = true
+			elif lit == Signals.GREEN:
+				saw_green = true
+			var dx: float = absf(px - gx)
+			var dz: float = absf(pz - gz)
+			var boxed: bool = dx < 4.0 and dz < 4.0
+			# a turn puts the car on the cross road inside the junction, so the
+			# frame of the turn says nothing about entering or standing still.
+			# What the turn does have to pass is its own light: a car may only
+			# turn off a green, never off a red.
+			var turned: bool = false
+			if last_axis.has(i) and int(last_axis[i]) != axis:
+				turned = true
+				turned_cars += 1
+				var was: int = Signals.state(ni, nj, int(last_axis[i]), t)
+				if was != Signals.GREEN:
+					turned_on_red += 1
+				# the car is in the junction by definition; the teleport is not an entry
+				inside[i] = true
+				last_pos[i] = float(c["pos"])
+			last_axis[i] = axis
+			if not turned:
+				# what matters is entering the crossing on red. A car already inside
+				# when the light changes is clearing the junction, which is what the
+				# all-red second is for.
+				# the light at the start of the step is the one the car acted on: a
+				# car that crossed while it was still amber has committed, and the
+				# probe's step is coarse enough to land on the flip
+				if boxed and not bool(inside.get(i, false)) and lit == Signals.RED and Signals.state(ni, nj, axis, t - 0.2) == Signals.RED:
+					entered_on_red += 1
+				inside[i] = boxed
+				var moved: float = 0.0
+				if last_pos.has(i):
+					moved = absf(float(c["pos"]) - float(last_pos[i]))
+				last_pos[i] = float(c["pos"])
+				# a car that came to a stop inside the box is a jam, and a jam is the
+				# other way a signal looks broken
+				if moved > 0.02:
+					moved_cars += 1
+				if boxed and lit == Signals.RED and Signals.state(ni, nj, axis, t - 0.2) == Signals.RED and moved < 0.02:
+					stuck_inside += 1
+					stuck_now += 1
+
+			if lit != Signals.GREEN:
+				var along: float = (px - gx) if axis == 0 else (pz - gz)
+				var across: float = dz if axis == 0 else dx
+				var behind: float = - along * float(c["dir"])
+				if behind > 0.0 and behind < 14.0 and across < 4.0:
+					queued_on_red += 1
+			elif boxed:
+				crossings_on_green += 1
+			# The shot: the camera goes behind the car that is reading the light, so
+			# the frame holds the car, the queue and the head it is obeying.
+			if not shot_red or not shot_green:
+				var along2: float = (px - gx) if axis == 0 else (pz - gz)
+				var across2: float = dz if axis == 0 else dx
+				if across2 > 4.0:
+					continue
+				var behind2: float = - along2 * float(c["dir"])
+				var want: bool = false
+				if not shot_red and lit != Signals.GREEN and behind2 > 5.0 and behind2 < 17.0:
+					want = true
+				if not want and shot_red and not shot_green and lit == Signals.GREEN and absf(along2) < 7.0:
+					want = true
+				if not want:
+					continue
+				var back: Vector3 = Vector3(float(c["dir"]), 0.0, 0.0) if axis == 0 else Vector3(0.0, 0.0, float(c["dir"]))
+				var side: Vector3 = Vector3(0.0, 0.0, 1.0) if axis == 0 else Vector3(1.0, 0.0, 0.0)
+				# the player has to be standing near the shot or the traffic mesh
+				# culls it, but far enough back not to block the crossing
+				player.global_position = Vector3(px, 0.0, pz) - back * 45.0 + side * 22.0
+				await _frames(8)
+				fcam.global_position = Vector3(px, 0.0, pz) - back * 8.5 + side * 2.6 + Vector3(0.0, 2.4, 0.0)
+				fcam.look_at(Vector3(gx, 3.6, gz), Vector3.UP)
+				await _frames(3)
+				await RenderingServer.frame_post_draw
+				if not shot_red:
+					shot_red = true
+					get_viewport().get_texture().get_image().save_png("/tmp/lights/red.png")
+					print("LIGHTTEST red shot: car axis=", axis, " lit=", lit, " behind=", snappedf(behind2, 0.1), " at junction ", ni, ",", nj)
+				elif not shot_green:
+					shot_green = true
+					get_viewport().get_texture().get_image().save_png("/tmp/lights/green.png")
+					print("LIGHTTEST green shot: car axis=", axis, " lit=", lit, " at junction ", ni, ",", nj)
+				break
+	print("LIGHTTEST saw_red=", saw_red, " saw_green=", saw_green, " entered_on_red=", entered_on_red, " stopped_inside_on_red=", stuck_inside, " turned=", turned_cars, " turned_on_red=", turned_on_red, " car_frames_queued_on_red=", queued_on_red, " car_frames_inside_on_green=", crossings_on_green)
+	var ok: bool = entered_on_red == 0 and stuck_inside == 0 and turned_on_red == 0 and queued_on_red > 0 and crossings_on_green > 0 and saw_red and saw_green
+	print("LIGHTTEST => ", ("PASS the traffic obeys the signals" if ok else "FAIL"))
 	get_tree().quit()
 
 func _run_steershot() -> void :

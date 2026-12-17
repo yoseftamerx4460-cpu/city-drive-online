@@ -1,4 +1,6 @@
 extends Node3D
+
+const Signals = preload("res://scripts/signals.gd")
 const MeshFlat = preload("res://scripts/meshflat.gd")
 
 const Blob = preload("res://scripts/blob.gd")
@@ -122,6 +124,7 @@ func build(seed_value: int) -> void :
 	_step("parked_cars", _parked_cars)
 	_step("sidewalks", _sidewalks)
 	_step("props", _street_props)
+	_step("signals", _signals)
 	_step("shadows", _shadows)
 	_step("commit", _commit)
 	_step("coarse_far", build_coarse_far)
@@ -1475,6 +1478,85 @@ func _parked_cars() -> void :
 		var rec: Dictionary = b[4]
 		rec["cs"] = cs
 
+## Traffic signals at every crossing. The masts are ordinary city geometry, so
+## they merge into the city mesh and cost nothing; the lamps are one MultiMesh
+## whose instance colours are rewritten when the phase changes, so every signal
+## in the city is a single draw call.
+var signal_lamps: Array = []
+var _signal_mm: MultiMesh = null
+var _signal_tick: int = - 1
+
+func _signals() -> void :
+	var h: float = ROAD_W * 0.5
+	# A head is a dark housing with three lenses in it, one per aspect, and it
+	# faces the traffic that has to obey it. Two heads per arm: the arm hangs
+	# over the near approach, and the far approach needs its own light facing
+	# the other way, or half the traffic at the crossing has nothing to read.
+	var lens_mesh: = BoxMesh.new()
+	lens_mesh.size = Vector3(0.28, 0.28, 0.28)
+	var lens_mat: = StandardMaterial3D.new()
+	# unshaded: a lamp is a light source, not a surface the sun shades
+	lens_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lens_mat.vertex_color_use_as_albedo = true
+	lens_mesh.material = lens_mat
+	for i in range(GRID + 1):
+		for j in range(GRID + 1):
+			var cx: float = road_x(i)
+			var cz: float = road_x(j)
+			var pole: Vector3 = Vector3(cx - h - 1.2, 0.0, cz - h - 1.2)
+			add_box("metal", pole + Vector3(0.0, 2.6, 0.0), Vector3(0.16, 5.2, 0.16), 2.0, true)
+			# arm along x, hung over the z road
+			add_box("metal", Vector3(pole.x + (h + 1.2) * 0.5, 5.0, pole.z), Vector3(h + 1.2, 0.12, 0.12), 2.0, true)
+			# arm along z, hung over the x road
+			add_box("metal", Vector3(pole.x, 5.0, pole.z + (h + 1.2) * 0.5), Vector3(0.12, 0.12, h + 1.2), 2.0, true)
+			# axis 0 is the road running along x, so its head hangs over that road
+			# and faces along x: one looking back up the road for the traffic coming
+			# from -x, one at the pole facing the traffic coming the other way.
+			_head(Vector3(pole.x, 4.42, cz), 0, 0.0, i, j)
+			_head(Vector3(pole.x, 4.42, pole.z + 0.8), 0, 1.0, i, j)
+			# axis 1 runs along z
+			_head(Vector3(cx, 4.42, pole.z), 1, 0.0, i, j)
+			_head(Vector3(pole.x + 0.8, 4.42, pole.z), 1, 1.0, i, j)
+	_signal_mm = MultiMesh.new()
+	_signal_mm.transform_format = MultiMesh.TRANSFORM_3D
+	_signal_mm.use_colors = true
+	_signal_mm.mesh = lens_mesh
+	_signal_mm.instance_count = signal_lamps.size()
+	for k in range(signal_lamps.size()):
+		_signal_mm.set_instance_transform(k, Transform3D(Basis(), signal_lamps[k]["pos"] as Vector3))
+		_signal_mm.set_instance_color(k, Signals.dark(Signals.RED))
+	var mmi: = MultiMeshInstance3D.new()
+	mmi.name = "TrafficSignals"
+	mmi.multimesh = _signal_mm
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
+	_update_signals()
+
+## One head: housing plus its three lenses. `back` is which way the lenses look
+## (0 = the -x / -z face, 1 = the +x / +z face). axis 0 heads face along z.
+func _head(at: Vector3, axis: int, back: float, ix: int, iz: int) -> void :
+	var facing: Vector3 = Vector3(1.0, 0.0, 0.0) if axis == 0 else Vector3(0.0, 0.0, 1.0)
+	if back < 0.5:
+		facing = - facing
+	add_box("detail", at, Vector3(0.42, 1.10, 0.42), 2.0, true, Color(0.11, 0.11, 0.12))
+	# red on top, amber, then green, the way a vertical head reads
+	for lens in range(3):
+		var y: float = at.y + 0.34 - float(lens) * 0.34
+		var pos: Vector3 = Vector3(at.x, y, at.z) + facing * 0.19
+		signal_lamps.append({"pos": pos, "axis": axis, "ix": ix, "iz": iz, "lens": lens})
+
+## Rewrites the lens colours. Twice a second is enough: the fastest change in
+## the cycle is a three second amber.
+func _update_signals() -> void :
+	if _signal_mm == null or signal_lamps.is_empty():
+		return
+	var t: float = Signals.now()
+	for k in range(signal_lamps.size()):
+		var l: Dictionary = signal_lamps[k]
+		var lit: int = Signals.state(int(l["ix"]), int(l["iz"]), int(l["axis"]), t)
+		var lens: int = int(l["lens"])
+		_signal_mm.set_instance_color(k, Signals.colour(lens) if lens == lit else Signals.dark(lens))
+
 func _commit() -> void :
 
 	var no_shadow: = ["asphalt", "sidewalk", "paint", "water", "detail", "grass", "paving", "metal"]
@@ -1640,6 +1722,11 @@ func paint_map(img: Image, tex_size: int) -> void :
 
 # --- near-ring LOD: kit buildings inside LOD_NEAR, the box version outside ---------
 func _process(_dt: float) -> void :
+	# the signals run on their own clock whether or not the LOD work is active
+	var tick: int = int(Signals.now() * 2.0)
+	if tick != _signal_tick:
+		_signal_tick = tick
+		_update_signals()
 	if lod_player == null or not lod_enabled:
 		return
 	var p: Vector3 = lod_player.global_position
