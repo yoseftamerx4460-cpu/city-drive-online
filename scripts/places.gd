@@ -500,8 +500,8 @@ func _dress_vipers(ext: Node3D, zc: float) -> void :
 	var pale: = Color(0.72, 0.55, 0.82)
 	# the mezzanine: the rear of the hall only goes up, so the street elevation
 	# the road already has stays exactly as it is
-	var MEZ_TOP: float = 2.60
-	var MEZ_FRONT: float = 78.42
+	var MEZ_TOP: float = 2.35
+	var MEZ_FRONT: float = 78.46
 	var MEZ_UP: float = 4.60
 	var MEZ_ST_X0: float = 76.95
 	var MEZ_ST_Z: float = 361.52
@@ -621,18 +621,25 @@ func _dress_vipers(ext: Node3D, zc: float) -> void :
 	# building, and a concrete floor a step up from the pavement
 	for wz in [bay_z0, bay_z1]:
 		_box(ext, Vector3(bay_back - bay_mouth, 2.80, 0.18), Vector3(bay_mid, 1.40, wz), Color(0.50, 0.45, 0.41), true)
-	_box(ext, Vector3(bay_back - 76.90, MEZ_UP - 2.80, 0.18), Vector3((76.90 + bay_back) * 0.5, (MEZ_UP + 2.80) * 0.5, bay_z0), Color(0.50, 0.45, 0.41), true)
-	_box(ext, Vector3(bay_back - 78.42, MEZ_UP - 2.80, 0.18), Vector3((78.42 + bay_back) * 0.5, (MEZ_UP + 2.80) * 0.5, bay_z1), Color(0.50, 0.45, 0.41), true)
-	_box(ext, Vector3(78.42 - bay_mouth, 0.16, bay_z1 - 362.00), Vector3((bay_mouth + 78.42) * 0.5, 2.80, (362.00 + bay_z1) * 0.5), Color(0.20, 0.19, 0.20), true)
+	_box(ext, Vector3(bay_back - 76.90, 4.52 - 2.80, 0.18), Vector3((76.90 + bay_back) * 0.5, (4.52 + 2.80) * 0.5, bay_z0), Color(0.50, 0.45, 0.41), true)
+	_box(ext, Vector3(bay_back - 77.10, 4.52 - 2.80, 0.18), Vector3((77.10 + bay_back) * 0.5, (4.52 + 2.80) * 0.5, bay_z1), Color(0.50, 0.45, 0.41), true)
+	_box(ext, Vector3(77.10 - bay_mouth, 0.16, bay_z1 - 362.00), Vector3((bay_mouth + 77.10) * 0.5, 2.80, (362.00 + bay_z1) * 0.5), Color(0.20, 0.19, 0.20), true)
 	_box(ext, Vector3(76.90 - bay_mouth, 0.16, 1.00), Vector3((bay_mouth + 76.90) * 0.5, 2.80, 361.50), Color(0.20, 0.19, 0.20), true)
 	# the raised rear roof and the stairwell roof over it
-	_box(ext, Vector3(bay_back - 78.42, 0.16, 6.20), Vector3((78.42 + bay_back) * 0.5, MEZ_UP + 0.08, bay_zc), Color(0.24, 0.23, 0.24), true)
-	_box(ext, Vector3(78.42 - 76.90, 0.16, 1.00), Vector3((76.90 + 78.42) * 0.5, MEZ_UP + 0.08, 361.50), Color(0.24, 0.23, 0.24), true)
+	var mez_slope: float = atan2(MEZ_UP - 4.30, bay_back - 77.10)
+	var mez_rl: float = sqrt(pow(bay_back - 77.10, 2.0) + pow(MEZ_UP - 4.30, 2.0))
+	var mez_roof: = _box(ext, Vector3(mez_rl, 0.16, 6.20), Vector3((77.10 + bay_back) * 0.5, (4.30 + MEZ_UP) * 0.5 - 0.08, bay_zc), Color(0.24, 0.23, 0.24), true)
+	mez_roof.rotation.z = mez_slope
+	mez_roof.name = "mezroof"
+	_box(ext, Vector3(77.10 - 76.90, 0.16, 1.00), Vector3((76.90 + 77.10) * 0.5, MEZ_UP + 0.08, 361.50), Color(0.24, 0.23, 0.24), true)
 	# the step face over the low ceiling: from the floor this is the change in
 	# height, and it is the only place the roof reads as stepped
-	_box(ext, Vector3(78.42 - 76.90, MEZ_UP - 2.88, 0.12), Vector3((76.90 + 78.42) * 0.5, (MEZ_UP + 2.88) * 0.5, 362.00), Color(0.44, 0.40, 0.36), true)
+	_box(ext, Vector3(77.10 - 76.90, MEZ_UP - 2.88, 0.12), Vector3((76.90 + 77.10) * 0.5, (MEZ_UP + 2.88) * 0.5, 362.00), Color(0.44, 0.40, 0.36), true)
 	# and the face of the step over the low ceiling, all the way across
-	_box(ext, Vector3(0.12, MEZ_UP - 2.88, bay_z1 - 362.00), Vector3(78.42, (MEZ_UP + 2.88) * 0.5, (362.00 + bay_z1) * 0.5), Color(0.44, 0.40, 0.36), true)
+	# the face of the extension: dark fascia returning down to meet the canopy,
+	# with a pale coping line along the top so it reads as built, not broken
+	_box(ext, Vector3(0.16, 4.30 - 3.54, bay_z1 - bay_z0), Vector3(77.10, (4.30 + 3.54) * 0.5, bay_zc), Color(0.13, 0.13, 0.14), true)
+	_box(ext, Vector3(0.40, 0.09, bay_z1 - bay_z0 + 0.20), Vector3(77.10, 4.34, bay_zc), Color(0.68, 0.65, 0.60), false)
 	# the back wall is a wall, not a lightbox: warm painted concrete with a dark
 	# dado band along the bottom and a pale line where the two paints meet
 	_tbox(ext, Vector3(0.12, 2.80, 6.20), Vector3(bay_back, 1.40, bay_zc), "mg:Concrete", 1.5, Color(0.62, 0.55, 0.45), true)
