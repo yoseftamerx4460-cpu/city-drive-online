@@ -512,7 +512,7 @@ func _dress_vipers(ext: Node3D, zc: float) -> void :
 		for i in range(10):
 			_box(ext, Vector3(0.15, 0.05, panel), Vector3(79.46, 0.14 + i * 0.26, zc2), deep, false)
 	_box(ext, Vector3(0.32, 0.34, gap * 2.0 + 0.3), Vector3(79.42, 2.86, zc), deep, false)
-	_box(ext, Vector3(0.18, 0.16, 13.2), Vector3(79.42, 2.70, zc), deep, false)
+	_box(ext, Vector3(0.18, 0.16, 5.7), Vector3(79.42, 2.70, zc - 3.75), deep, false)
 	_box(ext, Vector3(0.16, 0.22, 13.2), Vector3(79.40, 0.11, zc), Color(0.3, 0.28, 0.3), false)
 	# name on the wall, and the rival's name struck out next to it
 	# the name goes on a cream plate with real contrast. Pale lilac on purple was
@@ -692,7 +692,7 @@ func _dress_vipers(ext: Node3D, zc: float) -> void :
 	oil_c.scale = Vector3(1.6, 1.0, 1.0)
 	oil_c.name = "baypad"
 	_keep("pad", oil_c)
-	for padz in [bay_zc - 1.20, bay_zc + 1.20]:
+	for padz in [bay_zc - 0.85, bay_zc + 0.85]:
 		var gline: = _box(ext, Vector3(2.66, 0.011, 0.11), Vector3(78.28, 0.2455, float(padz)), Color(0.46, 0.45, 0.41), false)
 		gline.name = "baypad"
 		_keep("pad", gline)
@@ -791,7 +791,7 @@ func _dress_vipers(ext: Node3D, zc: float) -> void :
 		var ay: float = float(a[2])
 		# the shadow the arm throws on the pad, kept below the painted line so the
 		# two never share a surface and fight over the pixels
-		var arm_sh: = _box(ext, Vector3(0.98, 0.006, 0.18), Vector3(ax, 0.2350, az), Color(0.14, 0.13, 0.12), false)
+		var arm_sh: = _box(ext, Vector3(1.08, 0.005, 0.24), Vector3(ax, 0.2345, az), Color(0.11, 0.10, 0.09), false)
 		arm_sh.rotation.y = ay
 		arm_sh.name = "baylift"
 		_keep("lift", arm_sh)
