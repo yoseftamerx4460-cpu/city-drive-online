@@ -19,6 +19,11 @@ const TOKEN: String = "ab5bbacd3d6b9d546412fd293a59a64654e1329510d396eb"
 const SERVER_BUDGET_MS: int = 1500
 const TIMEOUT: float = 2.5
 
+## Offline is the whole game on its own: scripted lines, two buttons, no network
+## call at all. Online asks the endpoint for the line and the two buttons. The
+## caller does not branch on this; it calls ask() either way.
+var online: bool = false
+
 var _http: HTTPRequest
 var _pending: Callable = Callable()
 var _ctx: Dictionary = {}
@@ -33,10 +38,16 @@ func _ready() -> void :
 ## {ok, line, choices, pay, npc, source, limited}.
 func ask(player_id: String, npc_id: String, message: String, history: Array, 
 		pay: int, pay_min: int, pay_max: int, persona: Dictionary, on_done: Callable) -> void :
+	if not online:
+		# deferred so the caller sees the same shape as an online answer: the
+		# reply never arrives inside the call itself
+		var local: Dictionary = _scripted(npc_id, pay, message)
+		on_done.call_deferred(local)
+		return
 	if _pending.is_valid():
 		# one call at a time: the second one takes the scripted line rather than
 		# queueing behind a slow server
-		on_done.call(_scripted(npc_id, pay))
+		on_done.call(_scripted(npc_id, pay, message))
 		return
 	_ctx = {"npc": npc_id, "pay": pay}
 	_pending = on_done
@@ -57,28 +68,30 @@ func ask(player_id: String, npc_id: String, message: String, history: Array,
 		body["persona"] = persona
 	var err: int = _http.request(ENDPOINT, ["Content-Type: application/json"], HTTPClient.METHOD_POST, JSON.stringify(body))
 	if err != OK:
-		_finish(_scripted(npc_id, pay))
+		_finish(_scripted(npc_id, pay, message))
 
 func _on_done(_result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void :
 	var npc: String = String(_ctx.get("npc", ""))
 	var pay: int = int(_ctx.get("pay", 0))
 	if code != 200:
-		_finish(_scripted(npc, pay))
+		_finish(_scripted(npc, pay, ""))
 		return
 	var data: Variant = JSON.parse_string(body.get_string_from_utf8())
 	if typeof(data) != TYPE_DICTIONARY:
-		_finish(_scripted(npc, pay))
+		_finish(_scripted(npc, pay, ""))
 		return
 	var d: Dictionary = data
 	var line: String = String(d.get("line", "")).strip_edges()
 	if line.is_empty():
-		_finish(_scripted(npc, pay))
+		_finish(_scripted(npc, pay, ""))
 		return
 	var choices: Array = []
 	for c in d.get("choices", []):
 		choices.append(String(c))
 	if choices.size() < 2:
-		choices = _default_choices(npc)
+		# the endpoint sent a line but not two buttons: the scripted pair is the
+		# same pair the offline path offers, so the bot looks the same either way
+		choices = _scripted(npc, pay, "")["choices"]
 	_finish({"ok": true, "line": line, "choices": choices, "pay": int(d.get("pay", pay)), 
 		"npc": String(d.get("npc", npc)), "source": String(d.get("source", "model")), 
 		"limited": bool(d.get("limited", false))})
@@ -89,28 +102,57 @@ func _finish(reply: Dictionary) -> void :
 	if done.is_valid():
 		done.call(reply)
 
-## The same call, answered by the game. This is what plays with no network.
-func _scripted(npc_id: String, pay: int) -> Dictionary :
-	var line: String = SCRIPT_LINES.get(npc_id, SCRIPT_LINES["default"]) as String
-	return {"ok": true, "line": line, "choices": _default_choices(npc_id), "pay": pay, 
-		"npc": npc_id, "source": "script", "limited": false}
+## The same call, answered by the game. No network, no waiting.
+##
+## The tree is keyed by the label the player pressed: his own words come back as
+## the message, so the next line is the node with that label. A message that
+## matches nothing starts at the root, which is also what the first call gets.
+func _scripted(npc_id: String, pay: int, message: String) -> Dictionary :
+	var tree: Dictionary = SCRIPT_TREES.get(npc_id, SCRIPT_TREES["default"]) as Dictionary
+	var node: Dictionary = tree.get(message, tree["root"]) as Dictionary
+	return {"ok": true, "line": String(node["line"]), "choices": node["choices"].duplicate(), 
+		"pay": pay, "npc": npc_id, "source": "script", "limited": false}
 
-func _default_choices(npc_id: String) -> Array :
-	var pair: Array = SCRIPT_CHOICES.get(npc_id, SCRIPT_CHOICES["default"])
-	return [String(pair[0]), String(pair[1])]
-
-## Kept short on purpose: a bot says one thing and offers two ways to answer.
-const SCRIPT_LINES: Dictionary = {
-	"default": "إيه اللي جابك هنا؟ عندي شغل ومش فاضي.", 
-	"garage": "الورشة شغالة، بس مش كل يوم فيه شغل. عايز تشتغل؟", 
-	"restaurant": "المطعم بيفتح بالليل. لو عايز شغل، الكلام هنا.", 
-	"shop": "عندي اللي محتاجه، بس الكلام بفلوس.", 
-	"boss": "أنا باديك فرصة، متضيعش.", 
-}
-const SCRIPT_CHOICES: Dictionary = {
-	"default": ["عايز أشتغل", "مش دلوقتي"], 
-	"garage": ["وريني الشغل", "أنا ماشي"], 
-	"restaurant": ["محتاج شغل", "أشوف بعدين"], 
-	"shop": ["عايز أشتري", "بس بشوف"], 
-	"boss": ["أنا جاهز", "مش جاهز"], 
+## One node per turn: a line and the two ways to answer it.
+const SCRIPT_TREES: Dictionary = {
+	"default": {
+		"root": {"line": "إيه اللي جابك هنا؟ عندي شغل ومش فاضي.", 
+			"choices": ["عايز أشتغل", "مش دلوقتي"]}, 
+		"عايز أشتغل": {"line": "الشغل مش ببلاش، وريني انت بتعرف تعمل إيه.", 
+			"choices": ["أنا سايق شاطر", "أسأل غيرك"]}, 
+		"مش دلوقتي": {"line": "خلاص، الباب مفتوح لما تحب.", 
+			"choices": ["هعدي تاني", "سلام"]}, 
+	}, 
+	"garage": {
+		"root": {"line": "الورشة شغالة، بس مش كل يوم فيه شغل. عايز تشتغل؟", 
+			"choices": ["عايز أشتغل", "بس بسأل"]}, 
+		"عايز أشتغل": {"line": "الشغل عندي عربيات وقطع. تجيبها ولا تصلحها؟", 
+			"choices": ["أنا بجيب", "أنا بصلح"]}, 
+		"بس بسأل": {"line": "اسأل براحتك، بس متعطلش العمال.", 
+			"choices": ["تمام", "ماشي"]}, 
+	}, 
+	"restaurant": {
+		"root": {"line": "المطعم بيفتح بالليل. لو عايز شغل، الكلام هنا.", 
+			"choices": ["محتاج شغل", "جاي أكل بس"]}, 
+		"محتاج شغل": {"line": "الشغل في المطبخ ولا في التوصيل؟", 
+			"choices": ["المطبخ", "التوصيل"]}, 
+		"جاي أكل بس": {"line": "اتفضل، اقعد وأنا أجيلك.", 
+			"choices": ["شكراً", "استنى"]}, 
+	}, 
+	"shop": {
+		"root": {"line": "عندي اللي محتاجه، بس الكلام بفلوس.", 
+			"choices": ["عايز أشتري", "بس بشوف"]}, 
+		"عايز أشتري": {"line": "قول عايز إيه بالظبط وأنا أقولك السعر.", 
+			"choices": ["حاجة رخيصة", "حاجة نضيفة"]}, 
+		"بس بشوف": {"line": "شوف براحتك، بس متلمسش.", 
+			"choices": ["تمام", "ماشي"]}, 
+	}, 
+	"boss": {
+		"root": {"line": "أنا باديك فرصة، متضيعش.", 
+			"choices": ["أنا جاهز", "مش جاهز"]}, 
+		"أنا جاهز": {"line": "كويس. هتشتغل مع الناس اللي تحت، وكل واحد له مكانه.", 
+			"choices": ["فهمت", "ومين معايا؟"]}, 
+		"مش جاهز": {"line": "متجيش تاني غير لما تكون جاهز.", 
+			"choices": ["هفكر", "سلام"]}, 
+	}, 
 }
