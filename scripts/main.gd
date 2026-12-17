@@ -369,6 +369,8 @@ func _ready() -> void :
 		await _run_accountshot()
 	elif "--charshot" in args:
 		await _run_charshot()
+	elif "--accountmock" in args:
+		await _run_accountmock()
 	elif "--gangtour" in args:
 		await _run_gangtour()
 	elif "--roomregress" in args:
@@ -759,6 +761,31 @@ func _run_accountshot() -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("/tmp/acct/login.png")
 	print("ACCTSHOT saved")
+	get_tree().quit()
+
+## Proves the account and character calls against a local mock server, both the
+## accepted path and a refusal, so the screen is not shipped on a code reading.
+func _run_accountmock() -> void:
+	var tries: = 0
+	while not _boot_closed and tries < 1200:
+		await _frames(1)
+		tries += 1
+	boot.visible = false
+	print("MOCK base=", account_net.base)
+	account_net.signup("mocksignup", "secret123", func(r: Dictionary) -> void :
+		print("MOCK signup ok=", r.get("ok"), " got_token=", String(r.get("token", "")) != "", " code=", r.get("code"), " error=", r.get("error")))
+	await _frames(45)
+	character_screen.show_now()
+	character_screen._select(1)
+	await _frames(4)
+	character_screen.closed.connect(func(ok: bool) -> void :
+		print("MOCK confirm closed ok=", ok, " stored_character=", account_net.character))
+	character_screen._confirm()
+	await _frames(45)
+	account_net.set_character("bad slug!", func(r: Dictionary) -> void :
+		print("MOCK refusal ok=", r.get("ok"), " code=", r.get("code"), " error=", r.get("error")))
+	await _frames(45)
+	print("MOCK end")
 	get_tree().quit()
 
 func _run_charshot() -> void:
