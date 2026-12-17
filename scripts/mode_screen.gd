@@ -14,6 +14,9 @@ var _picked: String = ""
 
 func _ready() -> void :
 	layer = 19
+	# hidden until something asks for it: a screen that starts visible sits on top
+	# of every probe run and every frame taken from them
+	visible = false
 	_font = load("res://assets/fonts/NotoSansArabic-Regular.ttf")
 	_root = Control.new()
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

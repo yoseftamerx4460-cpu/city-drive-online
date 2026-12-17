@@ -587,85 +587,102 @@ func _dress_vipers(ext: Node3D, zc: float) -> void :
 	_box(ext, Vector3(0.5, 0.08, 0.5), Vector3(78.2, 0.45, zc - 3.1), Color(0.7, 0.7, 0.72), false)
 	_box(ext, Vector3(0.5, 0.5, 0.06), Vector3(78.2, 0.7, zc - 3.35), Color(0.7, 0.7, 0.72), false)
 	# --- the workshop: this is where work happens, so the street has to say so
-	# before anyone walks up to it. A car up on stands with its engine out on the
-	# ground, tyres stacked against the wall, a tool chest, an engine hoist, and
-	# the trade named in Arabic under the crew's tag.
+	# before anyone walks up to it. A lean-to bay in front of the frontage, open to
+	# the road, with a car inside it being worked on and the trade named in Arabic
+	# on the fascia.
 	var steel: = Color(0.30, 0.32, 0.34)
 	var rust: = Color(0.52, 0.33, 0.20)
 	var amber: = Color(0.95, 0.68, 0.18)
-	# the shutter is up: a dark mouth with the workshop light in it, so the front
-	# is open for business instead of shut
-	_box(ext, Vector3(0.10, 2.45, 5.9), Vector3(79.40, 1.23, zc + 3.75), Color(0.07, 0.07, 0.08), false)
-	# the light is inside the bay, not on the frontage: the lit band sits behind
-	# the dark frame, with a car on the floor of the bay between them
-	_box(ext, Vector3(0.05, 1.90, 5.4), Vector3(79.62, 1.10, zc + 3.75), Color(1.0, 0.82, 0.52), false, 0.30)
-	_box(ext, Vector3(0.60, 0.50, 3.60), Vector3(79.90, 0.62, zc + 3.60), Color(0.10, 0.09, 0.10), false)
-	_box(ext, Vector3(0.52, 0.34, 1.70), Vector3(79.90, 0.96, zc + 3.60), Color(0.09, 0.09, 0.10), false)
-	_box(ext, Vector3(0.12, 0.14, 6.1), Vector3(79.33, 2.50, zc + 3.75), steel, false)
-	for jamb in [zc + 0.85, zc + 6.65]:
-		_box(ext, Vector3(0.16, 2.50, 0.14), Vector3(79.34, 1.25, float(jamb)), steel, false)
-	# the trade, in Arabic, on its own plate under the name
-	_box(ext, Vector3(0.08, 0.62, 3.6), Vector3(79.36, 2.92, zc + 3.75), Color(0.12, 0.11, 0.12), false)
-	_text3d(ext, "ورشة وكهرباء سيارات", Vector3(79.30, 2.92, zc + 3.75), -90.0, 54, amber)
-	# a car up on axle stands, engine out and standing on the floor beside it
-	var job: = Node3D.new()
-	job.position = Vector3(75.4, 0.0, zc + 3.2)
-	job.rotation.y = 0.14
-	ext.add_child(job)
-	var shell: = Color(0.62, 0.62, 0.60)
-	_box(job, Vector3(1.84, 0.46, 4.10), Vector3(0, 1.14, 0), shell, true)
-	_box(job, Vector3(1.70, 0.44, 1.70), Vector3(0, 1.48, 0.15), shell, true)
-	_box(job, Vector3(1.56, 0.30, 1.56), Vector3(0, 1.52, 0.15), Color(0.10, 0.12, 0.15), false)
-	# wheels still on the hubs and clear of the ground: that is what says the car
-	# is up on stands rather than parked on a table
-	for wx in [ - 0.92, 0.92]:
-		for wz in [ - 1.42, 1.42]:
-			var jw: = CylinderMesh.new()
-			jw.top_radius = 0.34
-			jw.bottom_radius = 0.34
-			jw.height = 0.22
-			var jm: = MeshInstance3D.new()
-			jm.mesh = jw
-			jm.material_override = _m(Color(0.08, 0.08, 0.09))
-			jm.rotation.z = PI * 0.5
-			jm.position = Vector3(float(wx), 0.72, float(wz))
-			job.add_child(jm)
-	# a trolley jack under the front axle, handle up
-	_box(job, Vector3(0.34, 0.22, 0.60), Vector3(0.0, 0.11, -1.30), Color(0.70, 0.10, 0.08), true)
-	_box(job, Vector3(0.05, 0.05, 0.90), Vector3(0.0, 0.22, -0.60), Color(0.35, 0.35, 0.36), false)
-	# the engine bay, open: a dark hole where the bonnet was
-	_box(job, Vector3(1.60, 0.10, 1.10), Vector3(0, 1.10, -1.42), Color(0.07, 0.07, 0.08), false)
-	for sx in [ - 0.80, 0.80]:
-		for sz in [ - 1.40, 1.40]:
-			_box(job, Vector3(0.22, 0.52, 0.22), Vector3(float(sx), 0.26, float(sz)), steel, false)
-	# the engine, on the ground
-	_box(ext, Vector3(0.86, 0.62, 0.70), Vector3(74.2, 0.31, zc + 4.6), Color(0.22, 0.22, 0.24), true)
-	_box(ext, Vector3(0.34, 0.30, 0.34), Vector3(74.2, 0.76, zc + 4.6), Color(0.16, 0.16, 0.18), false)
-	# tyres stacked against the wall
+	var bay_z0: float = zc + 1.0
+	var bay_z1: float = zc + 7.0
+	var bay_zc: float = zc + 4.0
+	# the bay: two side walls, a roof, and the frontage as its back
+	for wz in [bay_z0, bay_z1]:
+		_box(ext, Vector3(6.30, 2.90, 0.18), Vector3(76.35, 1.45, wz), Color(0.58, 0.52, 0.46), true)
+	_box(ext, Vector3(6.30, 0.18, 6.20), Vector3(76.35, 2.99, bay_zc), Color(0.20, 0.19, 0.20), true)
+	# a strip light under the roof: the bay is lit, not a hole
+	_box(ext, Vector3(5.20, 0.06, 0.34), Vector3(76.60, 2.88, bay_zc - 1.40), Color(1.0, 0.92, 0.72), false, 1.0)
+	_box(ext, Vector3(5.20, 0.06, 0.34), Vector3(76.60, 2.88, bay_zc + 1.40), Color(1.0, 0.92, 0.72), false, 1.0)
+	# the trade, on the fascia, big enough to read from the road and clear of the roof
+	_box(ext, Vector3(0.16, 1.00, 6.30), Vector3(73.18, 2.60, bay_zc), Color(0.10, 0.10, 0.11), true)
+	_text3d(ext, "ورشة وكهرباء سيارات", Vector3(73.08, 2.60, bay_zc), -90.0, 104, amber)
+	# the car in the bay, side on, on its own four wheels, bonnet off and the engine
+	# out on the floor beside it. Dark paint on purpose: it is not the brightest
+	# thing on the frontage any more.
+	var body_col: = Color(0.46, 0.19, 0.16)
+	var car: = Node3D.new()
+	car.position = Vector3(76.30, 0.0, bay_zc)
+	ext.add_child(car)
+	_box(car, Vector3(1.86, 0.54, 4.10), Vector3(0, 0.78, 0), body_col, true)
+	_box(car, Vector3(1.66, 0.62, 2.00), Vector3(0, 1.30, 0.20), Color(0.10, 0.13, 0.17), true)
+	_box(car, Vector3(1.64, 0.12, 1.98), Vector3(0, 1.66, 0.20), Color(0.80, 0.78, 0.72), true)
+	# glass on all four sides of the cabin, so it reads as a car and not a crate
+	_box(car, Vector3(1.66, 0.50, 0.06), Vector3(0, 1.30, -0.79), Color(0.16, 0.22, 0.28), false)
+	_box(car, Vector3(1.66, 0.50, 0.06), Vector3(0, 1.30, 1.19), Color(0.16, 0.22, 0.28), false)
+	for sx in [ - 0.84, 0.84]:
+		_box(car, Vector3(0.04, 0.46, 1.70), Vector3(float(sx), 1.30, 0.20), Color(0.16, 0.22, 0.28), false)
+	# the bonnet off: an open dark bay at the front, the panel leaning on the wall
+	_box(car, Vector3(1.60, 0.12, 1.20), Vector3(0, 1.06, -1.44), Color(0.07, 0.07, 0.08), false)
+	_box(ext, Vector3(0.06, 1.10, 1.40), Vector3(79.34, 0.58, bay_zc - 1.60), body_col, false)
+	for wx in [ - 0.96, 0.96]:
+		for wz in [ - 1.40, 1.40]:
+			var cw: = CylinderMesh.new()
+			cw.top_radius = 0.36
+			cw.bottom_radius = 0.36
+			cw.height = 0.26
+			var cm: = MeshInstance3D.new()
+			cm.mesh = cw
+			cm.material_override = _m(Color(0.09, 0.09, 0.10))
+			cm.rotation.z = PI * 0.5
+			cm.position = Vector3(float(wx), 0.36, float(wz))
+			car.add_child(cm)
+			var hub: = CylinderMesh.new()
+			hub.top_radius = 0.17
+			hub.bottom_radius = 0.17
+			hub.height = 0.28
+			var hm: = MeshInstance3D.new()
+			hm.mesh = hub
+			hm.material_override = _m(Color(0.62, 0.62, 0.60))
+			hm.rotation.z = PI * 0.5
+			hm.position = Vector3(float(wx), 0.36, float(wz))
+			car.add_child(hm)
+	# the engine, on the floor of the bay beside the car
+	_box(ext, Vector3(0.86, 0.62, 0.70), Vector3(75.10, 0.31, bay_zc - 2.10), Color(0.22, 0.22, 0.24), true)
+	_box(ext, Vector3(0.34, 0.30, 0.34), Vector3(75.10, 0.76, bay_zc - 2.10), Color(0.16, 0.16, 0.18), false)
+	# tyres stacked against the side of the bay, nothing loose on the pavement
 	for t in range(3):
 		for h in range(3):
 			var ty: = CylinderMesh.new()
-			ty.top_radius = 0.36
-			ty.bottom_radius = 0.36
-			ty.height = 0.26
+			ty.top_radius = 0.40
+			ty.bottom_radius = 0.40
+			ty.height = 0.22
 			var tm: = MeshInstance3D.new()
 			tm.mesh = ty
 			tm.material_override = _m(Color(0.09, 0.09, 0.10))
-			tm.position = Vector3(78.2, 0.13 + 0.26 * float(h), zc + 1.4 + 0.85 * float(t))
+			tm.position = Vector3(71.60, 0.11 + 0.22 * float(h), zc + 2.20 + 0.95 * float(t))
 			ext.add_child(tm)
-	# tool chest, and a bench with the vice on it
-	_box(ext, Vector3(0.58, 0.92, 1.30), Vector3(79.0, 0.46, zc - 1.6), Color(0.62, 0.12, 0.10), true)
+		var hub2: = CylinderMesh.new()
+		hub2.top_radius = 0.16
+		hub2.bottom_radius = 0.16
+		hub2.height = 0.70
+		var hm2: = MeshInstance3D.new()
+		hm2.mesh = hub2
+		hm2.material_override = _m(Color(0.55, 0.55, 0.53))
+		hm2.position = Vector3(71.60, 0.35, zc + 2.20 + 0.95 * float(t))
+		ext.add_child(hm2)
+	# tool chest and a bench, inside the bay against the frontage
+	_box(ext, Vector3(0.58, 0.92, 1.30), Vector3(78.90, 0.46, bay_zc + 2.20), Color(0.62, 0.12, 0.10), true)
 	for d in range(3):
-		_box(ext, Vector3(0.62, 0.03, 1.20), Vector3(79.0, 0.28 + 0.24 * float(d), zc - 1.6), Color(0.10, 0.10, 0.11), false)
-	_box(ext, Vector3(0.70, 0.08, 2.20), Vector3(78.3, 0.86, zc - 3.2), Color(0.40, 0.28, 0.18), false)
-	for lz in [zc - 4.2, zc - 2.2]:
-		_box(ext, Vector3(0.10, 0.86, 0.10), Vector3(78.3, 0.43, float(lz)), steel, false)
-	_box(ext, Vector3(0.22, 0.20, 0.30), Vector3(78.2, 0.98, zc - 3.7), steel, false)
-	# engine hoist, folded against the wall: two legs, a mast and a boom
-	_box(ext, Vector3(0.90, 0.10, 0.10), Vector3(78.3, 0.10, zc + 1.0), rust, false)
-	_box(ext, Vector3(0.10, 1.70, 0.10), Vector3(78.3, 0.85, zc + 1.0), rust, false)
-	_box(ext, Vector3(1.40, 0.10, 0.10), Vector3(77.7, 1.62, zc + 1.0), rust, false)
-	_box(ext, Vector3(0.04, 0.52, 0.04), Vector3(77.1, 1.36, zc + 1.0), Color(0.35, 0.35, 0.36), false)
+		_box(ext, Vector3(0.62, 0.03, 1.20), Vector3(78.90, 0.28 + 0.24 * float(d), bay_zc + 2.20), Color(0.10, 0.10, 0.11), false)
+	_box(ext, Vector3(0.70, 0.08, 2.20), Vector3(78.90, 0.86, bay_zc - 2.60), Color(0.40, 0.28, 0.18), false)
+	for lz in [bay_zc - 3.60, bay_zc - 1.60]:
+		_box(ext, Vector3(0.10, 0.86, 0.10), Vector3(78.90, 0.43, float(lz)), steel, false)
+	_box(ext, Vector3(0.22, 0.20, 0.30), Vector3(78.80, 0.98, bay_zc - 3.10), steel, false)
+	# engine hoist against the far wall
+	_box(ext, Vector3(0.90, 0.10, 0.10), Vector3(78.30, 0.10, zc - 1.00), rust, false)
+	_box(ext, Vector3(0.10, 1.70, 0.10), Vector3(78.30, 0.85, zc - 1.00), rust, false)
+	_box(ext, Vector3(1.40, 0.10, 0.10), Vector3(77.70, 1.62, zc - 1.00), rust, false)
+	_box(ext, Vector3(0.04, 0.52, 0.04), Vector3(77.10, 1.36, zc - 1.00), Color(0.35, 0.35, 0.36), false)
 	# the crew is out front, standing, watching the street
 	for m in [[Vector3(77.0, 0.0, zc - 3.4), - PI * 0.5, Color(0.24, 0.13, 0.36)],
 			[Vector3(76.4, 0.0, zc - 1.2), - PI * 0.5 + 0.5, Color(0.34, 0.2, 0.46)],
@@ -675,7 +692,7 @@ func _dress_vipers(ext: Node3D, zc: float) -> void :
 	# a bulb strung between two posts, the place has a face at night too
 	# a lamp on each post instead of a cable strung between them: the cable ran
 	# across the frontage at head height and read as a black slab in the sky
-	for pz in [zc - 4.0, zc + 4.0]:
+	for pz in [zc - 7.4, zc + 9.2]:
 		_box(ext, Vector3(0.10, 2.9, 0.10), Vector3(74.6, 1.45, float(pz)), Color(0.25, 0.25, 0.26), false)
 		_box(ext, Vector3(0.36, 0.14, 0.36), Vector3(74.6, 2.96, float(pz)), Color(0.2, 0.2, 0.22), false)
 		_box(ext, Vector3(0.18, 0.16, 0.18), Vector3(74.6, 2.80, float(pz)), Color(1.0, 0.85, 0.5), false, 1.6)
