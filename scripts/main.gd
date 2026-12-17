@@ -803,6 +803,40 @@ func _run_baytour() -> void:
 		for n in sets[nm]:
 			(n as Node3D).visible = false
 		print("BAYTOUR group=", nm, " pieces=", (sets[nm] as Array).size())
+	# a close look at the lift on its own, for judging the thing itself rather
+	# than guessing at it through the street frame
+	if "--liftzoom" in OS.get_cmdline_user_args():
+		for nm in sets.keys():
+			for n in sets[nm]:
+				(n as Node3D).visible = (nm in ["lift", "pad", "glow"])
+		var ln: Array = find_children("baylift*", "Node3D", true, false)
+		var lo: Vector3 = Vector3(999.0, 999.0, 999.0)
+		var hi: Vector3 = Vector3( - 999.0, - 999.0, - 999.0)
+		for n in ln:
+			var gp: Vector3 = (n as Node3D).global_position
+			lo = Vector3(minf(lo.x, gp.x), minf(lo.y, gp.y), minf(lo.z, gp.z))
+			hi = Vector3(maxf(hi.x, gp.x), maxf(hi.y, gp.y), maxf(hi.z, gp.z))
+		print("LIFTZOOM pieces=", ln.size(), " lo=", lo, " hi=", hi)
+		for n in ln:
+			print("LIFTZOOM piece ", (n as Node3D).global_position)
+		var lc: Vector3 = (lo + hi) * 0.5
+		var zcam: = Camera3D.new()
+		zcam.far = 400.0
+		zcam.fov = 48.0
+		add_child(zcam)
+		zcam.current = true
+		DirAccess.make_dir_recursive_absolute("/tmp/baytour")
+		var shots: Array = [["front", Vector3(lo.x - 1.45, 0.86, lc.z), Vector3(lc.x, 0.38, lc.z)], 
+				["quarter", Vector3(lo.x - 1.05, 1.32, lc.z + 1.55), Vector3(lc.x - 0.1, 0.34, lc.z + 0.35)]]
+		for s in shots:
+			zcam.global_position = s[1]
+			zcam.look_at(s[2], Vector3.UP)
+			await _frames(10)
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("/tmp/baytour/liftzoom_%s.png" % String(s[0]))
+			print("LIFTZOOM shot=", s[0], " from=", s[1])
+		get_tree().quit()
+		return
 	var scam: = Camera3D.new()
 	scam.far = 400.0
 	scam.fov = 62.0
@@ -825,6 +859,10 @@ func _run_baytour() -> void:
 		scam.current = true
 		await _frames(8)
 		await RenderingServer.frame_post_draw
+		if st == "lift":
+			for n in find_children("baylift*", "Node3D", true, false):
+				var p: Vector2 = scam.unproject_position((n as Node3D).global_position)
+				print("BAYPROJ street ", (n as Node3D).global_position, " -> ", p)
 		var calls: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 		var prims: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 		get_viewport().get_texture().get_image().save_png("/tmp/baytour/street_%s.png" % st)
@@ -833,6 +871,9 @@ func _run_baytour() -> void:
 		icam.current = true
 		await _frames(8)
 		await RenderingServer.frame_post_draw
+		if st == "lift":
+			for n in find_children("baylift*", "Node3D", true, false):
+				print("BAYPROJ inside ", (n as Node3D).global_position, " -> ", icam.unproject_position((n as Node3D).global_position))
 		get_viewport().get_texture().get_image().save_png("/tmp/baytour/inside_%s.png" % st)
 		print("BAYTOUR ", st, " street_calls=", calls, " street_prims=", prims)
 	# a clean A/B on the same camera: every piece off, then every piece on, with a

@@ -693,7 +693,7 @@ func _dress_vipers(ext: Node3D, zc: float) -> void :
 	oil_c.name = "baypad"
 	_keep("pad", oil_c)
 	for padz in [bay_zc - 1.20, bay_zc + 1.20]:
-		var gline: = _box(ext, Vector3(2.66, 0.012, 0.11), Vector3(78.28, 0.240, float(padz)), Color(0.88, 0.88, 0.84), false)
+		var gline: = _box(ext, Vector3(2.66, 0.011, 0.11), Vector3(78.28, 0.2455, float(padz)), Color(0.46, 0.45, 0.41), false)
 		gline.name = "baypad"
 		_keep("pad", gline)
 	# the apron: a ramp up from the road to the bay floor, which stands 0.20 proud
@@ -720,24 +720,24 @@ func _dress_vipers(ext: Node3D, zc: float) -> void :
 		var ch: = _box(ext, Vector3(0.06, 2.46, 0.07), Vector3(76.33, 1.42, float(rz)), Color(0.20, 0.21, 0.22), false)
 		ch.name = "bayshut"
 		_keep("shutter", ch)
-	var shut_box: = _box(ext, Vector3(0.40, 0.30, 6.20), Vector3(76.52, 2.70, bay_zc), Color(0.34, 0.35, 0.36), false)
-	_box(ext, Vector3(0.42, 0.05, 6.20), Vector3(76.52, 2.545, bay_zc), Color(0.16, 0.16, 0.17), false)
+	var shut_box: = _box(ext, Vector3(0.40, 0.30, 6.20), Vector3(76.52, 2.60, bay_zc), Color(0.34, 0.35, 0.36), false)
+	_box(ext, Vector3(0.42, 0.05, 6.20), Vector3(76.52, 2.445, bay_zc), Color(0.16, 0.16, 0.17), false)
 	shut_box.name = "bayshut"
 	_keep("shutter", shut_box)
-	var shut_roll: = _disc(ext, 0.18, 5.86, Vector3(76.56, 2.30, bay_zc), Color(0.52, 0.53, 0.51), -1.0)
+	var shut_roll: = _disc(ext, 0.18, 5.86, Vector3(76.56, 2.20, bay_zc), Color(0.52, 0.53, 0.51), -1.0)
 	shut_roll.rotation.x = PI * 0.5
 	shut_roll.name = "bayshut"
 	_keep("shutter", shut_roll)
 	# the door itself, open a hand's width and hanging off the roll: a rolled up
 	# drum on its own never read as a door from the street
-	var shut_curt: = _box(ext, Vector3(0.07, 0.34, 5.86), Vector3(76.53, 2.01, bay_zc), Color(0.40, 0.41, 0.40), false)
+	var shut_curt: = _box(ext, Vector3(0.07, 0.10, 5.86), Vector3(76.53, 2.39, bay_zc), Color(0.40, 0.41, 0.40), false)
 	shut_curt.name = "bayshut"
 	_keep("shutter", shut_curt)
-	for sy in [1.90, 2.02, 2.14]:
+	for sy in [2.36, 2.42]:
 		var slat: = _box(ext, Vector3(0.09, 0.02, 5.86), Vector3(76.53, sy, bay_zc), Color(0.30, 0.31, 0.32), false)
 		slat.name = "bayshut"
 		_keep("shutter", slat)
-	var shut_bar: = _box(ext, Vector3(0.10, 0.06, 5.86), Vector3(76.53, 1.84, bay_zc), Color(0.66, 0.68, 0.66), false)
+	var shut_bar: = _box(ext, Vector3(0.10, 0.05, 5.86), Vector3(76.53, 2.335, bay_zc), Color(0.66, 0.68, 0.66), false)
 	shut_bar.name = "bayshut"
 	_keep("shutter", shut_bar)
 	# one bright thing inside, against a street that stays darker: a lit panel on
@@ -762,28 +762,53 @@ func _dress_vipers(ext: Node3D, zc: float) -> void :
 		var post: = _box(ext, Vector3(0.26, 2.03, 0.26), Vector3(78.30, 1.245, float(lz)), Color(0.30, 0.32, 0.34), false)
 		post.name = "baylift"
 		_keep("lift", post)
-		var carr: = _box(ext, Vector3(0.42, 0.34, 0.42), Vector3(78.30, 0.40, float(lz)), Color(0.92, 0.72, 0.18), false)
-		carr.name = "baylift"
-		_keep("lift", carr)
-	var lift_beam: = _box(ext, Vector3(0.28, 0.20, 3.34), Vector3(78.30, 2.36, bay_zc), Color(0.24, 0.26, 0.30), false)
+		# the carriage is a collar that wraps the post on three sides, open to the
+		# wall, so the post is seen above it and the yellow reads as a slider on a
+		# post rather than a bucket with the post cut off at its rim
+		var carr_f: = _box(ext, Vector3(0.07, 0.46, 0.44), Vector3(78.30 - 0.165, 0.43, float(lz)), Color(0.92, 0.72, 0.18), false)
+		carr_f.name = "baylift"
+		_keep("lift", carr_f)
+		for cz in [ - 0.19, 0.19]:
+			var carr_s: = _box(ext, Vector3(0.30, 0.46, 0.06), Vector3(78.30 - 0.05, 0.43, float(lz) + cz), Color(0.86, 0.67, 0.17), false)
+			carr_s.name = "baylift"
+			_keep("lift", carr_s)
+	var lift_beam: = _box(ext, Vector3(0.28, 0.20, 3.34), Vector3(78.30, 2.36, bay_zc), Color(0.20, 0.22, 0.26), false)
 	lift_beam.name = "baylift"
 	_keep("lift", lift_beam)
+	# a light edge along the top of the bar so it stands on its own against the
+	# shutter housing instead of merging into it
+	var beam_edge: = _box(ext, Vector3(0.03, 0.06, 3.34), Vector3(78.30 - 0.145, 2.40, bay_zc), Color(0.80, 0.82, 0.80), false)
+	beam_edge.name = "baylift"
+	_keep("lift", beam_edge)
 	# the four arms: a two post lift with no arms is a yellow box on a post. Two
-	# arms off each carriage, reaching in under the sills, with a pad on each tip
+	# arms off each carriage, reaching in under the sills, with a flat pad on the
+	# tip of each one, flush with the arm's end and no wider than the arm
 	var lift_arms: = [[77.80, bay_zc + 1.24, - 0.4156], [78.80, bay_zc + 1.24, 0.4156], 
 			[77.80, bay_zc - 1.24, 0.4156], [78.80, bay_zc - 1.24, - 0.4156]]
 	for a in lift_arms:
-		var arm_sh: = _box(ext, Vector3(1.10, 0.006, 0.26), Vector3(float(a[0]), 0.234, float(a[1])), Color(0.11, 0.10, 0.09), false)
-		arm_sh.rotation.y = float(a[2])
+		var ax: float = float(a[0])
+		var az: float = float(a[1])
+		var ay: float = float(a[2])
+		# the shadow the arm throws on the pad, kept below the painted line so the
+		# two never share a surface and fight over the pixels
+		var arm_sh: = _box(ext, Vector3(0.98, 0.006, 0.18), Vector3(ax, 0.2350, az), Color(0.14, 0.13, 0.12), false)
+		arm_sh.rotation.y = ay
 		arm_sh.name = "baylift"
 		_keep("lift", arm_sh)
-		var arm: = _box(ext, Vector3(1.0925, 0.17, 0.19), Vector3(float(a[0]), 0.44, float(a[1])), Color(0.46, 0.48, 0.50), false)
-		arm.rotation.y = float(a[2])
+		var arm: = _box(ext, Vector3(1.0925, 0.13, 0.18), Vector3(ax, 0.44, az), Color(0.48, 0.50, 0.52), false)
+		arm.rotation.y = ay
 		arm.name = "baylift"
 		_keep("lift", arm)
-	for tip in [Vector3(77.30, 0.47, bay_zc + 1.02), Vector3(79.30, 0.47, bay_zc + 1.02), 
-			Vector3(77.30, 0.47, bay_zc - 1.02), Vector3(79.30, 0.47, bay_zc - 1.02)]:
-		var lpad: = _disc(ext, 0.13, 0.14, tip, Color(0.92, 0.72, 0.18))
+		# which end of the arm is the far one, away from its own post
+		var half: Vector3 = Vector3(cos(ay), 0.0, - sin(ay)) * 0.546
+		var e1: Vector3 = Vector3(ax, 0.0, az) + half
+		var e2: Vector3 = Vector3(ax, 0.0, az) - half
+		var post_pt: Vector3 = Vector3(78.30, 0.0, bay_zc + (1.46 if az > bay_zc else - 1.46))
+		var tip: Vector3 = e1 if e1.distance_to(post_pt) > e2.distance_to(post_pt) else e2
+		var dir: Vector3 = (tip - post_pt).normalized()
+		var pad_at: Vector3 = tip - dir * 0.12
+		var lpad: = _box(ext, Vector3(0.24, 0.045, 0.17), Vector3(pad_at.x, 0.5275, pad_at.z), Color(0.88, 0.68, 0.16), false)
+		lpad.rotation.y = ay
 		lpad.name = "baylift"
 		_keep("lift", lpad)
 	var body_col: = Color(0.46, 0.19, 0.16)
