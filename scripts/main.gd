@@ -2386,7 +2386,7 @@ func _jobrec_drive(targets: Array) -> int :
 	var leg: = 0
 	var stall: = 0
 	var last: = Vector3.ZERO
-	while f < 3000 and leg < targets.size():
+	while f < 240 and leg < targets.size():
 		f += 1
 		var goal: Vector3 = targets[leg]
 		var to: = Vector3(goal.x - car.global_position.x, 0.0, goal.z - car.global_position.z)
@@ -2441,16 +2441,16 @@ func _run_jobrec() -> void :
 	player.global_position = room.to_global(Vector3(-3.45, 0.0, -2.60))
 	player.rotation.y = deg_to_rad(90.0)
 	player.reset_physics_interpolation()
-	await _frames(40)
+	await _frames(25)
 	var near: Dictionary = places.target_near(player.global_position)
 	print("JOBREC at the bar, prompt=", near.get("label_key", "none"), " label=", Locale.t(String(near.get("label_key", ""))))
 	Input.action_press("interact")
 	await _frames(2)
 	Input.action_release("interact")
-	await _frames(50)
+	await _frames(35)
 	print("JOBREC offer_visible=", Jobs._layer.visible)
 	Jobs._take.emit_signal("pressed")
-	await _frames(40)
+	await _frames(25)
 	# a short run for the recording: the nearest drop of the table, so the drive
 	# is one street and not the whole city
 	var door0: Vector3 = places.drop_point("vipers")
@@ -2473,17 +2473,25 @@ func _run_jobrec() -> void :
 	cam.snap_now()
 	await _frames(25)
 	map.full = true
-	await _frames(65)
+	await _frames(45)
 	map.full = false
 	await _frames(15)
+	# the last leg on the road, not on the pavement: the drop is 2.9 m in front of
+	# the door and the finish radius is 10 m, so the car never has to mount a kerb
+	var pl: Dictionary = places.places[Jobs.spot]
+	var org2: Vector3 = pl["origin"]
+	var out2: = Vector3(drop.x - org2.x, 0.0, drop.z - org2.z).normalized()
+	var roaddir: = Vector3( - out2.z, 0.0, out2.x)
+	var lane: Vector3 = drop + out2 * 4.0
+	var start: Vector3 = lane + roaddir * 24.0
 	car.global_position = start
-	car.rotation.y = atan2( - (drop.x - start.x), - (drop.z - start.z))
+	car.rotation.y = atan2(roaddir.x, roaddir.z)
 	car.reset_physics_interpolation()
 	await _frames(10)
 	player.enter_car()
 	await _frames(10)
 	print("JOBREC in_car=", player.in_car, " car=", car.global_position, " drop=", drop)
-	var f: = await _jobrec_drive([Vector3(183.0, 0.0, 250.0), Vector3(300.0, 0.0, 245.0), drop])
+	var f: = await _jobrec_drive([lane, drop])
 	print("JOBREC arrived d=", snappedf(Vector2(car.global_position.x - drop.x, car.global_position.z - drop.z).length(), 0.1), " frames=", f)
 	await _frames(60)
 	print("JOBREC after pay ", Jobs.status())
