@@ -2308,8 +2308,8 @@ func _build_yard(c: Vector3, col: Color, key: String, id: String) -> void :
 		for wz3 in [-0.72, 0.72]:
 			_box(lift_car, Vector3(0.84, 0.36, 0.20), Vector3(float(wx3), 0.18, float(wz3)), Color(0.06, 0.06, 0.07), false)
 	# a project under a tarp, roped down, wheels showing under the hem
-	var tx: float = c.x + 30.2
-	var tz: float = c.z - 29.5
+	var tx: float = c.x + 10.0
+	var tz: float = c.z - 16.0
 	# a car under the tarp: the hem rides up over the wheels, the body is long and
 	# low, the bonnet slopes at one end and the cabin lifts the canvas over it
 	var tbody: = _box(yr, Vector3(3.62, 0.62, 1.84), Vector3(tx, gnd + 0.70, tz), tarp, true)
