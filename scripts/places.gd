@@ -678,8 +678,11 @@ func _dress_vipers(ext: Node3D, zc: float) -> void :
 	_keep("shutter", mouth_light)
 	ext.add_child(mouth_light)
 	# two strips under the ceiling: the bay is lit, not a hole
+	# the strips read as cream beams from below, so they sit in a dark housing and
+	# burn lower: the light on the floor is the point, not the fitting
 	for lz in [bay_zc - 1.60, bay_zc + 1.60]:
-		_box(ext, Vector3(2.90, 0.05, 0.30), Vector3(78.30, 2.70, lz), Color(1.0, 0.92, 0.72), false, 1.0)
+		_box(ext, Vector3(2.96, 0.10, 0.36), Vector3(78.30, 2.72, lz), Color(0.18, 0.18, 0.19), false)
+		_box(ext, Vector3(2.80, 0.03, 0.22), Vector3(78.30, 2.66, lz), Color(0.98, 0.94, 0.84), false, 0.45)
 	var bay_light: = OmniLight3D.new()
 	bay_light.position = Vector3(78.20, 2.55, bay_zc)
 	bay_light.light_color = Color(1.0, 0.94, 0.84)
