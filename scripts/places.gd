@@ -2271,11 +2271,24 @@ func _build_yard(c: Vector3, col: Color, key: String, id: String) -> void :
 	lwm.rotation.x = PI * 0.5
 	lwm.position = Vector3(c.x + 25.2, gnd + 0.12, c.z - 30.6)
 	yr.add_child(lwm)
-	# the doors, off the car and standing against the fence behind it, so they read
-	# as panels and not as something lying in the sand
+	# the doors, off the wreck and stood against the back fence in a row: a flat
+	# panel with a frame, a dark window, a handle and a lean, each in its own door
+	# colour so the row reads as three doors and not as one brown slab
+	var door_cols: = [Color(0.52, 0.30, 0.17), Color(0.46, 0.44, 0.40), Color(0.26, 0.28, 0.32)]
 	for di in range(3):
-		var dp: = _box(yr, Vector3(0.07, 1.06, 0.62), Vector3(c.x + 24.2 + 0.10 * float(di), gnd + 0.53, c.z - 33.2), body_col.lightened(0.06 * float(di)), true)
-		dp.rotation.x = - 0.13
+		var dc: Color = door_cols[di]
+		var dx: float = c.x + 20.0 + 1.14 * float(di)
+		var dz: float = c.z - 33.2
+		var dy: float = gnd + 0.55
+		_box(yr, Vector3(0.95, 1.02, 0.06), Vector3(dx, dy, dz), dc, true).rotation.x = - 0.14
+		for fz in [-0.44, 0.44]:
+			_box(yr, Vector3(0.07, 1.06, 0.07), Vector3(dx + fz, dy, dz + 0.02), dc.darkened(0.3), false).rotation.x = - 0.14
+		_box(yr, Vector3(0.94, 0.07, 0.07), Vector3(dx, dy + 0.49, dz + 0.02), dc.darkened(0.3), false).rotation.x = - 0.14
+		_box(yr, Vector3(0.94, 0.09, 0.07), Vector3(dx, dy - 0.47, dz + 0.02), dc.darkened(0.34), false).rotation.x = - 0.14
+		_box(yr, Vector3(0.72, 0.34, 0.04), Vector3(dx, dy + 0.27, dz + 0.05), Color(0.09, 0.10, 0.11), false).rotation.x = - 0.14
+		_box(yr, Vector3(0.90, 0.05, 0.05), Vector3(dx, dy + 0.08, dz + 0.05), dc.darkened(0.22), false).rotation.x = - 0.14
+		_box(yr, Vector3(0.17, 0.05, 0.05), Vector3(dx + 0.28, dy - 0.11, dz + 0.09), Color(0.62, 0.62, 0.60), false).rotation.x = - 0.14
+		_box(yr, Vector3(1.08, 0.02, 0.32), Vector3(dx, gnd + 0.032, dz + 0.13), Color(0.30, 0.26, 0.20), false)
 	# the two post lift, close enough to the fence to stand clear of the office, and
 	# a car in the air on its arms where the street can see it
 	var lx: float = c.x + 32.5

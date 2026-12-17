@@ -2741,9 +2741,11 @@ func _run_scrapshot() -> void :
 	add_child(cam)
 	cam.current = true
 	var o: Vector3 = (places.places["scrap"] as Dictionary)["origin"]
+	print("SCRAPORIGIN o=", o)
 	var shots: = [[o + Vector3( - 64.0, 5.5, 2.0), o + Vector3(0.0, 2.0, 0.0), "scrap_street.png"], 
 		[o + Vector3( - 26.0, 9.0, 26.0), o + Vector3(6.0, 2.0, 0.0), "scrap_yard.png"], 
-		[o + Vector3(3.0, 5.0, -34.0), o + Vector3(19.0, 2.4, -24.0), "scrap_office.png"]]
+		[o + Vector3(3.0, 5.0, -34.0), o + Vector3(19.0, 2.4, -24.0), "scrap_office.png"], 
+		[Vector3(9.0, 2.2, -384.0), Vector3(21.0, 1.0, -393.0), "scrap_work.png"]]
 	for sh in shots:
 		cam.global_position = sh[0]
 		cam.look_at(sh[1], Vector3.UP)
@@ -2751,6 +2753,8 @@ func _run_scrapshot() -> void :
 		RenderingServer.force_draw(false)
 		await _frames(2)
 		RenderingServer.force_draw(false)
+		for pr in [["doors", Vector3(24.2, 1.2, -393.2)], ["liftcar", Vector3(32.5, 3.4, -388.5)], ["pile", Vector3(12.0, 2.4, -348.5)], ["office", Vector3(19.0, 1.95, -384.0)], ["steel", Vector3(-32.4, 1.6, -381.2)]]:
+			print("PROJ ", String(sh[2]), " ", pr[0], " ", cam.unproject_position(pr[1]))
 		get_viewport().get_texture().get_image().save_png("/tmp/shots4/" + String(sh[2]))
 	print("SCRAPSHOT done")
 	get_tree().quit()
