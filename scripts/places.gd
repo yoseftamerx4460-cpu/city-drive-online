@@ -628,26 +628,29 @@ func _dress_vipers(ext: Node3D, zc: float) -> void :
 	# the raised rear roof and the stairwell roof over it
 	var mez_slope: float = atan2(MEZ_UP - 4.30, bay_back - 77.10)
 	var mez_rl: float = sqrt(pow(bay_back - 77.10, 2.0) + pow(MEZ_UP - 4.30, 2.0))
-	var mez_roof: = _box(ext, Vector3(mez_rl, 0.16, 6.20), Vector3((77.10 + bay_back) * 0.5, (4.30 + MEZ_UP) * 0.5 - 0.08, bay_zc), Color(0.24, 0.23, 0.24), true)
+	var blk_z0: float = bay_z0
+	var blk_z1: float = zc + 7.8
+	var blk_zc: float = (blk_z0 + blk_z1) * 0.5
+	var mez_roof: = _box(ext, Vector3(mez_rl, 0.16, blk_z1 - blk_z0), Vector3((77.10 + bay_back) * 0.5, (4.30 + MEZ_UP) * 0.5 - 0.08, blk_zc), Color(0.24, 0.23, 0.24), true)
 	mez_roof.rotation.z = mez_slope
 	mez_roof.name = "mezroof"
 	_box(ext, Vector3(77.10 - 76.90, 0.16, 1.00), Vector3((76.90 + 77.10) * 0.5, 4.30 - 0.08, 361.50), Color(0.24, 0.23, 0.24), true)
 	# the void between the low ceiling and the canopy is filled solid: it was open
 	# to the sky over the mouth and daylight showed through it from inside
-	_box(ext, Vector3(77.10 - bay_mouth, 3.54 - 2.88, bay_z1 - bay_z0), Vector3((bay_mouth + 77.10) * 0.5, (3.54 + 2.88) * 0.5, bay_zc), Color(0.20, 0.19, 0.20), true)
+	_box(ext, Vector3(77.10 - bay_mouth, 3.54 - 2.88, blk_z1 - blk_z0), Vector3((bay_mouth + 77.10) * 0.5, (3.54 + 2.88) * 0.5, blk_zc), Color(0.20, 0.19, 0.20), true)
 	# the step face over the low ceiling: from the floor this is the change in
 	# height, and it is the only place the roof reads as stepped
 	_box(ext, Vector3(77.10 - 76.90, MEZ_UP - 2.88, 0.12), Vector3((76.90 + 77.10) * 0.5, (MEZ_UP + 2.88) * 0.5, 362.00), Color(0.30, 0.30, 0.31), true)
 	# and the face of the step over the low ceiling, all the way across
 	# the face of the extension: dark fascia returning down to meet the canopy,
 	# with a pale coping line along the top so it reads as built, not broken
-	_box(ext, Vector3(0.16, 4.30 - 3.54, bay_z1 - bay_z0), Vector3(77.10, (4.30 + 3.54) * 0.5, bay_zc), Color(0.13, 0.13, 0.14), true)
-	_box(ext, Vector3(0.26, 0.07, bay_z1 - bay_z0), Vector3(77.10, 4.33, bay_zc), Color(0.33, 0.34, 0.36), false)
+	_box(ext, Vector3(0.16, 4.30 - 3.54, blk_z1 - blk_z0), Vector3(77.10, (4.30 + 3.54) * 0.5, blk_zc), Color(0.13, 0.13, 0.14), true)
+	_box(ext, Vector3(0.26, 0.07, blk_z1 - blk_z0), Vector3(77.10, 4.33, blk_zc), Color(0.33, 0.34, 0.36), false)
 	# the back wall is a wall, not a lightbox: warm painted concrete with a dark
 	# dado band along the bottom and a pale line where the two paints meet
-	_tbox(ext, Vector3(0.12, 2.80, 6.20), Vector3(bay_back, 1.40, bay_zc), "mg:Concrete", 1.5, Color(0.62, 0.55, 0.45), true)
-	_tbox(ext, Vector3(0.12, MEZ_UP - 2.80, 6.20), Vector3(bay_back, (MEZ_UP + 2.80) * 0.5, bay_zc), "mg:Concrete", 1.5, Color(0.62, 0.55, 0.45), true)
-	_box(ext, Vector3(0.05, 0.75, 6.20), Vector3(bay_back - 0.09, 0.575, bay_zc), Color(0.38, 0.35, 0.31), false)
+	_tbox(ext, Vector3(0.12, 2.80, blk_z1 - blk_z0), Vector3(bay_back, 1.40, blk_zc), "mg:Concrete", 1.5, Color(0.62, 0.55, 0.45), true)
+	_tbox(ext, Vector3(0.12, MEZ_UP - 2.80, blk_z1 - blk_z0), Vector3(bay_back, (MEZ_UP + 2.80) * 0.5, blk_zc), "mg:Concrete", 1.5, Color(0.62, 0.55, 0.45), true)
+	_box(ext, Vector3(0.05, 0.75, blk_z1 - blk_z0), Vector3(bay_back - 0.09, 0.575, blk_zc), Color(0.38, 0.35, 0.31), false)
 	_box(ext, Vector3(0.06, 0.04, 6.20), Vector3(bay_back - 0.09, 0.97, bay_zc), Color(0.70, 0.66, 0.56), false)
 	_tbox(ext, Vector3(bay_back - bay_mouth, 0.06, 6.20), Vector3(bay_mid, 0.17, bay_zc), "mg:Concrete", 1.1, Color(0.54, 0.52, 0.48), false)
 	# the mouth: a steel frame round the opening, so it reads as a way in
