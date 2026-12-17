@@ -150,6 +150,22 @@ func _build_stage() -> void :
 					sm2.roughness = 0.8
 					c.material_override = sm2
 		_piece(h, str(p["piece"]))
+		# a shadow pool under each one: without it they hang in the card instead of
+		# standing on anything
+		for sh in [[0.44, 0.055], [0.30, 0.028]]:
+			var disc: = CylinderMesh.new()
+			disc.top_radius = float(sh[0])
+			disc.bottom_radius = float(sh[0])
+			disc.height = 0.004
+			disc.radial_segments = 24
+			var dm3: = MeshInstance3D.new()
+			dm3.mesh = disc
+			var mm3: = StandardMaterial3D.new()
+			mm3.albedo_color = Color(float(sh[1]), float(sh[1]), float(sh[1]) * 1.15)
+			mm3.roughness = 1.0
+			dm3.material_override = mm3
+			dm3.position = h.position + Vector3(0.0, 0.004 if float(sh[0]) > 0.35 else 0.008, 0.0)
+			_vp.add_child(dm3)
 		_figs.append(h)
 
 ## The one piece that tells these five apart from across a street.

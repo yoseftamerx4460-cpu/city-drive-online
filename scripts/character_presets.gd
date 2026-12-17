@@ -40,9 +40,9 @@ const PRESETS: Array = [
 		"piece": "glasses",
 		"look": {
 			"skin": "a86e4a",
-			"jacket": "23262c",
-			"jeans": "2a2e36",
-			"shoe": "141414",
+			"jacket": "3c4452",
+			"jeans": "343a46",
+			"shoe": "1c1c1c",
 			"hair": "0e0c0a",
 		},
 	},

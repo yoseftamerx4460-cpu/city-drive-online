@@ -1577,6 +1577,154 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			for bx in [-2.2, -0.6, 1.0, 2.6]:
 				_tbox(r, Vector3(0.5, 0.34, 0.42), Vector3(bx, 1.22, -2.9), "shopfront", 2.0, Color(0.52, 0.41, 0.28), false)
 			_tbox(r, Vector3(0.44, 0.16, 0.34), Vector3(-1.4, 1.13, -2.55), "paint", 1.4, Color(0.75, 0.72, 0.5), false)
+			# --- the bar in the back-left corner: counter along the left wall,
+			# --- the working side behind it, bottles on the wall behind that
+			var bar_wood: = Color(0.20, 0.12, 0.15)
+			var bar_trim: = Color(0.42, 0.28, 0.33)
+			_box(r, Vector3(0.52, 0.09, 3.6), Vector3(-4.62, 0.045, -2.8), Color(0.11, 0.09, 0.12), false)
+			_tbox(r, Vector3(0.55, 0.90, 3.6), Vector3(-4.62, 0.53, -2.8), "shopfront", 0.55, bar_wood)
+			# four recessed panels and a rail between them
+			for pz in [-4.15, -3.25, -2.35, -1.45]:
+				_box(r, Vector3(0.04, 0.50, 0.70), Vector3(-4.335, 0.55, pz), bar_wood.darkened(0.30), false)
+				_box(r, Vector3(0.03, 0.03, 0.78), Vector3(-4.34, 0.88, pz), bar_wood.lightened(0.10), false)
+			# the top: a dark stone slab overhanging the front
+			_tbox(r, Vector3(0.74, 0.07, 3.74), Vector3(-4.60, 1.015, -2.8), "metal", 0.35, Color(0.20, 0.18, 0.21))
+			_box(r, Vector3(0.76, 0.02, 3.76), Vector3(-4.60, 1.055, -2.8), Color(0.27, 0.24, 0.27), false)
+			# brass foot rail on two brackets
+			_box(r, Vector3(0.045, 0.045, 3.4), Vector3(-4.24, 0.26, -2.8), Color(0.34, 0.26, 0.13), false)
+			for pz in [-4.20, -1.40]:
+				_box(r, Vector3(0.12, 0.035, 0.035), Vector3(-4.31, 0.26, pz), Color(0.28, 0.22, 0.12), false)
+			# back bar: dark panel, a mirror, three shelves
+			_tbox(r, Vector3(0.08, 2.00, 3.60), Vector3(-5.84, 1.45, -2.8), "shopfront", 0.45, Color(0.19, 0.12, 0.16))
+			_box(r, Vector3(0.03, 0.58, 2.30), Vector3(-5.79, 1.74, -2.8), Color(0.29, 0.30, 0.32), false)
+			for sy in [1.30, 1.68, 2.06]:
+				_tbox(r, Vector3(0.30, 0.05, 3.40), Vector3(-5.68, sy, -2.8), "shopfront", 0.8, Color(0.29, 0.20, 0.14))
+			# bottles, all of them in one draw call: three shelves, mixed heights
+			var bxs: = []
+			for sy in [1.30, 1.68, 2.06]:
+				for bz in [-4.30, -4.06, -3.82, -3.50, -3.26, -3.02, -2.70, -2.46, -2.22, -1.90, -1.66, -1.42]:
+					bxs.append([sy, bz])
+			var bcol: = [Color(0.15, 0.21, 0.12), Color(0.26, 0.17, 0.07), Color(0.19, 0.21, 0.20), Color(0.23, 0.10, 0.12)]
+			var bmesh: = CylinderMesh.new()
+			bmesh.top_radius = 0.048
+			bmesh.bottom_radius = 0.050
+			bmesh.height = 1.0
+			bmesh.radial_segments = 8
+			bmesh.rings = 1
+			var bmat: = StandardMaterial3D.new()
+			bmat.vertex_color_use_as_albedo = true
+			bmat.roughness = 0.32
+			bmat.metallic = 0.12
+			bmesh.surface_set_material(0, bmat)
+			var bmm: = MultiMesh.new()
+			bmm.transform_format = MultiMesh.TRANSFORM_3D
+			bmm.use_colors = true
+			bmm.mesh = bmesh
+			bmm.instance_count = bxs.size()
+			for ii in range(bxs.size()):
+				var bh: float = 0.24 + 0.055 * float(ii % 3)
+				var btr: = Transform3D(Basis().scaled(Vector3(1.0, bh, 1.0)), Vector3(-5.66, float(bxs[ii][0]) + 0.03 + bh * 0.5, float(bxs[ii][1])))
+				bmm.set_instance_transform(ii, btr)
+				bmm.set_instance_color(ii, bcol[ii % 4])
+			var bmmi: = MultiMeshInstance3D.new()
+			bmmi.multimesh = bmm
+			r.add_child(bmmi)
+			# necks, so a bottle reads as a bottle and not as a coloured stick
+			var nmesh: = CylinderMesh.new()
+			nmesh.top_radius = 0.016
+			nmesh.bottom_radius = 0.030
+			nmesh.height = 0.13
+			nmesh.radial_segments = 8
+			nmesh.rings = 1
+			var nmat: = StandardMaterial3D.new()
+			nmat.vertex_color_use_as_albedo = true
+			nmat.roughness = 0.30
+			nmat.metallic = 0.12
+			nmesh.surface_set_material(0, nmat)
+			var nmm: = MultiMesh.new()
+			nmm.transform_format = MultiMesh.TRANSFORM_3D
+			nmm.use_colors = true
+			nmm.mesh = nmesh
+			nmm.instance_count = bxs.size()
+			for ii in range(bxs.size()):
+				var bh2: float = 0.24 + 0.055 * float(ii % 3)
+				nmm.set_instance_transform(ii, Transform3D(Basis(), Vector3(-5.66, float(bxs[ii][0]) + 0.03 + bh2 + 0.055, float(bxs[ii][1]))))
+				nmm.set_instance_color(ii, bcol[ii % 4])
+			var nmmi: = MultiMeshInstance3D.new()
+			nmmi.multimesh = nmm
+			r.add_child(nmmi)
+			# glasses on the counter, and the tap
+			var gxs: = [[-3.10, 0.9], [-2.98, 1.5], [-3.16, 2.3], [-2.90, 3.1]]
+			var gmesh: = CylinderMesh.new()
+			gmesh.top_radius = 0.044
+			gmesh.bottom_radius = 0.034
+			gmesh.height = 0.10
+			gmesh.radial_segments = 8
+			gmesh.rings = 1
+			var gmat: = StandardMaterial3D.new()
+			gmat.albedo_color = Color(0.30, 0.31, 0.29)
+			gmat.roughness = 0.45
+			gmat.metallic = 0.15
+			gmesh.surface_set_material(0, gmat)
+			var gmm: = MultiMesh.new()
+			gmm.transform_format = MultiMesh.TRANSFORM_3D
+			gmm.mesh = gmesh
+			gmm.instance_count = gxs.size()
+			for ii in range(gxs.size()):
+				gmm.set_instance_transform(ii, Transform3D(Basis(), Vector3(-4.72, 1.115, float(gxs[ii][0]))))
+			var gmmi: = MultiMeshInstance3D.new()
+			gmmi.multimesh = gmm
+			r.add_child(gmmi)
+			# a keg under the counter end, the tap block on the top
+			_tbox(r, Vector3(0.34, 0.46, 0.34), Vector3(-4.72, 0.28, -1.30), "metal", 1.2, Color(0.44, 0.45, 0.47))
+			_box(r, Vector3(0.12, 0.18, 0.14), Vector3(-4.66, 1.15, -1.62), Color(0.26, 0.26, 0.28), false)
+			for tz in [-1.68, -1.56]:
+				_box(r, Vector3(0.025, 0.11, 0.025), Vector3(-4.66, 1.29, tz), Color(0.32, 0.24, 0.11), false)
+			# three stools on the working side of the rail
+			var stoolmat: = StandardMaterial3D.new()
+			stoolmat.albedo_color = Color(0.17, 0.16, 0.17)
+			stoolmat.roughness = 0.55
+			stoolmat.metallic = 0.35
+			for sz in [-3.90, -2.80, -1.70]:
+				var seat: = CylinderMesh.new()
+				seat.top_radius = 0.19
+				seat.bottom_radius = 0.17
+				seat.height = 0.07
+				seat.radial_segments = 12
+				var smi: = MeshInstance3D.new()
+				smi.mesh = seat
+				smi.material_override = stoolmat
+				smi.position = Vector3(-3.85, 0.66, sz)
+				r.add_child(smi)
+				var col: = CylinderMesh.new()
+				col.top_radius = 0.035
+				col.bottom_radius = 0.045
+				col.height = 0.60
+				col.radial_segments = 8
+				var cmi2: = MeshInstance3D.new()
+				cmi2.mesh = col
+				cmi2.material_override = stoolmat
+				cmi2.position = Vector3(-3.85, 0.32, sz)
+				r.add_child(cmi2)
+				var bs: = CylinderMesh.new()
+				bs.top_radius = 0.22
+				bs.bottom_radius = 0.24
+				bs.height = 0.03
+				bs.radial_segments = 12
+				var bsi: = MeshInstance3D.new()
+				bsi.mesh = bs
+				bsi.material_override = stoolmat
+				bsi.position = Vector3(-3.85, 0.015, sz)
+				r.add_child(bsi)
+			# one warm light over the bar, and a dim one inside the bottles
+			_gang_member(r, Vector3(-5.18, 0.0, -2.60), -PI * 0.5, Color(0.15, 0.14, 0.16))
+			_pendant(r, Vector3(-4.30, ROOM_H - 0.78, -2.80), 1.9)
+			var bl: = OmniLight3D.new()
+			bl.position = Vector3(-5.25, 1.85, -2.80)
+			bl.omni_range = 4.2
+			bl.light_energy = 0.42
+			bl.light_color = Color(1.0, 0.76, 0.48)
+			r.add_child(bl)
 			# bare shelves on the back wall, on real brackets, one leaning out
 			for sy in [1.15, 1.75, 2.35]:
 				_tbox(r, Vector3(5.4, 0.06, 0.55), Vector3(-0.6, sy, -4.55), "shopfront", 1.1, Color(0.58, 0.46, 0.32))
@@ -1720,8 +1868,9 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 				_box(r, Vector3(0.03, 0.98, 0.72), Vector3(bp.x + 0.02, bp.y, bp.z), Color(0.1, 0.09, 0.12), false)
 				_tbox(r, Vector3(0.05, 0.86, 0.60), Vector3(bp.x, bp.y, bp.z), "paint", 1.1, bd[1], false)
 				_tbox(r, Vector3(0.03, 0.5, 0.34), Vector3(bp.x - 0.04, bp.y + 0.05, bp.z), "paint", 2.0, bd[2], false)
-			_box(r, Vector3(0.03, 0.98, 0.72), Vector3(-4.88, 1.9, -2.2), Color(0.1, 0.09, 0.12), false)
-			_tbox(r, Vector3(0.05, 0.86, 0.60), Vector3(-4.90, 1.9, -2.2), "paint", 1.1, Color(0.4, 0.2, 0.52), false)
+			# the picture belongs on the wall, past the end of the bar, not hanging in air
+			_box(r, Vector3(0.03, 0.98, 0.72), Vector3(-5.88, 1.9, 0.55), Color(0.1, 0.09, 0.12), false)
+			_tbox(r, Vector3(0.05, 0.86, 0.60), Vector3(-5.90, 1.9, 0.55), "paint", 1.1, Color(0.4, 0.2, 0.52), false)
 			# the wall the door is set in, the first thing you see walking in
 			_box(r, Vector3(2.6, 0.07, 0.07), Vector3(3.0, 2.05, hz - 0.14), Color(0.32, 0.3, 0.28), false)
 			var coatcols2: = [Color(0.24, 0.26, 0.18), Color(0.13, 0.15, 0.25), Color(0.3, 0.21, 0.14), Color(0.3, 0.16, 0.4)]
@@ -2574,7 +2723,10 @@ func _gang_member(parent: Node3D, local: Vector3, yaw: float, jacket: Color, sea
 			if bm2.size.y > 0.15 and bm2.size.y < 0.21 and bm2.size.x < 0.15:
 				bm2.size = Vector3(0.06, 0.19, 0.02)
 				c.position = Vector3(0, 0.40, -0.206)
-				c.material_override = _m(Color(0.87, 0.86, 0.82))
+				var plm: = StandardMaterial3D.new()
+				plm.albedo_color = Color(0.30, 0.30, 0.32)
+				plm.roughness = 0.75
+				c.material_override = plm
 	if seated:
 		h.pose_seated()
 		# hands down on the table instead of one arm out sideways
