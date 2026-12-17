@@ -112,7 +112,7 @@ func build() -> void :
 	pelvis.add_child(head)
 	_capsule(head, 0.055, 0.1, 0.02, skin_m)
 	_sphere(head, 0.115, Vector3(0, 0.13, 0), skin_m)
-	_box(head, Vector3(0.24, 0.1, 0.25), Vector3(0, 0.2, 0.01), hair_m)
+	_box(head, Vector3(0.222, 0.07, 0.232), Vector3(0, 0.19, 0.01), hair_m)
 	_box(head, Vector3(0.22, 0.13, 0.06), Vector3(0, 0.13, 0.1), hair_m)
 	_box(head, Vector3(0.05, 0.05, 0.05), Vector3(0, 0.11, -0.12), skin_m)
 

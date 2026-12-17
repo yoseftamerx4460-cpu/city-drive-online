@@ -204,7 +204,7 @@ func _piece(h: Node3D, kind: String) -> void :
 			_mesh(h.head, "sphere", Vector3(0.30, 0.30, 0.30), Vector3(0.0, 0.13, 0.09), jacket.darkened(0.12))
 			_mesh(h.pelvis, "box", Vector3(0.33, 0.10, 0.29), Vector3(0.0, 0.58, 0.02), jacket.darkened(0.06))
 		"headband":
-			_mesh(h.head, "box", Vector3(0.27, 0.05, 0.27), Vector3(0.0, 0.16, 0.0), Color(0.85, 0.20, 0.18))
+			_mesh(h.head, "box", Vector3(0.212, 0.034, 0.216), Vector3(0.0, 0.15, 0.0), Color(0.85, 0.20, 0.18))
 		_:
 			_mesh(h.head, "box", Vector3(0.10, 0.02, 0.10), Vector3(0.0, 0.30, -0.06), skin)
 
