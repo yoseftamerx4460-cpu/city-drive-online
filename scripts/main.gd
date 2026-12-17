@@ -2378,11 +2378,13 @@ func _run_viperdev() -> void :
 		[Vector3(176.50, 2.20, 350.50), Vector3(191.50, 2.40, 356.50), "vz_bays.png"], 
 		[Vector3(188.90, 1.65, 357.40), Vector3(191.60, 1.30, 357.90), "vz_bay_in.png"], 
 		[Vector3(182.50, 1.85, 351.00), Vector3(190.20, 1.70, 356.20), "vz_bay_close.png"], 
-		[Vector3(181.60, 1.70, 354.40), Vector3(191.00, 1.65, 354.40), "vz_bayA.png"]]
+		[Vector3(181.60, 1.70, 354.40), Vector3(191.00, 1.65, 354.40), "vz_bayA.png"], 
+		[Vector3(189.60, 3.05, 362.30), Vector3(191.20, 2.45, 364.20), "vz_mez_wide.png", 66.0]]
 	for sh in shots:
 		cam.global_position = sh[0]
+		cam.fov = float(sh[3]) if sh.size() > 3 else 70.0
 		cam.look_at(sh[1], Vector3.UP)
-		await _frames(20)
+		await _frames(150)
 		RenderingServer.force_draw(false)
 		await _frames(2)
 		# every UI layer off on the frame that gets saved

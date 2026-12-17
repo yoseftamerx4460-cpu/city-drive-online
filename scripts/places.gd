@@ -649,7 +649,10 @@ func _dress_vipers(ext: Node3D, zc: float) -> void :
 	_box(ext, Vector3(0.10, 0.34, 2.2), Vector3(79.35, 4.35, zc), purple, false, 2.2)
 	_box(ext, Vector3(0.14, 0.10, 2.4), Vector3(79.42, 4.55, zc), Color(0.12, 0.1, 0.14), false)
 	# graffiti: this is a gang still fighting for the block, so it is everywhere
-	var gz: = [-6.6, -5.4, 5.4, 6.6]
+	# only the two panels south of the bay mouth stay: the bay is cut out of this
+	# wall now, so the pair at +5.4 and +6.6 hung in the bay's air space above
+	# the deck with nothing behind them
+	var gz: = [-6.6, -5.4]
 	for k in range(gz.size()):
 		_box(ext, Vector3(0.06, 0.62 + 0.2 * (k % 2), 1.0 + 0.25 * (k % 2)), 
 			Vector3(79.74, 3.25 + 0.28 * (k % 2), zc + float(gz[k])), pale if k % 2 == 0 else purple, false)
@@ -1416,7 +1419,10 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 		for fsz in range(fsrows):
 			# 2 percent, not 5.5: on a warm floor the bigger spread read as a
 			# checkerboard of light and dark slabs
-			var fsv: float = 1.0 + 0.02 * float(((fsx * 7 + fsz * 13) % 5) - 2)
+			# 0.8 percent, not 4: at 4 the tone steps between slabs read from the
+			# floor as pale wedges lying across the room, because the joints between
+			# slabs are flush and invisible, so only the steps showed
+			var fsv: float = 1.0 + 0.008 * float(((fsx * 7 + fsz * 13) % 5) - 2)
 			var fscol: Color = Color(floor_tint.r * fsv, floor_tint.g * fsv, floor_tint.b * fsv)
 			# slabs overlap by a centimetre: the old 3 cm joint showed the dark void
 			# under the room as a seam across the floor

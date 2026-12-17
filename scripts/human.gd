@@ -117,6 +117,14 @@ func build() -> void :
 	var hcap: = _sphere(head, 0.121, Vector3(0, 0.162, 0.022), hair_m)
 	hcap.scale = Vector3(1.0, 0.78, 1.0)
 	_box(head, Vector3(0.05, 0.05, 0.05), Vector3(0, 0.11, -0.12), skin_m)
+	# a face, not a pale egg: two eyes under two brows. Both sit a few millimetres
+	# proud of the skull so they never fight the sphere for depth, and the brows
+	# take the hair colour so every character's brows match his own hair.
+	var eye_m: = _mat(Color(0.10, 0.09, 0.11), 0.5)
+	var brow_m: = _mat(_hair.lightened(0.10), 0.6)
+	for ex in [-0.043, 0.043]:
+		_box(head, Vector3(0.032, 0.026, 0.018), Vector3(float(ex), 0.146, -0.098), eye_m)
+		_box(head, Vector3(0.042, 0.016, 0.018), Vector3(float(ex), 0.176, -0.094), brow_m)
 
 
 	arm_l = Node3D.new()
