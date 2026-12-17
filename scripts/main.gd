@@ -371,6 +371,8 @@ func _ready() -> void :
 		await _run_charshot()
 	elif "--accountmock" in args:
 		await _run_accountmock()
+	elif "--baycost" in args:
+		await _run_baycost()
 	elif "--gangtour" in args:
 		await _run_gangtour()
 	elif "--roomregress" in args:
@@ -765,6 +767,44 @@ func _run_accountshot() -> void:
 
 ## Proves the account and character calls against a local mock server, both the
 ## accepted path and a refusal, so the screen is not shipped on a code reading.
+## What the workshop bay costs the frame, and what leaving the car out of it would
+## save: the same camera twice, with the car and its loose parts hidden the second time.
+func _run_baycost() -> void:
+	game_active = true
+	var tries: = 0
+	while not _boot_closed and tries < 1200:
+		await _frames(1)
+		tries += 1
+	await _frames(20)
+	var door: Vector3 = Vector3.ZERO
+	var yaw: float = 0.0
+	for d in places.doors:
+		if String(d["place"]) == "vipers" and not bool(d["inside"]):
+			door = d["pos"]
+			yaw = float(d["yaw"])
+	var outward: Vector3 = Vector3(sin(yaw), 0.0, cos(yaw))
+	var bcam: = Camera3D.new()
+	bcam.far = 400.0
+	bcam.fov = 65.0
+	add_child(bcam)
+	bcam.global_position = door + outward * 8.0 + Vector3(0.0, 1.70, 0.0)
+	bcam.look_at(Vector3(door.x - outward.x * 1.0, 1.30, door.z - outward.z * 1.0), Vector3.UP)
+	bcam.current = true
+	await _frames(14)
+	await RenderingServer.frame_post_draw
+	print("BAYCOST door=", door, " with_car calls=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " objects=", Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME), " prims=", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+	DirAccess.make_dir_recursive_absolute("/tmp/bay")
+	get_viewport().get_texture().get_image().save_png("/tmp/bay/bay_with_car.png")
+	var hid: = 0
+	for n in find_children("bay_*", "Node3D", true, false):
+		(n as Node3D).visible = false
+		hid += 1
+	await _frames(8)
+	await RenderingServer.frame_post_draw
+	print("BAYCOST hidden=", hid, " empty_bay calls=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " objects=", Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME), " prims=", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+	get_viewport().get_texture().get_image().save_png("/tmp/bay/bay_empty.png")
+	get_tree().quit()
+
 func _run_accountmock() -> void:
 	var tries: = 0
 	while not _boot_closed and tries < 1200:
