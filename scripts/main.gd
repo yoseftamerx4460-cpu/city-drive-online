@@ -2741,17 +2741,35 @@ func _run_scrapshot() -> void :
 	add_child(cam)
 	cam.current = true
 	var o: Vector3 = (places.places["scrap"] as Dictionary)["origin"]
+	# the HUD puts itself back on every frame, so it is stopped, not just hidden
+	if is_instance_valid(boot):
+		boot.visible = false
+	if hud != null and is_instance_valid(hud):
+		hud.process_mode = Node.PROCESS_MODE_DISABLED
+		hud.visible = false
 	print("SCRAPORIGIN o=", o)
 	var shots: = [[o + Vector3( - 64.0, 5.5, 2.0), o + Vector3(0.0, 2.0, 0.0), "scrap_street.png"], 
 		[o + Vector3( - 26.0, 9.0, 26.0), o + Vector3(6.0, 2.0, 0.0), "scrap_yard.png"], 
 		[o + Vector3(3.0, 5.0, -34.0), o + Vector3(19.0, 2.4, -24.0), "scrap_office.png"], 
-		[Vector3(28.0, 3.4, -393.0), Vector3(33.0, 2.4, -388.5), "scrap_work.png"]]
+		[Vector3(4.6, 1.25, -370.0), Vector3(10.0, 1.15, -376.0), "scrap_work.png"], 
+		[Vector3( - 26.6, 1.7, -377.6), Vector3( - 32.2, 1.4, -381.0), "scrap_quads.png"], 
+		[Vector3(12.0, 2.2, -340.0), Vector3(12.0, 1.4, -348.0), "scrap_pile.png"]]
 	for sh in shots:
 		cam.global_position = sh[0]
 		cam.look_at(sh[1], Vector3.UP)
 		await _frames(24)
 		RenderingServer.force_draw(false)
 		await _frames(2)
+		# main re-shows the HUD every frame and the map / touch pads sit on their own layers,
+		# so every UI layer is hidden on the very frame that gets saved
+		if is_instance_valid(boot):
+			boot.visible = false
+		for ch in get_children():
+			if ch is CanvasLayer:
+				ch.visible = false
+		var padn: = get_node_or_null("/root/Pad")
+		if padn is CanvasLayer:
+			(padn as CanvasLayer).visible = false
 		RenderingServer.force_draw(false)
 		for pr in [["doors", Vector3(24.2, 1.2, -393.2)], ["liftcar", Vector3(32.5, 3.4, -388.5)], ["pile", Vector3(12.0, 2.4, -348.5)], ["office", Vector3(19.0, 1.95, -384.0)], ["steel", Vector3(-32.4, 1.6, -381.2)]]:
 			print("PROJ ", String(sh[2]), " ", pr[0], " ", cam.unproject_position(pr[1]))

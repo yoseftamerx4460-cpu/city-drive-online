@@ -1993,21 +1993,13 @@ func _build_yard(c: Vector3, col: Color, key: String, id: String) -> void :
 		var row: int = int(pc[1])
 		var bx: float = c.x + 7.0 + float(int(pc[0])) * 5.0 - float(row) * 2.5
 		var bz: float = c.z + 11.0 + float(bi % 2) * 1.5
-		var by: float = 0.72 + float(row) * 1.45
-		var bh: float = 0.95 + 0.12 * float(bi % 4)
-		var body: = _box(yr, Vector3(4.5 + 0.3 * float(bi % 3), bh, 1.9 + 0.2 * float(bi % 2)), Vector3(bx, by, bz), body_cols[bi % body_cols.size()], true)
-		body.rotation.y = 0.13 * float(bi % 5) - 0.26
-		_box(yr, Vector3(2.9, 0.55, 1.9), Vector3(bx - 0.5, by + 0.78, bz), rust.darkened(0.26), false).rotation.y = body.rotation.y
-		_box(yr, Vector3(1.5, 0.3, 1.9), Vector3(bx + 1.9, by + 0.5, bz), rust.darkened(0.2), false).rotation.y = body.rotation.y
-		for wz in [-0.85, 0.85]:
-			_box(yr, Vector3(1.1, 0.55, 0.3), Vector3(bx + 1.7, by - 0.35, bz + wz), dark, false)
-			_box(yr, Vector3(1.1, 0.55, 0.3), Vector3(bx - 1.7, by - 0.35, bz + wz), dark, false)
+		var by: float = 0.55 + float(row) * 0.86
+		_crushed_body(yr, Vector3(bx, by, bz), 0.13 * float(bi % 5) - 0.26, body_cols[bi % body_cols.size()], 4.4 + 0.25 * float(bi % 3), dark, rust)
 	# loose bodies tipped against the back wall
 	for hi in range(4):
 		var hx: float = c.x + 17.0 + float(hi % 2) * 3.4
 		var hz: float = c.z + 23.0 + float(int(hi / 2)) * 2.8
-		var hb: = _box(yr, Vector3(4.4, 1.1, 2.0), Vector3(hx, 0.8 + float(int(hi / 2)) * 1.3, hz), rust.darkened(0.14), true)
-		hb.rotation = Vector3(0.0, 0.3 * float(hi - 1), 0.12 if hi % 2 == 0 else - 0.1)
+		_crushed_body(yr, Vector3(hx, 0.35 + float(int(hi / 2)) * 0.86, hz), 0.3 * float(hi - 1), rust.darkened(0.14), 4.4, dark, rust)
 	# the crane: a mast, a jib over the pile, and a car hanging off it
 	var mx: = c.x + 22.0
 	var mz: = c.z + 15.0
@@ -2072,8 +2064,10 @@ func _build_yard(c: Vector3, col: Color, key: String, id: String) -> void :
 				var eb: = _box(yr, Vector3(4.1 + 0.5 * float((er + ei) % 3), 0.95 + 0.15 * float((er + ec) % 3), 1.85 + 0.25 * float(ec)), Vector3(ex, ey, ez), bcol, true)
 				eb.rotation = Vector3(0.0, 0.17 * float(((er + ec + ei) % 4) - 1.5), 0.07 * float((er + ec) % 3) - 0.07)
 				if (er + ec) % 2 == 0:
-					var lid: = _box(yr, Vector3(2.7, 0.5, 1.8), Vector3(ex - 0.4, ey + 0.72, ez), rust.darkened(0.26), false)
-					lid.rotation.z = 0.06
+					var lid: = _box(yr, Vector3(1.5, 0.10, 1.78), Vector3(ex - 1.05, ey + 0.60, ez), rust.darkened(0.26), false)
+					lid.rotation = Vector3(0.0, eb.rotation.y, 0.20)
+					var lid2: = _box(yr, Vector3(1.6, 0.10, 1.74), Vector3(ex + 0.30, ey + 0.50, ez), rust.darkened(0.22), false)
+					lid2.rotation = Vector3(0.0, eb.rotation.y, - 0.14)
 				else:
 					for wz2 in [-0.82, 0.82]:
 						_box(yr, Vector3(1.1, 0.55, 0.3), Vector3(ex + 1.6, ey - 0.28, ez + wz2), dark, false)
@@ -2086,12 +2080,24 @@ func _build_yard(c: Vector3, col: Color, key: String, id: String) -> void :
 			for hy2 in [-0.26, 0.26]:
 				_disc(yr, 0.345, 0.07, dp3 + Vector3(0.0, hy2, 0.0), rust.darkened(0.3))
 	# sheet steel leaning in bundles against the fence
-	for lb in range(5):
-		var lx2: float = c.x - H + 1.6
-		var lz2: float = c.z - 28.0 + float(lb) * 3.4
-		var sh3: = _box(yr, Vector3(0.14, 3.4, 2.6), Vector3(lx2, 1.6, lz2), steel.darkened(0.04 * float(lb)), true)
-		sh3.rotation.z = - 0.30
-		sh3.rotation.y = 0.05 * float(lb)
+	for lb in range(3):
+		var lx2: float = c.x - H + 1.9
+		var lz2: float = c.z - 27.0 + float(lb) * 4.6
+		_box(yr, Vector3(2.10, 0.16, 2.00), Vector3(lx2, 0.30, lz2), Color(0.26, 0.22, 0.18), false)
+		for pl in range(5):
+			var sh3: = _box(yr, Vector3(0.05, 2.30, 1.72), Vector3(lx2 + 0.09 * float(pl), 1.40, lz2), steel.darkened(0.05 * float(pl)), true)
+			sh3.rotation.z = 0.42
+			sh3.rotation.y = 0.02 * float(pl) + 0.14 * float(lb) - 0.14
+		# the sheet on the outside of the bundle is rusted, so the face of the
+		# stack is not one flat panel of the same steel
+		var sh4: = _box(yr, Vector3(0.05, 1.80, 1.16), Vector3(lx2 + 0.45, 1.34, lz2 - 0.10), rust.darkened(0.18), true)
+		sh4.rotation.z = 0.42
+		sh4.rotation.y = 0.03 * float(lb)
+		# two straps round the bundle
+		for sy in [0.55, 1.75]:
+			var st: = _box(yr, Vector3(0.60, 0.07, 0.07), Vector3(lx2 + 0.22, sy, lz2 + 0.86), Color(0.18, 0.18, 0.19), false)
+			st.rotation.z = 0.42
+		_box(yr, Vector3(0.12, 0.10, 1.78), Vector3(lx2 - 0.16, 0.34, lz2), rust.darkened(0.3), false)
 	# a tyre wall just inside the gate
 	for tw in range(8):
 		for th in range(2):
@@ -2225,7 +2231,7 @@ func _build_yard(c: Vector3, col: Color, key: String, id: String) -> void :
 	var roof_col: = Color(0.50, 0.28, 0.18)
 	var inside_col: = Color(0.09, 0.09, 0.10)
 	var well_col: = Color(0.05, 0.05, 0.06)
-	var tarp: = Color(0.30, 0.34, 0.24)
+	var tarp: = Color(0.32, 0.36, 0.44)
 	# a car stripped and up on axle stands. The silhouette has to say car from the
 	# street: a sloping bonnet, a cabin narrower than the body, a roof on its own
 	# tone, four empty wheel wells you can see into, and no glass in the frames.
@@ -2336,29 +2342,63 @@ func _build_yard(c: Vector3, col: Color, key: String, id: String) -> void :
 	# a bumper at each end, so neither end of the body reads as a black hole
 	_box(lift_car, Vector3(0.12, 0.15, 1.74), Vector3(1.90, 0.22, 0), Color(0.42, 0.42, 0.40), false)
 	_box(lift_car, Vector3(0.12, 0.15, 1.66), Vector3(-1.94, 0.18, 0), Color(0.42, 0.42, 0.40), false)
-	# a project under a tarp, roped down, wheels showing under the hem
+	# a project under a tarp: a car under fabric. The canvas follows a car's
+	# shape instead of sitting on it as a box: a bonnet that slopes, a rake up
+	# the windscreen, a roof hump, a drop over the boot, the arches pushing the
+	# cloth out at the corners, a hem that stops above the ground, and ropes
+	# tied down across it.
 	var tx: float = c.x + 10.0
 	var tz: float = c.z - 16.0
-	# a car under the tarp: the hem rides up over the wheels, the body is long and
-	# low, the bonnet slopes at one end and the cabin lifts the canvas over it
-	var tbody: = _box(yr, Vector3(3.62, 0.62, 1.84), Vector3(tx, gnd + 0.70, tz), tarp, true)
-	# the hem rides above the wheels at the ends instead of sitting on the ground
-	var tnose: = _box(yr, Vector3(0.96, 0.46, 1.76), Vector3(tx - 1.92, gnd + 0.56, tz), tarp.lightened(0.03), true)
-	tnose.rotation.z = - 0.16
-	var ttail: = _box(yr, Vector3(0.84, 0.48, 1.76), Vector3(tx + 1.96, gnd + 0.58, tz), tarp.lightened(0.02), true)
-	ttail.rotation.z = 0.14
-	var thump: = _box(yr, Vector3(1.72, 0.42, 1.70), Vector3(tx + 0.14, gnd + 1.16, tz), tarp.lightened(0.06), true)
-	# canvas stretched from the hump down to the bonnet and down to the tail:
-	# sloping panels, so there is no hard vertical step between the levels
-	var tsf: = _box(yr, Vector3(0.86, 0.09, 1.74), Vector3(tx - 0.92, gnd + 1.02, tz), tarp.lightened(0.05), true)
-	tsf.rotation.z = 0.60
-	var tsb: = _box(yr, Vector3(0.86, 0.09, 1.74), Vector3(tx + 1.12, gnd + 1.02, tz), tarp.lightened(0.04), true)
-	tsb.rotation.z = - 0.55
-	for rz in [tz - 0.78, tz + 0.78]:
-		_box(yr, Vector3(3.60, 0.09, 0.09), Vector3(tx, gnd + 0.60, float(rz)), Color(0.34, 0.30, 0.21), false)
-	for wz4 in [tz - 0.74, tz + 0.74]:
-		for wx4 in [-1.44, 1.44]:
-			_box(yr, Vector3(0.72, 0.40, 0.24), Vector3(tx + float(wx4), gnd + 0.20, float(wz4)), Color(0.07, 0.07, 0.08), false)
+	var fab: Color = tarp.lightened(0.08)
+	var fabd: Color = tarp.darkened(0.06)
+	var rope: Color = Color(0.20, 0.18, 0.14)
+	# the wheels, half hidden under the hem
+	var twm: = CylinderMesh.new()
+	twm.top_radius = 0.33
+	twm.bottom_radius = 0.33
+	twm.height = 0.22
+	for twx in [ - 1.26, 1.26]:
+		for twz in [ - 0.80, 0.80]:
+			var twh: = MeshInstance3D.new()
+			twh.mesh = twm
+			twh.material_override = _m(Color(0.07, 0.07, 0.08))
+			twh.rotation.x = PI * 0.5
+			twh.position = Vector3(tx + float(twx), gnd + 0.30, tz + float(twz))
+			yr.add_child(twh)
+	# the cloth over the flanks, the hem stopping at the axle line
+	_box(yr, Vector3(3.50, 0.66, 1.90), Vector3(tx, gnd + 0.66, tz), fab, true)
+	# the arches push the cloth out over each wheel
+	for twx in [ - 1.26, 1.26]:
+		for twz in [ - 0.92, 0.92]:
+			_box(yr, Vector3(0.96, 0.52, 0.16), Vector3(tx + float(twx), gnd + 0.56, tz + float(twz)), fabd, false)
+	# the bonnet slopes down to the nose
+	var tb: = _box(yr, Vector3(1.34, 0.10, 1.86), Vector3(tx - 1.02, gnd + 1.02, tz), fab.lightened(0.03), true)
+	tb.rotation.z = 0.26
+	# the rake up the windscreen
+	var tr: = _box(yr, Vector3(1.02, 0.10, 1.74), Vector3(tx - 0.36, gnd + 1.30, tz), fab, true)
+	tr.rotation.z = 0.52
+	# the roof hump: two panels over the cabin, the cloth sagging between them
+	var tr1: = _box(yr, Vector3(0.88, 0.10, 1.66), Vector3(tx + 0.22, gnd + 1.56, tz), fab.lightened(0.06), true)
+	tr1.rotation.z = - 0.05
+	var tr2: = _box(yr, Vector3(0.82, 0.10, 1.62), Vector3(tx + 0.96, gnd + 1.50, tz), fab.lightened(0.02), true)
+	tr2.rotation.z = - 0.11
+	# the drop over the boot, and the tail
+	var td: = _box(yr, Vector3(0.82, 0.10, 1.62), Vector3(tx + 1.52, gnd + 1.26, tz), fab, true)
+	td.rotation.z = - 0.60
+	_box(yr, Vector3(0.44, 0.62, 1.86), Vector3(tx + 1.90, gnd + 0.66, tz), fabd, true)
+	# creases where the cloth is pulled over the shape
+	_box(yr, Vector3(0.06, 0.03, 1.70), Vector3(tx - 0.62, gnd + 1.20, tz), fabd, false)
+	_box(yr, Vector3(0.06, 0.03, 1.72), Vector3(tx + 0.62, gnd + 1.46, tz), fabd, false)
+	# three ropes over the top and a rope round the hem
+	_box(yr, Vector3(0.11, 0.09, 1.96), Vector3(tx - 1.12, gnd + 1.14, tz), rope, false)
+	_box(yr, Vector3(0.11, 0.09, 1.72), Vector3(tx + 0.14, gnd + 1.63, tz), rope, false)
+	_box(yr, Vector3(0.11, 0.09, 1.68), Vector3(tx + 1.28, gnd + 1.56, tz), rope, false)
+	for rz in [ - 0.95, 0.95]:
+		_box(yr, Vector3(3.52, 0.06, 0.06), Vector3(tx, gnd + 0.36, tz + float(rz)), rope, false)
+	# the rope ends tied off at the hem, so it reads as tied down
+	for kx in [ - 1.30, 1.30]:
+		_box(yr, Vector3(0.13, 0.22, 0.13), Vector3(tx + float(kx), gnd + 0.44, tz + 0.98), rope, false)
+		_box(yr, Vector3(0.13, 0.22, 0.13), Vector3(tx + float(kx), gnd + 0.44, tz - 0.98), rope, false)
 	# the crew, in their colours, where a crew actually stands
 	if not ("noyardcrew" in OS.get_cmdline_user_args()):
 		_gang_member(yr, Vector3(c.x - H + 4.0, 0.0, c.z + 8.5), deg_to_rad(90.0), yellow)
@@ -2931,6 +2971,44 @@ func _add_merged(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArr
 	add_child(out)
 
 # The city surface (roads, pavement, kerbs, markings) is not a primitive: it is
+# one crushed car for the pile: a long low body, a roof bent over a ridge
+# instead of a flat lid, a raked windscreen frame, a wheel arch at each corner
+# and folded metal at the front, so a stack of them is a heap of cars and not a
+# stack of boxes
+func _crushed_body(yr: Node3D, base: Vector3, yaw: float, col: Color, wid: float, dark: Color, rust: Color) -> void :
+	var g: = Node3D.new()
+	g.position = base
+	g.rotation.y = yaw
+	yr.add_child(g)
+	var half: float = wid * 0.5
+	_box(g, Vector3(wid, 0.48, 1.90), Vector3(0.0, 0.24, 0.0), col, true)
+	# the roofline: two plates at different angles meeting at a ridge, the front
+	# one flatter than the back, so it bends instead of running straight
+	var rf: = _box(g, Vector3(half * 0.74, 0.09, 1.42), Vector3(half * 0.30, 0.60, 0.0), col.lightened(0.05), true)
+	rf.rotation.z = - 0.17
+	var rb: = _box(g, Vector3(half * 0.80, 0.09, 1.40), Vector3( - half * 0.34, 0.63, 0.0), col.lightened(0.02), true)
+	rb.rotation.z = 0.23
+	# the dark glasshouse under it, and the pillars that hold the roof up
+	_box(g, Vector3(half * 1.00, 0.30, 1.34), Vector3(0.0, 0.48, 0.0), Color(0.07, 0.07, 0.08), false)
+	for px in [ - half * 0.52, half * 0.50]:
+		for pz in [ - 0.63, 0.63]:
+			_box(g, Vector3(0.09, 0.36, 0.09), Vector3(float(px), 0.46, float(pz)), col.darkened(0.16), false)
+	# the windscreen frame, raked back off the bonnet, with a bar across its top
+	var ws: = _box(g, Vector3(0.09, 0.40, 1.36), Vector3(half * 0.62, 0.48, 0.0), Color(0.09, 0.09, 0.10), false)
+	ws.rotation.z = 0.46
+	_box(g, Vector3(0.08, 0.07, 1.40), Vector3(half * 0.78, 0.66, 0.0), col.darkened(0.24), false).rotation.z = 0.46
+	# a wheel arch at each corner: dark under the sill, with a lip over it
+	for ax in [ - half * 0.58, half * 0.56]:
+		for az in [ - 0.86, 0.86]:
+			_box(g, Vector3(1.02, 0.34, 0.15), Vector3(float(ax), 0.13, float(az)), dark, false)
+			_box(g, Vector3(1.12, 0.08, 0.19), Vector3(float(ax), 0.38, float(az)), col.darkened(0.24), false)
+	# the crumple: three wedges of folded metal, each at its own angle, so the
+	# front edge is a torn line and not a straight one
+	for cw in range(3):
+		var wb: = _box(g, Vector3(0.42, 0.26 + 0.09 * float(cw), 0.94), Vector3( - half - 0.08 + 0.15 * float(cw), 0.26 + 0.09 * float(cw % 2), - 0.34 + 0.34 * float(cw)), rust.darkened(0.10 + 0.09 * float(cw)), false)
+		wb.rotation.z = 0.36 - 0.24 * float(cw)
+		wb.rotation.x = 0.20 * float(cw) - 0.20
+
 # a pile of small ArrayMesh chunks, each with one surface and its own material,
 # and at spawn they are the largest single owner of draw calls. Merge them per
 # material per cell, keeping UVs so the asphalt does not smear.
