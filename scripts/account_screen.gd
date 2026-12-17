@@ -3,8 +3,7 @@ extends CanvasLayer
 ## Login or create an account, then pick a character. Runs the same way the mode
 ## screen does: show_now(), then a signal when the player is done or backs out.
 
-signal finished(ok: bool)
-signal cancelled
+signal closed(ok: bool)
 
 const BG: Color = Color(0.07, 0.07, 0.09, 1.0)
 const PANEL: Color = Color(0.13, 0.13, 0.16, 1.0)
@@ -23,6 +22,7 @@ const CHARACTERS: Array = [
 ]
 
 var net: Node
+var _font: Font
 var _user: LineEdit
 var _pass: LineEdit
 var _msg: Label
@@ -35,6 +35,7 @@ var _chosen: bool = false
 func _ready() -> void :
 	layer = 3
 	visible = false
+	_font = load("res://assets/fonts/NotoSansArabic-Regular.ttf")
 	var root: = Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -85,6 +86,7 @@ func show_now() -> void :
 func _label(parent: Node, text: String, size: int, col: Color) -> Label:
 	var l: = Label.new()
 	l.text = text
+	l.add_theme_font_override("font", _font)
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", col)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -94,6 +96,7 @@ func _label(parent: Node, text: String, size: int, col: Color) -> Label:
 func _field(parent: Node, hint: String) -> LineEdit:
 	var f: = LineEdit.new()
 	f.placeholder_text = hint
+	f.add_theme_font_override("font", _font)
 	f.custom_minimum_size = Vector2(0, 54)
 	f.add_theme_font_size_override("font_size", 22)
 	f.alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -103,6 +106,7 @@ func _field(parent: Node, hint: String) -> LineEdit:
 func _button(parent: Node, text: String, col: Color, cb: Callable) -> Button:
 	var b: = Button.new()
 	b.text = text
+	b.add_theme_font_override("font", _font)
 	b.custom_minimum_size = Vector2(160, 56)
 	b.add_theme_font_size_override("font_size", 22)
 	var sb: = StyleBoxFlat.new()
@@ -216,8 +220,8 @@ func _commit_character(what: String) -> void :
 
 func _enter() -> void :
 	visible = false
-	finished.emit(true)
+	closed.emit(true)
 
 func _back() -> void :
 	visible = false
-	cancelled.emit()
+	closed.emit(false)

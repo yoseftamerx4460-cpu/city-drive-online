@@ -22,6 +22,8 @@ const LifeScript = preload("res://scripts/life.gd")
 const KitScript = preload("res://scripts/kit.gd")
 const BootScript = preload("res://scripts/boot_screen.gd")
 const ModeScript = preload("res://scripts/mode_screen.gd")
+const AccountNetScript = preload("res://scripts/account_net.gd")
+const AccountScreenScript = preload("res://scripts/account_screen.gd")
 const DiagScript = preload("res://scripts/diag.gd")
 const Blob = preload("res://scripts/blob.gd")
 
@@ -37,6 +39,8 @@ var props: Node3D
 var dialog: CanvasLayer
 var intro: CanvasLayer
 var mode_screen: CanvasLayer
+var account_net: Node
+var account_screen: CanvasLayer
 var map: CanvasLayer
 var capturing: = false
 var measuring: = false
@@ -205,6 +209,11 @@ func _ready() -> void :
 	add_child(intro)
 	mode_screen = ModeScript.new()
 	add_child(mode_screen)
+	account_net = AccountNetScript.new()
+	add_child(account_net)
+	account_screen = AccountScreenScript.new()
+	account_screen.net = account_net
+	add_child(account_screen)
 
 	_warm_begin()
 	_warm_step()
@@ -351,6 +360,8 @@ func _ready() -> void :
 	elif "--modeshot" in args:
 		await _run_modeshot()
 		return
+	elif "--accountshot" in args:
+		await _run_accountshot()
 	elif "--gangtour" in args:
 		await _run_gangtour()
 	elif "--roomregress" in args:
@@ -607,12 +618,21 @@ func _ready() -> void :
 		# the loading bar has finished: he picks how he is playing before anything
 		# else happens, and offline is the game exactly as it is today
 		boot.visible = false
-		mode_screen.show_now()
-		# --offline presses the button for a headless check of the branch
-		if "--offline" in args:
-			await _frames(20)
-			mode_screen._on_pressed("offline")
-		var mode: String = await mode_screen.pick()
+		var mode: String = ""
+		while mode == "":
+			mode_screen.show_now()
+			# --offline presses the button for a headless check of the branch
+			if "--offline" in args:
+				await _frames(20)
+				mode_screen._on_pressed("offline")
+			mode = await mode_screen.pick()
+			if mode == "online":
+				# the account step: sign in or create, then the character. Back out of
+				# it and he is at the mode screen again, not in the city
+				account_screen.show_now()
+				var acct_ok: bool = await account_screen.closed
+				if not acct_ok:
+					mode = ""
 		print("MODE picked=", mode)
 		game_active = true
 		places.enter_instant("apartment")
@@ -711,6 +731,21 @@ func _run_modeshot() -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("/tmp/mode/mode_online.png")
 	print("MODESHOT saved")
+	get_tree().quit()
+
+func _run_accountshot() -> void:
+	var tries: = 0
+	while not _boot_closed and tries < 1200:
+		await _frames(1)
+		tries += 1
+	await _frames(10)
+	boot.visible = false
+	DirAccess.make_dir_recursive_absolute("/tmp/acct")
+	account_screen.show_now()
+	await _frames(14)
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("/tmp/acct/login.png")
+	print("ACCTSHOT saved")
 	get_tree().quit()
 
 func _run_gangtour() -> void:

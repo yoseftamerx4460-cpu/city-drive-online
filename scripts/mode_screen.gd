@@ -86,11 +86,6 @@ func _button(ar: String, en: String, y: float, col: Color, mode: String) -> void
 	_root.add_child(b)
 
 func _on_pressed(mode: String) -> void :
-	if mode == "online":
-		# the account step is not in this build: say it here rather than walk him
-		# into a screen that does not exist
-		_note.text = "أونلاين لسه مش في النسخة دي. اختار أوفلاين وكل حاجة شغالة."
-		return
 	_picked = mode
 	chosen.emit(mode)
 
@@ -104,3 +99,6 @@ func pick() -> String:
 
 func show_now() -> void:
 	visible = true
+	_picked = ""
+	if _note != null:
+		_note.text = ""

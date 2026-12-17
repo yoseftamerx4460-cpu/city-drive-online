@@ -2058,57 +2058,86 @@ func _build_yard(c: Vector3, col: Color, key: String, id: String) -> void :
 	_box(yr, Vector3(1.2, 0.6, 1.0), Vector3(c.x - 3.6, 0.35, c.z - 21.0), steel, false)
 	# --- the working part of the yard. Everything above lines the fence; the middle
 	# of the sand was empty, and a yard with nothing being worked on is a car park.
-	# A car stripped and up on blocks, a two post lift with one in the air, doors
-	# racked against it, and a project under a tarp.
-	var block_col: = Color(0.44, 0.25, 0.16)
-	var tarp: = Color(0.26, 0.31, 0.22)
+	# Placed against the camera's own projection: the street camera looks along +z
+	# from the gate, and only x 9..33, z -393..-370 is inside the frame.
 	var gnd: float = 0.23
-	# a car up on blocks: wheels off, body on four stands, bonnet open and empty
+	var body_col: = Color(0.44, 0.23, 0.14)
+	var roof_col: = Color(0.50, 0.28, 0.18)
+	var inside_col: = Color(0.09, 0.09, 0.10)
+	var well_col: = Color(0.05, 0.05, 0.06)
+	var tarp: = Color(0.30, 0.34, 0.24)
+	# a car stripped and up on axle stands. The silhouette has to say car from the
+	# street: a sloping bonnet, a cabin narrower than the body, a roof on its own
+	# tone, four empty wheel wells you can see into, and no glass in the frames.
 	var bc: = Node3D.new()
-	bc.position = Vector3(c.x + 27.0, 0.0, c.z - 31.0)
-	bc.rotation.y = 0.34
+	bc.position = Vector3(c.x + 26.5, 0.0, c.z - 32.0)
+	bc.rotation.y = 0.06
 	yr.add_child(bc)
-	# axle stands under the sills, low enough that the car is up on them and not
-	# floating over them: a base plate, a post, a cradle
-	for wx in [-1.30, 1.30]:
-		for wz in [-0.72, 0.72]:
-			_box(bc, Vector3(0.46, 0.08, 0.44), Vector3(float(wx), gnd + 0.04, float(wz)), Color(0.24, 0.21, 0.18), true)
-			_box(bc, Vector3(0.18, 0.34, 0.18), Vector3(float(wx), gnd + 0.24, float(wz)), Color(0.30, 0.27, 0.22), true)
-			_box(bc, Vector3(0.34, 0.09, 0.26), Vector3(float(wx), gnd + 0.44, float(wz)), Color(0.20, 0.18, 0.16), true)
-	_box(bc, Vector3(4.30, 0.72, 1.86), Vector3(0, gnd + 0.84, 0), block_col, true)
-	_box(bc, Vector3(2.10, 0.62, 1.70), Vector3(-0.20, gnd + 1.51, 0), block_col.darkened(0.14), true)
-	_box(bc, Vector3(1.34, 0.12, 1.60), Vector3(-2.05, gnd + 1.20, 0), Color(0.08, 0.08, 0.09), false)
-	_box(bc, Vector3(0.44, 0.34, 0.26), Vector3(1.30, gnd + 0.72, 0.80), Color(0.30, 0.28, 0.24), false)
-	# the doors off it, leaning against the sills
-	for dz in [-1.02, 1.02]:
-		var dp: = _box(bc, Vector3(1.16, 0.80, 0.06), Vector3(0.30, gnd + 0.42, float(dz) * 1.22), block_col.darkened(0.18), false)
-		dp.rotation.x = 0.10 * float(dz)
-	# the two post lift, and a car in the air on its arms
-	var lx: float = c.x + 22.6
-	var lz: float = c.z - 30.5
+	for wx in [-1.32, 1.32]:
+		for wz in [-0.74, 0.74]:
+			_box(bc, Vector3(0.48, 0.08, 0.46), Vector3(float(wx), gnd + 0.04, float(wz)), Color(0.24, 0.21, 0.18), true)
+			_box(bc, Vector3(0.18, 0.32, 0.18), Vector3(float(wx), gnd + 0.22, float(wz)), Color(0.30, 0.27, 0.22), true)
+			_box(bc, Vector3(0.36, 0.08, 0.28), Vector3(float(wx), gnd + 0.40, float(wz)), Color(0.20, 0.18, 0.16), true)
+	# floor pan, then the wheel wells cut in as dark recesses at each corner
+	_box(bc, Vector3(3.90, 0.26, 1.76), Vector3(0, gnd + 0.53, 0), body_col.darkened(0.22), true)
+	for wx in [-1.28, 1.28]:
+		for wz in [-0.70, 0.70]:
+			_box(bc, Vector3(0.94, 0.46, 0.34), Vector3(float(wx), gnd + 0.46, float(wz)), well_col, false)
+	# the body sides, with the door apertures open so it reads as stripped
+	_box(bc, Vector3(1.10, 0.34, 1.86), Vector3(1.55, gnd + 0.72, 0), body_col, true)
+	_box(bc, Vector3(0.90, 0.34, 1.86), Vector3(-1.45, gnd + 0.72, 0), body_col, true)
+	_box(bc, Vector3(0.30, 0.34, 1.86), Vector3(0.05, gnd + 0.72, 0), body_col.darkened(0.12), true)
+	# the sloping bonnet: a panel tipped down at the front, a shade lighter
+	var bon: = _box(bc, Vector3(1.36, 0.10, 1.80), Vector3(-1.62, gnd + 1.00, 0), body_col.lightened(0.10), true)
+	bon.rotation.z = - 0.17
+	_box(bc, Vector3(1.10, 0.30, 1.78), Vector3(1.52, gnd + 1.02, 0), body_col.darkened(0.06), true)
+	# the cabin: four pillars and a roof, so you see the dark inside, not a box
+	_box(bc, Vector3(1.46, 0.50, 1.50), Vector3(0, gnd + 1.30, 0), inside_col, false)
+	for px in [-0.76, 0.76]:
+		for pz in [-0.78, 0.78]:
+			_box(bc, Vector3(0.12, 0.56, 0.12), Vector3(float(px), gnd + 1.30, float(pz)), body_col.darkened(0.10), false)
+	_box(bc, Vector3(1.62, 0.10, 1.64), Vector3(0, gnd + 1.58, 0), roof_col, true)
+	_box(bc, Vector3(1.50, 0.05, 1.52), Vector3(0, gnd + 1.63, 0), roof_col.lightened(0.12), false)
+	# a seat frame and a wheel on the floor beside it
+	_box(bc, Vector3(0.46, 0.40, 0.46), Vector3(-0.30, gnd + 1.02, 0), Color(0.16, 0.14, 0.13), false)
+	_box(bc, Vector3(0.46, 0.42, 0.16), Vector3(-0.48, gnd + 1.22, 0), Color(0.16, 0.14, 0.13), false)
+	var lw: = CylinderMesh.new()
+	lw.top_radius = 0.34
+	lw.bottom_radius = 0.34
+	lw.height = 0.24
+	var lwm: = MeshInstance3D.new()
+	lwm.mesh = lw
+	lwm.material_override = _m(Color(0.07, 0.07, 0.08))
+	lwm.rotation.x = PI * 0.5
+	lwm.position = Vector3(c.x + 25.2, gnd + 0.12, c.z - 30.6)
+	yr.add_child(lwm)
+	# the doors, off the car and standing against the fence behind it, so they read
+	# as panels and not as something lying in the sand
+	for di in range(3):
+		var dp: = _box(yr, Vector3(0.07, 1.06, 0.62), Vector3(c.x + 24.2 + 0.10 * float(di), gnd + 0.53, c.z - 33.2), body_col.lightened(0.06 * float(di)), true)
+		dp.rotation.x = - 0.13
+	# the two post lift, close enough to the fence to stand clear of the office, and
+	# a car in the air on its arms where the street can see it
+	var lx: float = c.x + 32.5
+	var lz: float = c.z - 28.5
 	for lz2 in [lz - 1.80, lz + 1.80]:
-		_box(yr, Vector3(0.36, 4.40, 0.36), Vector3(lx, gnd + 2.20, float(lz2)), Color(0.24, 0.28, 0.34), true)
-	_box(yr, Vector3(0.30, 0.28, 3.96), Vector3(lx, gnd + 4.32, lz), Color(0.24, 0.28, 0.34), false)
-	_box(yr, Vector3(4.10, 0.74, 1.80), Vector3(lx, gnd + 2.62, lz), Color(0.34, 0.40, 0.45), true)
-	_box(yr, Vector3(1.95, 0.58, 1.64), Vector3(lx - 0.15, gnd + 3.19, lz), Color(0.22, 0.26, 0.30), false)
-	for lz3 in [lz - 1.30, lz + 1.30]:
-		_box(yr, Vector3(0.62, 0.16, 0.26), Vector3(lx, gnd + 2.12, float(lz3)), Color(0.24, 0.28, 0.34), false)
-	# doors and panels racked against the lift
-	_box(yr, Vector3(0.16, 2.30, 0.16), Vector3(c.x + 29.0, gnd + 1.15, c.z - 27.6), steel.darkened(0.1), false)
-	_box(yr, Vector3(0.16, 2.30, 0.16), Vector3(c.x + 29.0, gnd + 1.15, c.z - 29.4), steel.darkened(0.1), false)
-	for pr in range(6):
-		var pn2: = _box(yr, Vector3(0.09, 1.34, 1.74), Vector3(c.x + 29.3 + 0.13 * float(pr), gnd + 0.70, c.z - 28.5), steel.darkened(0.04 * float(pr)), true)
-		pn2.rotation.z = - 0.15
-	# a project under a tarp, roped down, wheels just showing under the hem
-	var tx: float = c.x + 31.0
-	var tz: float = c.z - 30.0
-	_box(yr, Vector3(4.20, 0.78, 1.80), Vector3(tx, gnd + 0.39, tz), tarp, true)
-	_box(yr, Vector3(2.16, 0.54, 1.66), Vector3(tx - 0.15, gnd + 1.02, tz), tarp.darkened(0.12), true)
-	_box(yr, Vector3(4.26, 0.05, 1.88), Vector3(tx, gnd + 0.72, tz), tarp.lightened(0.08), false)
-	for rz in [tz - 0.85, tz + 0.85]:
-		_box(yr, Vector3(4.30, 0.05, 0.05), Vector3(tx, gnd + 0.34, float(rz)), Color(0.38, 0.34, 0.26), false)
-	for wx2 in [-1.28, 1.28]:
-		_box(yr, Vector3(0.66, 0.40, 1.66), Vector3(tx + float(wx2), gnd + 0.20, tz), Color(0.08, 0.08, 0.09), false)
+		_box(yr, Vector3(0.34, 4.40, 0.34), Vector3(lx, gnd + 2.20, float(lz2)), Color(0.22, 0.26, 0.32), true)
+	_box(yr, Vector3(0.28, 0.26, 3.96), Vector3(lx, gnd + 4.32, lz), Color(0.22, 0.26, 0.32), false)
+	_box(yr, Vector3(3.90, 0.66, 1.78), Vector3(lx, gnd + 2.50, lz), Color(0.34, 0.40, 0.46), true)
+	_box(yr, Vector3(1.60, 0.52, 1.58), Vector3(lx - 0.20, gnd + 3.06, lz), Color(0.20, 0.24, 0.28), false)
+	_box(yr, Vector3(1.66, 0.09, 1.62), Vector3(lx - 0.20, gnd + 3.35, lz), Color(0.56, 0.58, 0.58), false)
+	for lz3 in [lz - 1.28, lz + 1.28]:
+		_box(yr, Vector3(0.60, 0.15, 0.26), Vector3(lx, gnd + 2.06, float(lz3)), Color(0.22, 0.26, 0.32), false)
+	# a project under a tarp, roped down, wheels showing under the hem
+	var tx: float = c.x + 30.2
+	var tz: float = c.z - 29.5
+	_box(yr, Vector3(3.90, 0.86, 1.76), Vector3(tx, gnd + 0.43, tz), tarp, true)
+	_box(yr, Vector3(1.90, 0.52, 1.60), Vector3(tx - 0.10, gnd + 1.10, tz), tarp.lightened(0.05), true)
+	_box(yr, Vector3(1.40, 0.14, 1.56), Vector3(tx - 0.10, gnd + 1.42, tz), tarp.lightened(0.14), false)
+	for rz in [tz - 0.80, tz + 0.80]:
+		_box(yr, Vector3(3.96, 0.05, 0.05), Vector3(tx, gnd + 0.36, float(rz)), Color(0.42, 0.38, 0.28), false)
+	for wx2 in [-1.24, 1.24]:
+		_box(yr, Vector3(0.62, 0.38, 1.62), Vector3(tx + float(wx2), gnd + 0.19, tz), Color(0.07, 0.07, 0.08), false)
 	# the crew, in their colours, where a crew actually stands
 	if not ("noyardcrew" in OS.get_cmdline_user_args()):
 		_gang_member(yr, Vector3(c.x - H + 4.0, 0.0, c.z + 8.5), deg_to_rad(90.0), yellow)
