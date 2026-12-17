@@ -2297,11 +2297,11 @@ func _build_yard(c: Vector3, col: Color, key: String, id: String) -> void :
 		_box(yr, Vector3(0.34, 4.40, 0.34), Vector3(lx, gnd + 2.20, float(lz2)), Color(0.22, 0.26, 0.32), true)
 	_box(yr, Vector3(0.28, 0.26, 3.96), Vector3(lx, gnd + 4.32, lz), Color(0.22, 0.26, 0.32), false)
 	for lz3 in [lz - 1.28, lz + 1.28]:
-		_box(yr, Vector3(0.60, 0.15, 0.26), Vector3(lx, gnd + 2.06, float(lz3)), Color(0.22, 0.26, 0.32), false)
+		_box(yr, Vector3(0.60, 0.15, 0.26), Vector3(lx, gnd + 2.51, float(lz3)), Color(0.22, 0.26, 0.32), false)
 	# the car in the air, built like the wreck below: bonnet, body, cabin narrower
 	# than the body, roof in its own colour, dark wheel arches, no pale lid
 	var lift_car: = Node3D.new()
-	lift_car.position = Vector3(lx, gnd + 2.14, lz)
+	lift_car.position = Vector3(lx, gnd + 2.59, lz)
 	yr.add_child(lift_car)
 	var lc: Color = Color(0.30, 0.35, 0.40)
 	_box(lift_car, Vector3(2.90, 0.56, 1.76), Vector3(0.40, 0.28, 0), lc, true)

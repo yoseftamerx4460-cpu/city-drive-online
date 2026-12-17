@@ -2745,7 +2745,7 @@ func _run_scrapshot() -> void :
 	var shots: = [[o + Vector3( - 64.0, 5.5, 2.0), o + Vector3(0.0, 2.0, 0.0), "scrap_street.png"], 
 		[o + Vector3( - 26.0, 9.0, 26.0), o + Vector3(6.0, 2.0, 0.0), "scrap_yard.png"], 
 		[o + Vector3(3.0, 5.0, -34.0), o + Vector3(19.0, 2.4, -24.0), "scrap_office.png"], 
-		[Vector3(9.0, 2.2, -384.0), Vector3(21.0, 1.0, -393.0), "scrap_work.png"]]
+		[Vector3(28.0, 3.4, -393.0), Vector3(33.0, 2.4, -388.5), "scrap_work.png"]]
 	for sh in shots:
 		cam.global_position = sh[0]
 		cam.look_at(sh[1], Vector3.UP)
