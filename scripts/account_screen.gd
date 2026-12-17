@@ -1,0 +1,223 @@
+extends CanvasLayer
+
+## Login or create an account, then pick a character. Runs the same way the mode
+## screen does: show_now(), then a signal when the player is done or backs out.
+
+signal finished(ok: bool)
+signal cancelled
+
+const BG: Color = Color(0.07, 0.07, 0.09, 1.0)
+const PANEL: Color = Color(0.13, 0.13, 0.16, 1.0)
+const EDGE: Color = Color(0.30, 0.30, 0.36, 1.0)
+const INK: Color = Color(0.94, 0.94, 0.96, 1.0)
+const DIM: Color = Color(0.62, 0.63, 0.70, 1.0)
+const ACCENT: Color = Color(0.98, 0.72, 0.20, 1.0)
+const BAD: Color = Color(0.98, 0.42, 0.38, 1.0)
+
+## The jackets the game already draws, one per character slot.
+const CHARACTERS: Array = [
+	{"slug": "red", "label": "أحمر", "col": Color(0.72, 0.22, 0.20)},
+	{"slug": "blue", "label": "أزرق", "col": Color(0.20, 0.34, 0.70)},
+	{"slug": "green", "label": "أخضر", "col": Color(0.20, 0.52, 0.34)},
+	{"slug": "black", "label": "أسود", "col": Color(0.16, 0.16, 0.18)},
+]
+
+var net: Node
+var _user: LineEdit
+var _pass: LineEdit
+var _msg: Label
+var _title: Label
+var _busy: bool = false
+var _chars: HBoxContainer
+var _pick: int = 0
+var _chosen: bool = false
+
+func _ready() -> void :
+	layer = 3
+	visible = false
+	var root: = Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(root)
+	var bg: = ColorRect.new()
+	bg.color = BG
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(bg)
+	var box: = VBoxContainer.new()
+	box.custom_minimum_size = Vector2(520, 0)
+	box.position = Vector2(380, 170)
+	box.add_theme_constant_override("separation", 14)
+	root.add_child(box)
+	_title = _label(box, "حسابك في سيتي درايف", 30, INK)
+	_user = _field(box, "اسم المستخدم")
+	_pass = _field(box, "كلمة السر")
+	_pass.secret = true
+	_msg = _label(box, "", 18, DIM)
+	_msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var row: = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_child(row)
+	_button(row, "دخول", ACCENT, func() -> void : _go("login"))
+	_button(row, "حساب جديد", PANEL, func() -> void : _go("signup"))
+	_button(row, "رجوع", PANEL, func() -> void : _back())
+	_chars = HBoxContainer.new()
+	_chars.add_theme_constant_override("separation", 10)
+	_chars.alignment = BoxContainer.ALIGNMENT_CENTER
+	_chars.visible = false
+	box.add_child(_chars)
+
+func show_now() -> void :
+	visible = true
+	_busy = false
+	_chosen = false
+	_chars.visible = false
+	_title.text = "حسابك في سيتي درايف"
+	_msg.text = ""
+	_pass.text = ""
+	if net != null and net.signed_in():
+		_user.text = net.username
+		_whoami()
+	else:
+		_user.text = ""
+		_user.grab_focus()
+
+func _label(parent: Node, text: String, size: int, col: Color) -> Label:
+	var l: = Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", col)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	parent.add_child(l)
+	return l
+
+func _field(parent: Node, hint: String) -> LineEdit:
+	var f: = LineEdit.new()
+	f.placeholder_text = hint
+	f.custom_minimum_size = Vector2(0, 54)
+	f.add_theme_font_size_override("font_size", 22)
+	f.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	parent.add_child(f)
+	return f
+
+func _button(parent: Node, text: String, col: Color, cb: Callable) -> Button:
+	var b: = Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(160, 56)
+	b.add_theme_font_size_override("font_size", 22)
+	var sb: = StyleBoxFlat.new()
+	sb.bg_color = col
+	sb.corner_radius_top_left = 8
+	sb.corner_radius_top_right = 8
+	sb.corner_radius_bottom_left = 8
+	sb.corner_radius_bottom_right = 8
+	sb.border_color = EDGE
+	sb.set_border_width_all(1)
+	b.add_theme_stylebox_override("normal", sb)
+	var hv: StyleBoxFlat = sb.duplicate()
+	hv.bg_color = col.lightened(0.12)
+	b.add_theme_stylebox_override("hover", hv)
+	b.add_theme_color_override("font_color", Color(0.06, 0.06, 0.08) if col == ACCENT else INK)
+	b.pressed.connect(cb)
+	parent.add_child(b)
+	return b
+
+func _go(what: String) -> void :
+	if _busy or net == null:
+		return
+	var u: String = _user.text.strip_edges()
+	var p: String = _pass.text
+	if u.length() < 4:
+		_msg.text = "الاسم لازم ٤ حروف على الأقل."
+		_msg.add_theme_color_override("font_color", BAD)
+		return
+	if p.length() < 6:
+		_msg.text = "كلمة السر لازم ٦ حروف على الأقل."
+		_msg.add_theme_color_override("font_color", BAD)
+		return
+	_busy = true
+	_msg.add_theme_color_override("font_color", DIM)
+	_msg.text = "لحظة..."
+	var cb: Callable = func(r: Dictionary) -> void : _answered(r, what)
+	if what == "login":
+		net.login(u, p, cb)
+	else:
+		net.signup(u, p, cb)
+
+func _whoami() -> void :
+	if net == null:
+		return
+	_busy = true
+	_msg.text = "بنتأكد من الحساب..."
+	net.me(func(r: Dictionary) -> void :
+		if bool(r.get("ok", false)):
+			_answered(r, "login")
+		else:
+			net.forget()
+			_busy = false
+			_msg.text = "الحساب مش مفتوح. دخل تاني."
+			_msg.add_theme_color_override("font_color", DIM))
+
+func _answered(r: Dictionary, what: String) -> void :
+	_busy = false
+	if not bool(r.get("ok", false)):
+		_msg.text = String(r.get("error", "حصلت مشكلة. جرّب تاني."))
+		_msg.add_theme_color_override("font_color", BAD)
+		return
+	_pass.text = ""
+	_msg.add_theme_color_override("font_color", DIM)
+	_msg.text = "أهلاً " + net.username
+	if String(net.character) != "":
+		_enter()
+		return
+	_ask_character(what)
+
+func _ask_character(what: String) -> void :
+	_title.text = "اختار شخصيتك"
+	_chars.visible = true
+	for c in _chars.get_children():
+		c.queue_free()
+	for i in CHARACTERS.size():
+		var c: Dictionary = CHARACTERS[i]
+		var b: = Button.new()
+		b.custom_minimum_size = Vector2(84, 84)
+		var sb: = StyleBoxFlat.new()
+		sb.bg_color = c["col"]
+		sb.corner_radius_top_left = 10
+		sb.corner_radius_top_right = 10
+		sb.corner_radius_bottom_left = 10
+		sb.corner_radius_bottom_right = 10
+		sb.border_color = ACCENT if i == _pick else EDGE
+		sb.set_border_width_all(3 if i == _pick else 1)
+		b.add_theme_stylebox_override("normal", sb)
+		b.add_theme_stylebox_override("hover", sb)
+		var idx: int = i
+		b.pressed.connect(func() -> void :
+			_pick = idx
+			_ask_character(what))
+		_chars.add_child(b)
+	if not _chosen:
+		_chosen = true
+		_button(_chars, "تمام", ACCENT, func() -> void : _commit_character(what))
+
+func _commit_character(what: String) -> void :
+	if _busy or net == null:
+		return
+	_busy = true
+	_msg.text = "بنحفظ شخصيتك..."
+	var slug: String = String(CHARACTERS[_pick]["slug"])
+	net.set_character(slug, func(r: Dictionary) -> void :
+		_busy = false
+		if not bool(r.get("ok", false)):
+			_msg.text = String(r.get("error", "مش قادر أحفظ الشخصية."))
+			_msg.add_theme_color_override("font_color", BAD)
+			return
+		_enter())
+
+func _enter() -> void :
+	visible = false
+	finished.emit(true)
+
+func _back() -> void :
+	visible = false
+	cancelled.emit()
