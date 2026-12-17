@@ -373,6 +373,8 @@ func _ready() -> void :
 		await _run_accountmock()
 	elif "--baycost" in args:
 		await _run_baycost()
+	elif "--baytour" in args:
+		await _run_baytour()
 	elif "--gangtour" in args:
 		await _run_gangtour()
 	elif "--roomregress" in args:
@@ -769,6 +771,93 @@ func _run_accountshot() -> void:
 ## accepted path and a refusal, so the screen is not shipped on a code reading.
 ## What the workshop bay costs the frame, and what leaving the car out of it would
 ## save: the same camera twice, with the car and its loose parts hidden the second time.
+## The garage built one piece at a time: the same two cameras after each piece, with
+## the draw calls of the street frame, so the cost of every piece is on the record.
+func _run_baytour() -> void:
+	game_active = true
+	var tries: = 0
+	while not _boot_closed and tries < 1200:
+		await _frames(1)
+		tries += 1
+	await _frames(20)
+	# the loading overlay has to be off the screen, or every frame is the same frame
+	boot.visible = false
+	for cl in find_children("*", "CanvasLayer", true, false):
+		(cl as CanvasLayer).visible = false
+	await _frames(10)
+	var door: Vector3 = Vector3.ZERO
+	var yaw: float = 0.0
+	for d in places.doors:
+		if String(d["place"]) == "vipers" and not bool(d["inside"]):
+			door = d["pos"]
+			yaw = float(d["yaw"])
+	var outward: Vector3 = Vector3(sin(yaw), 0.0, cos(yaw))
+	var c: Vector3 = door
+	var pad_nodes: Array = find_children("baypad*", "Node3D", true, false)
+	if pad_nodes.size() > 0:
+		c = (pad_nodes[0] as Node3D).global_position
+	var sets: Dictionary = places.bay_parts
+	for nm in sets.keys():
+		for n in sets[nm]:
+			(n as Node3D).visible = false
+		print("BAYTOUR group=", nm, " pieces=", (sets[nm] as Array).size())
+	var scam: = Camera3D.new()
+	scam.far = 400.0
+	scam.fov = 62.0
+	add_child(scam)
+	var icam: = Camera3D.new()
+	icam.far = 400.0
+	icam.fov = 68.0
+	add_child(icam)
+	DirAccess.make_dir_recursive_absolute("/tmp/baytour")
+	for st in ["base", "pad", "ramp", "shutter", "glow", "lift"]:
+		if st != "base":
+			for n in sets[st]:
+				(n as Node3D).visible = true
+		# the HUD puts itself back on every frame, so it is stopped, not just hidden
+		if hud != null:
+			hud.process_mode = Node.PROCESS_MODE_DISABLED
+			hud.visible = false
+		scam.global_position = c + outward * 7.2 + Vector3(0.0, 1.68, 0.0)
+		scam.look_at(Vector3(c.x, 1.45, c.z), Vector3.UP)
+		scam.current = true
+		await _frames(8)
+		await RenderingServer.frame_post_draw
+		var calls: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+		var prims: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+		get_viewport().get_texture().get_image().save_png("/tmp/baytour/street_%s.png" % st)
+		icam.global_position = c + outward * 2.10 + Vector3(0.0, 1.62, 0.0)
+		icam.look_at(Vector3(c.x - outward.x * 2.5, 1.10, c.z - outward.z * 2.5), Vector3.UP)
+		icam.current = true
+		await _frames(8)
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("/tmp/baytour/inside_%s.png" % st)
+		print("BAYTOUR ", st, " street_calls=", calls, " street_prims=", prims)
+	# a clean A/B on the same camera: every piece off, then every piece on, with a
+	# long settle either side, because the per stage reads above came back identical
+	scam.current = true
+	scam.global_position = c + outward * 7.2 + Vector3(0.0, 1.68, 0.0)
+	scam.look_at(Vector3(c.x, 1.45, c.z), Vector3.UP)
+	for nm in sets.keys():
+		for n in sets[nm]:
+			(n as Node3D).visible = false
+	await _frames(40)
+	await RenderingServer.frame_post_draw
+	var off_calls: int = int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+	var off_prims: int = int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+	print("BAYTOUR perf_off calls=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " objects=", Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME))
+	for nm in sets.keys():
+		for n in sets[nm]:
+			(n as Node3D).visible = true
+	await _frames(40)
+	await RenderingServer.frame_post_draw
+	var on_calls: int = int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+	var on_prims: int = int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+	print("BAYTOUR perf_on calls=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " objects=", Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME))
+	print("BAYTOUR AB pieces_off calls=", off_calls, " prims=", off_prims, " pieces_on calls=", on_calls, " prims=", on_prims)
+	print("BAYTOUR bay_centre=", c, " door=", door)
+	get_tree().quit()
+
 func _run_baycost() -> void:
 	game_active = true
 	var tries: = 0
