@@ -2303,7 +2303,7 @@ func _build_yard(c: Vector3, col: Color, key: String, id: String) -> void :
 	var lift_car: = Node3D.new()
 	lift_car.position = Vector3(lx, gnd + 2.59, lz)
 	yr.add_child(lift_car)
-	var lc: Color = Color(0.30, 0.35, 0.40)
+	var lc: Color = Color(0.50, 0.28, 0.16)
 	_box(lift_car, Vector3(2.90, 0.56, 1.76), Vector3(0.40, 0.28, 0), lc, true)
 	# the nose sits lower than the cabin and the bonnet slopes down to it, so the
 	# front end reads as a car's front and not as a slab of the same height
@@ -2316,10 +2316,26 @@ func _build_yard(c: Vector3, col: Color, key: String, id: String) -> void :
 	for px2 in [-0.62, 0.72]:
 		for pz2 in [-0.72, 0.72]:
 			_box(lift_car, Vector3(0.11, 0.50, 0.11), Vector3(float(px2), 0.79, float(pz2)), lc.darkened(0.12), false)
-	_box(lift_car, Vector3(1.56, 0.08, 1.58), Vector3(0.05, 1.05, 0), lc, true)
+	# the waistline under the glass, so the dark band is framed by body colour and
+	# the roof does not read as a lid laid over a hole
+	_box(lift_car, Vector3(1.52, 0.07, 1.54), Vector3(0.05, 0.545, 0), lc.darkened(0.16), false)
+	_box(lift_car, Vector3(1.56, 0.08, 1.58), Vector3(0.05, 1.05, 0), lc.lightened(0.04), true)
+	# the wheels are round and black, hanging clear of the arms
+	var wmesh: = CylinderMesh.new()
+	wmesh.top_radius = 0.30
+	wmesh.bottom_radius = 0.30
+	wmesh.height = 0.24
 	for wx3 in [-1.44, 1.24]:
-		for wz3 in [-0.72, 0.72]:
-			_box(lift_car, Vector3(0.84, 0.36, 0.20), Vector3(float(wx3), 0.18, float(wz3)), Color(0.06, 0.06, 0.07), false)
+		for wz3 in [-0.84, 0.84]:
+			var wm: = MeshInstance3D.new()
+			wm.mesh = wmesh
+			wm.material_override = _m(Color(0.07, 0.07, 0.08))
+			wm.rotation.x = PI * 0.5
+			wm.position = Vector3(float(wx3), 0.24, float(wz3))
+			lift_car.add_child(wm)
+	# a bumper at each end, so neither end of the body reads as a black hole
+	_box(lift_car, Vector3(0.12, 0.15, 1.74), Vector3(1.90, 0.22, 0), Color(0.42, 0.42, 0.40), false)
+	_box(lift_car, Vector3(0.12, 0.15, 1.66), Vector3(-1.94, 0.18, 0), Color(0.42, 0.42, 0.40), false)
 	# a project under a tarp, roped down, wheels showing under the hem
 	var tx: float = c.x + 10.0
 	var tz: float = c.z - 16.0
