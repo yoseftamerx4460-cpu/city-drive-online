@@ -36,8 +36,13 @@ func _ready() -> void :
 
 ## Ask an NPC for a line. `on_done` is called exactly once, with
 ## {ok, line, choices, pay, npc, source, limited}.
+## `want_choices` is per turn, not per bot: true only where the branch is genuinely
+## binary (take the job or not, yes or no), false wherever the player could say
+## something of his own. Offline always offers the pair, because a scripted line
+## cannot answer free typing.
 func ask(player_id: String, npc_id: String, message: String, history: Array, 
-		pay: int, pay_min: int, pay_max: int, persona: Dictionary, on_done: Callable) -> void :
+		pay: int, pay_min: int, pay_max: int, want_choices: bool, 
+		persona: Dictionary, on_done: Callable) -> void :
 	if not online:
 		# deferred so the caller sees the same shape as an online answer: the
 		# reply never arrives inside the call itself
@@ -49,7 +54,7 @@ func ask(player_id: String, npc_id: String, message: String, history: Array,
 		# queueing behind a slow server
 		on_done.call(_scripted(npc_id, pay, message))
 		return
-	_ctx = {"npc": npc_id, "pay": pay}
+	_ctx = {"npc": npc_id, "pay": pay, "choices": want_choices}
 	_pending = on_done
 	var body: Dictionary = {
 		"token": TOKEN, 
@@ -57,7 +62,7 @@ func ask(player_id: String, npc_id: String, message: String, history: Array,
 		"npc": npc_id, 
 		"message": message, 
 		"history": history, 
-		"needChoices": true, 
+		"needChoices": want_choices, 
 		"lang": "ar", 
 		"pay": pay, 
 		"payMin": pay_min, 
@@ -80,6 +85,7 @@ func _on_done(_result: int, code: int, _headers: PackedStringArray, body: Packed
 	if typeof(data) != TYPE_DICTIONARY:
 		_finish(_scripted(npc, pay, ""))
 		return
+	var want_choices: bool = bool(_ctx.get("choices", true))
 	var d: Dictionary = data
 	var line: String = String(d.get("line", "")).strip_edges()
 	if line.is_empty():
@@ -88,9 +94,9 @@ func _on_done(_result: int, code: int, _headers: PackedStringArray, body: Packed
 	var choices: Array = []
 	for c in d.get("choices", []):
 		choices.append(String(c))
-	if choices.size() < 2:
-		# the endpoint sent a line but not two buttons: the scripted pair is the
-		# same pair the offline path offers, so the bot looks the same either way
+	if want_choices and choices.size() < 2:
+		# the endpoint sent a line but not the pair we asked for: the scripted pair
+		# is the same pair the offline path offers
 		choices = _scripted(npc, pay, "")["choices"]
 	_finish({"ok": true, "line": line, "choices": choices, "pay": int(d.get("pay", pay)), 
 		"npc": String(d.get("npc", npc)), "source": String(d.get("source", "model")), 
