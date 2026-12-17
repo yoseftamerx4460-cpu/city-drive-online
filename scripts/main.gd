@@ -796,6 +796,8 @@ func _run_baytour() -> void:
 	var pad_nodes: Array = find_children("baypad*", "Node3D", true, false)
 	if pad_nodes.size() > 0:
 		c = (pad_nodes[0] as Node3D).global_position
+	if "--baydump" in OS.get_cmdline_user_args():
+		_dump_bay(c)
 	var sets: Dictionary = places.bay_parts
 	for nm in sets.keys():
 		for n in sets[nm]:
@@ -826,8 +828,8 @@ func _run_baytour() -> void:
 		var calls: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 		var prims: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 		get_viewport().get_texture().get_image().save_png("/tmp/baytour/street_%s.png" % st)
-		icam.global_position = c + outward * 2.10 + Vector3(0.0, 1.62, 0.0)
-		icam.look_at(Vector3(c.x - outward.x * 2.5, 1.10, c.z - outward.z * 2.5), Vector3.UP)
+		icam.global_position = c + outward * 2.95 + Vector3(0.0, 1.50, 0.0)
+		icam.look_at(Vector3(c.x - outward.x * 0.7, 1.12, c.z - outward.z * 0.7), Vector3.UP)
 		icam.current = true
 		await _frames(8)
 		await RenderingServer.frame_post_draw
@@ -855,6 +857,12 @@ func _run_baytour() -> void:
 	var on_prims: int = int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 	print("BAYTOUR perf_on calls=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " objects=", Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME))
 	print("BAYTOUR AB pieces_off calls=", off_calls, " prims=", off_prims, " pieces_on calls=", on_calls, " prims=", on_prims)
+	# does the counter move at all? hide the whole place and read it
+	places.visible = false
+	await _frames(20)
+	await RenderingServer.frame_post_draw
+	print("BAYTOUR counter_check places_hidden calls=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " prims=", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+	places.visible = true
 	print("BAYTOUR bay_centre=", c, " door=", door)
 	get_tree().quit()
 
@@ -9740,3 +9748,16 @@ func _run_showroomdrift() -> void :
 		print("DRIFT t1 body=", b2.name, " y=", snappedf((b2 as Node3D).global_position.y, 0.01), " x=", snappedf((b2 as Node3D).global_position.x, 0.01))
 	print("DRIFT done")
 	get_tree().quit()
+
+func _dump_bay(c: Vector3) -> void :
+	var n: int = 0
+	for m in find_children("*", "MeshInstance3D", true, false):
+		var mi: = m as MeshInstance3D
+		var p: Vector3 = mi.global_position
+		if abs(p.x - c.x) < 4.2 and abs(p.z - c.z) < 4.2 and p.y > 0.05 and p.y < 4.0:
+			var col: = Color(9, 9, 9)
+			if mi.material_override is StandardMaterial3D:
+				col = (mi.material_override as StandardMaterial3D).albedo_color
+			print("BAYDUMP ", mi.name, " pos=", p, " col=", col)
+			n += 1
+	print("BAYDUMP count=", n)
