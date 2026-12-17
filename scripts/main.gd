@@ -750,7 +750,7 @@ func _mat_info() -> void :
 ## is pressed before the account step exists.
 func _run_modeshot() -> void:
 	var tries: = 0
-	while not _boot_closed and tries < 1200:
+	while not _boot_closed and tries < 200:
 		await _frames(1)
 		tries += 1
 	await _frames(10)
@@ -769,7 +769,7 @@ func _run_modeshot() -> void:
 
 func _run_accountshot() -> void:
 	var tries: = 0
-	while not _boot_closed and tries < 1200:
+	while not _boot_closed and tries < 200:
 		await _frames(1)
 		tries += 1
 	await _frames(10)
@@ -791,7 +791,7 @@ func _run_accountshot() -> void:
 func _run_baytour() -> void:
 	game_active = true
 	var tries: = 0
-	while not _boot_closed and tries < 1200:
+	while not _boot_closed and tries < 200:
 		await _frames(1)
 		tries += 1
 	await _frames(20)
@@ -925,7 +925,7 @@ func _run_baytour() -> void:
 func _run_baycost() -> void:
 	game_active = true
 	var tries: = 0
-	while not _boot_closed and tries < 1200:
+	while not _boot_closed and tries < 200:
 		await _frames(1)
 		tries += 1
 	await _frames(20)
@@ -960,7 +960,7 @@ func _run_baycost() -> void:
 
 func _run_accountmock() -> void:
 	var tries: = 0
-	while not _boot_closed and tries < 1200:
+	while not _boot_closed and tries < 200:
 		await _frames(1)
 		tries += 1
 	boot.visible = false
@@ -983,7 +983,7 @@ func _run_accountmock() -> void:
 
 func _run_charshot() -> void:
 	var tries: = 0
-	while not _boot_closed and tries < 1200:
+	while not _boot_closed and tries < 200:
 		await _frames(1)
 		tries += 1
 	await _frames(10)
@@ -1005,7 +1005,7 @@ func _run_gangtour() -> void:
 	game_active = true
 	_control_frame = Engine.get_process_frames()
 	var tries: = 0
-	while not _boot_closed and tries < 1200:
+	while not _boot_closed and tries < 200:
 		await _frames(1)
 		tries += 1
 	await _frames(20)
@@ -1753,7 +1753,7 @@ func _run_crashtest() -> void :
 	game_active = true
 	_control_frame = Engine.get_process_frames()
 	var boot_tries: = 0
-	while not _boot_closed and boot_tries < 1200:
+	while not _boot_closed and boot_tries < 200:
 		await _frames(1)
 		boot_tries += 1
 	await _frames(10)
@@ -1862,7 +1862,7 @@ func _run_crashtest2() -> void :
 	game_active = true
 	_control_frame = Engine.get_process_frames()
 	var boot_tries: = 0
-	while not _boot_closed and boot_tries < 1200:
+	while not _boot_closed and boot_tries < 200:
 		await _frames(1)
 		boot_tries += 1
 	await _frames(10)
@@ -1920,7 +1920,7 @@ func _run_npctest() -> void :
 	game_active = true
 	_control_frame = Engine.get_process_frames()
 	var tries: = 0
-	while not _boot_closed and tries < 1200:
+	while not _boot_closed and tries < 200:
 		await _frames(1)
 		tries += 1
 	await _frames(10)
@@ -2014,7 +2014,7 @@ func _run_lighttest() -> void :
 	game_active = true
 	_control_frame = Engine.get_process_frames()
 	var tries: = 0
-	while not _boot_closed and tries < 1200:
+	while not _boot_closed and tries < 200:
 		await _frames(1)
 		tries += 1
 	await _frames(10)
@@ -2198,7 +2198,7 @@ func _run_steershot() -> void :
 	game_active = true
 	_control_frame = Engine.get_process_frames()
 	var boot_tries: = 0
-	while not _boot_closed and boot_tries < 1200:
+	while not _boot_closed and boot_tries < 200:
 		await _frames(1)
 		boot_tries += 1
 	print("STEER boot_closed=", _boot_closed, " frames=", boot_tries)
@@ -2316,7 +2316,7 @@ func _run_vipersshot() -> void :
 	game_active = true
 	_control_frame = Engine.get_process_frames()
 	var tries: = 0
-	while not _boot_closed and tries < 1200:
+	while not _boot_closed and tries < 200:
 		await _frames(1)
 		tries += 1
 	player.frozen = true
@@ -2507,7 +2507,7 @@ func _run_jobrec() -> void :
 func _job_enter_game() -> void :
 	game_active = true
 	var tries: = 0
-	while not _boot_closed and tries < 1200:
+	while not _boot_closed and tries < 200:
 		await _frames(1)
 		tries += 1
 	if boot != null:
@@ -2554,7 +2554,7 @@ func _run_viperdev() -> void :
 	game_active = true
 	_control_frame = Engine.get_process_frames()
 	var tries: = 0
-	while not _boot_closed and tries < 1200:
+	while not _boot_closed and tries < 200:
 		await _frames(1)
 		tries += 1
 	player.frozen = true
@@ -2814,7 +2814,7 @@ func _run_drawaudit() -> void :
 	game_active = true
 	_control_frame = Engine.get_process_frames()
 	var tries: = 0
-	while not _boot_closed and tries < 1200:
+	while not _boot_closed and tries < 200:
 		await _frames(1)
 		tries += 1
 	player.frozen = true
@@ -2993,7 +2993,7 @@ func _run_scrapshot() -> void :
 	game_active = true
 	_control_frame = Engine.get_process_frames()
 	var tries: = 0
-	while not _boot_closed and tries < 1200:
+	while not _boot_closed and tries < 200:
 		await _frames(1)
 		tries += 1
 	player.frozen = true
@@ -3044,7 +3044,7 @@ func _run_marchettishot() -> void :
 	game_active = true
 	_control_frame = Engine.get_process_frames()
 	var tries: = 0
-	while not _boot_closed and tries < 1200:
+	while not _boot_closed and tries < 200:
 		await _frames(1)
 		tries += 1
 	player.frozen = true
@@ -4296,7 +4296,7 @@ func _run_perfcheck() -> void :
 	game_active = true
 	_control_frame = Engine.get_process_frames()
 	var tries: = 0
-	while not _boot_closed and tries < 1200:
+	while not _boot_closed and tries < 200:
 		await _frames(1)
 		tries += 1
 	var args2: = OS.get_cmdline_user_args()
@@ -8169,7 +8169,7 @@ func _run_placeshot() -> void :
 	game_active = true
 	_control_frame = Engine.get_process_frames()
 	var tries: = 0
-	while not _boot_closed and tries < 1200:
+	while not _boot_closed and tries < 200:
 		await _frames(1)
 		tries += 1
 	player.frozen = true
@@ -8384,7 +8384,7 @@ func _run_mapshot() -> void :
 	# the boot splash owns the frame for the first seconds: a capture taken
 	# before it closes is a picture of the splash, not of the map
 	var tries: = 0
-	while not _boot_closed and tries < 1200:
+	while not _boot_closed and tries < 200:
 		await _frames(1)
 		tries += 1
 	hud.visible = true
