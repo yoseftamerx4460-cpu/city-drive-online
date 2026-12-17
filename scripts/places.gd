@@ -1903,6 +1903,9 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 				r.add_child(bsi)
 			# one warm light over the bar, and a dim one inside the bottles
 			_gang_member(r, Vector3(-5.04, 0.0, -2.60), -PI * 0.5, Color(0.15, 0.14, 0.16))
+			# the man behind the counter is the one who hands out runs: the prompt
+			# sits on the customer side of the bar top, where a man actually stands
+			_prop(r, id, "barman", Vector3(-4.15, 0.80, -2.60), Color(1.0, 0.85, 0.2), 1.0, "prop_barman")
 			_pendant(r, Vector3(-4.30, ROOM_H - 0.78, -2.80), 1.9)
 			var bl: = OmniLight3D.new()
 			bl.position = Vector3(-5.25, 1.85, -2.80)
@@ -3101,7 +3104,24 @@ func _process(delta: float) -> void :
 	_update_marker()
 
 	PerfClock.add("places", _pc_t0)
+## Where a run drops: the pavement in front of a place's door, the same spot
+## the story marker uses for a place target.
+func drop_point(place_id: String) -> Vector3:
+	if not places.has(place_id):
+		return Vector3(0, - 999, 0)
+	var pl: Dictionary = places[place_id]
+	var d: Vector3 = pl["ext_door"]
+	var o: Vector3 = pl["origin"]
+	var out: = Vector3(d.x - o.x, 0.0, d.z - o.z)
+	if out.length() < 0.01:
+		out = Vector3( - 1.0, 0.0, 0.0)
+	return d + out.normalized() * 2.9 + Vector3(0.0, 0.05, 0.0)
+
 func marker_world() -> Vector3:
+	# a live run outranks the story: while he is carrying a parcel the marker
+	# is the drop, and the story marker comes back when the run is paid
+	if Jobs.active:
+		return drop_point(Jobs.spot)
 	var tid: = Story.target_id()
 	if tid == "":
 		if current == "":

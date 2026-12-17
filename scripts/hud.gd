@@ -304,6 +304,15 @@ func show_text_toast(t: String) -> void :
 	_toast.visible = true
 	_toast_t = 2.0
 
+## A live run owns the objective line while it lasts, with the distance to
+## the drop, because that is the only thing the player needs from it.
+func _objective_line() -> String:
+	if Jobs.active and player != null:
+		return Jobs.objective_text(player.global_position)
+	if not Story.finished():
+		return Story.mission_title() + ": " + Story.objective_text()
+	return Story.objective_text()
+
 func _refresh() -> void :
 	_unit.text = Locale.t("speed_unit")
 	if trailer_mode:
@@ -313,7 +322,7 @@ func _refresh() -> void :
 		_money.text = Locale.t("money") % Story.money
 		return
 	_stage.text = Locale.t("stage")
-	_obj.text = Story.objective_text()
+	_obj.text = _objective_line()
 	_lang_btn.text = Locale.t("language") + ": " + Locale.t("lang")
 	for k in _bars.keys():
 		(_bars[k]["label"] as Label).text = Locale.t("stat_" + String(k))
@@ -457,7 +466,7 @@ func _process(delta: float) -> void :
 	if trailer_mode:
 		_obj.text = ""
 	else:
-		_obj.text = Story.mission_title() + ": " + Story.objective_text() if not Story.finished() else Story.objective_text()
+		_obj.text = _objective_line()
 	_money.text = Locale.t("money") % Story.money
 	if _banner_t > 0.0:
 		_banner_t -= delta

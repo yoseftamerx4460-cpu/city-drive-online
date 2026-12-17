@@ -16,6 +16,7 @@ const NpcSpeech = preload("res://scripts/npc_speech.gd")
 const Signals = preload("res://scripts/signals.gd")
 const IntroScript = preload("res://scripts/intro.gd")
 const MapScript = preload("res://scripts/map.gd")
+const JobsData = preload("res://scripts/jobs_data.gd")
 const Showroom = preload("res://scripts/showroom.gd")
 const PropsScript = preload("res://scripts/properties.gd")
 const LifeScript = preload("res://scripts/life.gd")
@@ -139,6 +140,9 @@ func _ready() -> void :
 	print("LOAD props ms=", Time.get_ticks_msec() - t_env)
 	places.props_owner = props
 	props.restore(Story.saved.get("properties", {}))
+	Jobs.places_ref = places
+	Jobs.font = font
+	Jobs.restore(Story.saved.get("jobs", {}))
 	print("boot: environment %d ms, city+places %d ms" % [t_env - t_start, Time.get_ticks_msec() - t_env])
 	boot.step("properties")
 	await _boot_shot("4-properties")
@@ -197,6 +201,7 @@ func _ready() -> void :
 	hud.car = car
 	hud.player = player
 	props.hud = hud
+	Jobs.hud = hud
 	map = MapScript.new()
 	add_child(map)
 	map.city = city
@@ -499,6 +504,14 @@ func _ready() -> void :
 		await _run_vipersshot()
 	elif "--viperdev" in args:
 		await _run_viperdev()
+	elif "--jobtest" in args:
+		await _run_jobtest()
+	elif "--jobload" in args:
+		await _run_jobload()
+	elif "--jobrec" in args:
+		await _run_jobrec()
+	elif "--jobprobe" in args:
+		await _run_jobprobe()
 	elif "--startprobe" in args:
 		await _run_startprobe()
 	elif "--redprobe" in args:
@@ -1140,6 +1153,7 @@ func save_game(manual: = false) -> void :
 		"in_car": player.in_car, 
 		"place": places.current, 
 		"properties": props.serialize() if props != null else {}, 
+		"jobs": Jobs.serialize(), 
 	})
 	if manual and hud != null:
 		hud.show_toast()
@@ -1243,6 +1257,12 @@ func _process(_d: float) -> void :
 			var need_car: = Story.need_car()
 			if flat < (10.0 if need_car else 6.0) and ( not need_car or player.in_car):
 				Story.advance()
+	# a live run is paid the moment he stops at the drop, in the car or on foot
+	if Jobs.active and player != null and game_active:
+		if Jobs.try_complete(player.global_position, player.in_car):
+			if hud != null:
+				hud.show_text_toast(Locale.t("job_paid") % JobsData.PAY)
+			save_game()
 	if _warm_cam != null and game_active:
 		_warm_step()
 	if not _boot_closed and _control_frame >= 0 \
@@ -2344,6 +2364,183 @@ func _run_vipersshot() -> void :
 		RenderingServer.force_draw(false)
 		get_viewport().get_texture().get_image().save_png("/tmp/shots4/" + String(shot[2]))
 	get_tree().quit()
+
+## One full run, start to pay, for the screen recording: the offer at the bar,
+## the strip, the marker on the map, the drive, the pay. Frames are counted, not
+## seconds, so the same run can be captured by Movie Maker at a fixed rate.
+func _run_jobprobe() -> void :
+	await _job_enter_game()
+	var door: Vector3 = places.drop_point("vipers")
+	for pid in places.places.keys():
+		var dp: Vector3 = places.drop_point(String(pid))
+		print("JOBPROBE ", pid, " ", dp, " d=", snappedf(dp.distance_to(door), 0.1))
+	print("JOBPROBE vipers_door=", door, " car=", car.global_position, " player=", player.global_position)
+	for k in range(4):
+		print("JOBPROBE road_x ", k, " = ", snappedf(city.road_x(k), 0.1))
+	get_tree().quit()
+
+## A demo driver: straight legs between waypoints, braking into the turns, with
+## a recovery snap if the car gets hung on a kerb, so the recording keeps moving.
+func _jobrec_drive(targets: Array) -> int :
+	var f: = 0
+	var leg: = 0
+	var stall: = 0
+	var last: = Vector3.ZERO
+	while f < 3000 and leg < targets.size():
+		f += 1
+		var goal: Vector3 = targets[leg]
+		var to: = Vector3(goal.x - car.global_position.x, 0.0, goal.z - car.global_position.z)
+		var d: = to.length()
+		if d < 12.0:
+			leg += 1
+			continue
+		var want: = atan2( - to.x, - to.z)
+		var err: = wrapf(want - car.rotation.y, - PI, PI)
+		Input.action_release("steer_left")
+		Input.action_release("steer_right")
+		Input.action_release("accelerate")
+		Input.action_release("brake")
+		if err > 0.05:
+			Input.action_press("steer_left")
+		elif err < - 0.05:
+			Input.action_press("steer_right")
+		if absf(err) > 0.55 or d < 24.0:
+			Input.action_press("brake")
+		elif car.speed_kmh < 44.0:
+			Input.action_press("accelerate")
+		if f % 30 == 0:
+			print("JOBREC drive f=", f, " leg=", leg, " d=", snappedf(d, 0.1), " kmh=", snappedf(car.speed_kmh, 0.1), " err=", snappedf(err, 0.01))
+		if f > 30 and car.global_position.distance_to(last) < 0.05:
+			stall += 1
+		else:
+			stall = 0
+		last = car.global_position
+		if stall > 45:
+			# hung on something: put it back on the leg and carry on
+			var back: = to.normalized() * - 8.0
+			car.global_position = Vector3(goal.x + back.x, car.global_position.y + 0.2, goal.z + back.z)
+			car.rotation.y = want
+			car.reset_physics_interpolation()
+			stall = 0
+			print("JOBREC recovery at leg ", leg, " to ", car.global_position)
+		await _frames(1)
+	for a in ["steer_left", "steer_right", "accelerate", "brake"]:
+		Input.action_release(a)
+	return f
+
+func _run_jobrec() -> void :
+	await _job_enter_game()
+	# a clean loop every time the demo runs
+	Story.money = 400
+	Story.money_changed.emit()
+	Jobs.active = false
+	Jobs.spot = ""
+	Jobs.next_ready_at = 0.0
+	player.frozen = false
+	var room: Node3D = places.rooms["vipers"]
+	player.global_position = room.to_global(Vector3(-3.45, 0.0, -2.60))
+	player.rotation.y = deg_to_rad(90.0)
+	player.reset_physics_interpolation()
+	await _frames(40)
+	var near: Dictionary = places.target_near(player.global_position)
+	print("JOBREC at the bar, prompt=", near.get("label_key", "none"), " label=", Locale.t(String(near.get("label_key", ""))))
+	Input.action_press("interact")
+	await _frames(2)
+	Input.action_release("interact")
+	await _frames(50)
+	print("JOBREC offer_visible=", Jobs._layer.visible)
+	Jobs._take.emit_signal("pressed")
+	await _frames(40)
+	# a short run for the recording: the nearest drop of the table, so the drive
+	# is one street and not the whole city
+	var door0: Vector3 = places.drop_point("vipers")
+	for pid in JobsData.SPOTS:
+		var dp: Vector3 = places.drop_point(String(pid))
+		print("JOBREC spot ", pid, " at ", dp, " d=", snappedf(dp.distance_to(door0), 0.1))
+	# the restaurant is 120 m down the same street, so the recording is one clean
+	# straight run and not a drive across the city
+	Jobs.spot = "marchetti"
+	print("JOBREC accepted ", Jobs.status(), " drop=", Jobs.target_pos())
+	# out on the street by the workshop door, with the drop on the map
+	var door: Vector3 = places.drop_point("vipers")
+	var org: Vector3 = (places.places["vipers"] as Dictionary)["origin"]
+	var out: = Vector3(door.x - org.x, 0.0, door.z - org.z).normalized()
+	var drop: Vector3 = Jobs.target_pos()
+	var start: Vector3 = door + out * 4.0
+	player.global_position = door + out * 1.2 + Vector3(0.0, 0.2, 0.0)
+	player.rotation.y = atan2( - (drop.x - door.x), - (drop.z - door.z))
+	player.reset_physics_interpolation()
+	cam.snap_now()
+	await _frames(25)
+	map.full = true
+	await _frames(65)
+	map.full = false
+	await _frames(15)
+	car.global_position = start
+	car.rotation.y = atan2( - (drop.x - start.x), - (drop.z - start.z))
+	car.reset_physics_interpolation()
+	await _frames(10)
+	player.enter_car()
+	await _frames(10)
+	print("JOBREC in_car=", player.in_car, " car=", car.global_position, " drop=", drop)
+	var f: = await _jobrec_drive([Vector3(183.0, 0.0, 250.0), Vector3(300.0, 0.0, 245.0), drop])
+	print("JOBREC arrived d=", snappedf(Vector2(car.global_position.x - drop.x, car.global_position.z - drop.z).length(), 0.1), " frames=", f)
+	await _frames(60)
+	print("JOBREC after pay ", Jobs.status())
+	save_game()
+	await _frames(90)
+	print("JOBREC saved money=", Story.money, " jobs=", Story.saved.get("jobs", {}))
+	print("JOBREC done")
+	await _frames(5)
+	get_tree().quit()
+
+## The job modes need the real game loop running: game_active, the HUD up, the
+## loading layer gone and the camera on the player.
+func _job_enter_game() -> void :
+	game_active = true
+	var tries: = 0
+	while not _boot_closed and tries < 1200:
+		await _frames(1)
+		tries += 1
+	if boot != null:
+		boot.visible = false
+	if hud != null:
+		hud.visible = true
+	player.frozen = false
+	cam.snap_now()
+	_control_frame = Engine.get_process_frames()
+	await _frames(25)
+
+func _run_jobtest() -> void :
+	await _job_enter_game()
+	player.frozen = true
+	await _frames(20)
+	print("JOBTEST start ", Jobs.status(), " money=", Story.money)
+	# a fresh save has to be able to take a run: no story gate
+	Jobs.next_ready_at = 0.0
+	Jobs.active = false
+	Jobs.offer()
+	await _frames(5)
+	print("JOBTEST offer_visible=", Jobs._layer.visible, " head=", Jobs._head.text, " body=", Jobs._body.text)
+	Jobs.accept()
+	await _frames(5)
+	print("JOBTEST accepted ", Jobs.status(), " target=", Jobs.target_pos())
+	var t: = Jobs.target_pos()
+	player.global_position = t + Vector3(0.0, 0.2, 0.0)
+	await _frames(10)
+	print("JOBTEST after drop ", Jobs.status(), " money=", Story.money)
+	save_game()
+	await _frames(5)
+	print("JOBTEST saved money=", Story.money, " jobs=", Story.saved.get("jobs", {}))
+	Jobs.offer()
+	print("JOBTEST cooldown offer_visible=", Jobs._layer.visible)
+	print("JOBTEST marker_while_idle=", places.marker_world())
+	print("JOBTEST done")
+
+func _run_jobload() -> void :
+	await _job_enter_game()
+	print("JOBLOAD money=", Story.money, " ", Jobs.status(), " saved_keys=", Story.saved.keys())
+	print("JOBLOAD done")
 
 func _run_viperdev() -> void :
 	game_active = true
