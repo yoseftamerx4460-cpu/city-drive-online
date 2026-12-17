@@ -24,6 +24,7 @@ const BootScript = preload("res://scripts/boot_screen.gd")
 const ModeScript = preload("res://scripts/mode_screen.gd")
 const AccountNetScript = preload("res://scripts/account_net.gd")
 const AccountScreenScript = preload("res://scripts/account_screen.gd")
+const CharacterScreenScript = preload("res://scripts/character_screen.gd")
 const DiagScript = preload("res://scripts/diag.gd")
 const Blob = preload("res://scripts/blob.gd")
 
@@ -41,6 +42,7 @@ var intro: CanvasLayer
 var mode_screen: CanvasLayer
 var account_net: Node
 var account_screen: CanvasLayer
+var character_screen: CanvasLayer
 var map: CanvasLayer
 var capturing: = false
 var measuring: = false
@@ -214,6 +216,9 @@ func _ready() -> void :
 	account_screen = AccountScreenScript.new()
 	account_screen.net = account_net
 	add_child(account_screen)
+	character_screen = CharacterScreenScript.new()
+	character_screen.net = account_net
+	add_child(character_screen)
 
 	_warm_begin()
 	_warm_step()
@@ -362,6 +367,8 @@ func _ready() -> void :
 		return
 	elif "--accountshot" in args:
 		await _run_accountshot()
+	elif "--charshot" in args:
+		await _run_charshot()
 	elif "--gangtour" in args:
 		await _run_gangtour()
 	elif "--roomregress" in args:
@@ -631,7 +638,13 @@ func _ready() -> void :
 				# it and he is at the mode screen again, not in the city
 				account_screen.show_now()
 				var acct_ok: bool = await account_screen.closed
-				if not acct_ok:
+				if acct_ok:
+					# then the face he plays as; the slug is what the server keeps
+					character_screen.show_now()
+					var face_ok: bool = await character_screen.closed
+					if not face_ok:
+						mode = ""
+				else:
 					mode = ""
 		print("MODE picked=", mode)
 		game_active = true
@@ -746,6 +759,26 @@ func _run_accountshot() -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("/tmp/acct/login.png")
 	print("ACCTSHOT saved")
+	get_tree().quit()
+
+func _run_charshot() -> void:
+	var tries: = 0
+	while not _boot_closed and tries < 1200:
+		await _frames(1)
+		tries += 1
+	await _frames(10)
+	boot.visible = false
+	DirAccess.make_dir_recursive_absolute("/tmp/chars")
+	character_screen.show_now()
+	await _frames(16)
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("/tmp/chars/char.png")
+	# a second frame with another card chosen, so the selected state can be judged
+	character_screen._select(2)
+	await _frames(6)
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("/tmp/chars/char2.png")
+	print("CHARSHOT saved")
 	get_tree().quit()
 
 func _run_gangtour() -> void:
