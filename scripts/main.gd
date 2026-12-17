@@ -1748,6 +1748,7 @@ func _run_lighttest() -> void :
 				# probe's step is coarse enough to land on the flip
 				if boxed and not bool(inside.get(i, false)) and lit == Signals.RED and Signals.state(ni, nj, axis, t - 0.2) == Signals.RED:
 					entered_on_red += 1
+					print("  REDENTRY car ", i, " axis=", axis, " dir=", c["dir"], " pos=", c["pos"], " line=", c["line"], " lane=", c["lane"], " along=", snappedf((px - gx) if axis == 0 else (pz - gz), 0.01), " across=", snappedf(dz if axis == 0 else dx, 0.01), " speed=", c["speed"], " at junction ", ni, ",", nj, " t=", snappedf(fmod(t, 18.0), 0.01))
 				inside[i] = boxed
 				var moved: float = 0.0
 				if last_pos.has(i):
@@ -1765,7 +1766,7 @@ func _run_lighttest() -> void :
 				var along: float = (px - gx) if axis == 0 else (pz - gz)
 				var across: float = dz if axis == 0 else dx
 				var behind: float = - along * float(c["dir"])
-				if behind > 0.0 and behind < 14.0 and across < 4.0:
+				if behind > 0.0 and behind < 20.0 and across < 4.0:
 					queued_on_red += 1
 			elif boxed:
 				crossings_on_green += 1
@@ -1778,7 +1779,7 @@ func _run_lighttest() -> void :
 					continue
 				var behind2: float = - along2 * float(c["dir"])
 				var want: bool = false
-				if not shot_red and lit != Signals.GREEN and behind2 > 5.0 and behind2 < 17.0:
+				if not shot_red and lit != Signals.GREEN and behind2 > 5.0 and behind2 < 19.0:
 					want = true
 				if not want and shot_red and not shot_green and lit == Signals.GREEN and absf(along2) < 7.0:
 					want = true
@@ -1790,7 +1791,7 @@ func _run_lighttest() -> void :
 				# culls it, but far enough back not to block the crossing
 				player.global_position = Vector3(px, 0.0, pz) - back * 45.0 + side * 22.0
 				await _frames(8)
-				fcam.global_position = Vector3(px, 0.0, pz) - back * 8.5 + side * 2.6 + Vector3(0.0, 2.4, 0.0)
+				fcam.global_position = Vector3(px, 0.0, pz) - back * 13.5 + side * 3.0 + Vector3(0.0, 2.6, 0.0)
 				fcam.look_at(Vector3(gx, 3.6, gz), Vector3.UP)
 				await _frames(3)
 				await RenderingServer.frame_post_draw

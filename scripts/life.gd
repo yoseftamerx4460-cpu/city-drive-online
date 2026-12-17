@@ -339,7 +339,11 @@ func _signal_speed(c: Dictionary, cx: float, cz: float) -> float:
 	var lit: int = Signals.state(ix, iz, axis, Signals.now())
 	if lit == Signals.GREEN:
 		return 999.0
-	var stop: float = (g0 + float(k) * pitch) - dir * (ROAD_W * 0.5 + 0.8)
+	# the zebra sits 8 to 12 m out from the crossing centre, so the line the car
+	# must stop behind is the far edge of the stripes plus its own nose: a car
+	# that stops at the junction edge stands on the crossing
+	var half_len: float = float((c["half"] as Vector3).z)
+	var stop: float = (g0 + float(k) * pitch) - dir * (ROAD_W * 0.5 + 4.0 + half_len + 0.6)
 	var dist: float = (stop - along) * dir
 	if dist < 0.0:
 		return 999.0
