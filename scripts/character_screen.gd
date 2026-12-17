@@ -152,7 +152,7 @@ func _build_stage() -> void :
 		_piece(h, str(p["piece"]))
 		# a shadow pool under each one: without it they hang in the card instead of
 		# standing on anything
-		for sh in [[0.44, 0.055], [0.30, 0.028]]:
+		for sh in [[0.39, 0.052], [0.26, 0.026]]:
 			var disc: = CylinderMesh.new()
 			disc.top_radius = float(sh[0])
 			disc.bottom_radius = float(sh[0])

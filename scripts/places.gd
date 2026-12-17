@@ -1607,7 +1607,7 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			for sy in [1.30, 1.68, 2.06]:
 				for bz in [-4.30, -4.06, -3.82, -3.50, -3.26, -3.02, -2.70, -2.46, -2.22, -1.90, -1.66, -1.42]:
 					bxs.append([sy, bz])
-			var bcol: = [Color(0.15, 0.21, 0.12), Color(0.26, 0.17, 0.07), Color(0.19, 0.21, 0.20), Color(0.23, 0.10, 0.12)]
+			var bcol: = [Color(0.22, 0.15, 0.06), Color(0.08, 0.13, 0.08), Color(0.17, 0.18, 0.17)]
 			var bmesh: = CylinderMesh.new()
 			bmesh.top_radius = 0.048
 			bmesh.bottom_radius = 0.050
@@ -1616,7 +1616,7 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			bmesh.rings = 1
 			var bmat: = StandardMaterial3D.new()
 			bmat.vertex_color_use_as_albedo = true
-			bmat.roughness = 0.32
+			bmat.roughness = 0.20
 			bmat.metallic = 0.12
 			bmesh.surface_set_material(0, bmat)
 			var bmm: = MultiMesh.new()
@@ -1628,7 +1628,7 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 				var bh: float = 0.24 + 0.055 * float(ii % 3)
 				var btr: = Transform3D(Basis().scaled(Vector3(1.0, bh, 1.0)), Vector3(-5.66, float(bxs[ii][0]) + 0.03 + bh * 0.5, float(bxs[ii][1])))
 				bmm.set_instance_transform(ii, btr)
-				bmm.set_instance_color(ii, bcol[ii % 4])
+				bmm.set_instance_color(ii, bcol[ii % 3].lightened(0.05 * float(ii % 2)))
 			var bmmi: = MultiMeshInstance3D.new()
 			bmmi.multimesh = bmm
 			r.add_child(bmmi)
@@ -1641,7 +1641,7 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			nmesh.rings = 1
 			var nmat: = StandardMaterial3D.new()
 			nmat.vertex_color_use_as_albedo = true
-			nmat.roughness = 0.30
+			nmat.roughness = 0.20
 			nmat.metallic = 0.12
 			nmesh.surface_set_material(0, nmat)
 			var nmm: = MultiMesh.new()
@@ -1652,7 +1652,7 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			for ii in range(bxs.size()):
 				var bh2: float = 0.24 + 0.055 * float(ii % 3)
 				nmm.set_instance_transform(ii, Transform3D(Basis(), Vector3(-5.66, float(bxs[ii][0]) + 0.03 + bh2 + 0.055, float(bxs[ii][1]))))
-				nmm.set_instance_color(ii, bcol[ii % 4])
+				nmm.set_instance_color(ii, bcol[ii % 3].lightened(0.05 * float(ii % 2)))
 			var nmmi: = MultiMeshInstance3D.new()
 			nmmi.multimesh = nmm
 			r.add_child(nmmi)
@@ -1871,9 +1871,6 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 				_box(r, Vector3(0.03, 0.98, 0.72), Vector3(bp.x + 0.02, bp.y, bp.z), Color(0.1, 0.09, 0.12), false)
 				_tbox(r, Vector3(0.05, 0.86, 0.60), Vector3(bp.x, bp.y, bp.z), "paint", 1.1, bd[1], false)
 				_tbox(r, Vector3(0.03, 0.5, 0.34), Vector3(bp.x - 0.04, bp.y + 0.05, bp.z), "paint", 2.0, bd[2], false)
-			# the picture belongs on the wall, past the end of the bar, not hanging in air
-			_box(r, Vector3(0.03, 0.98, 0.72), Vector3(-5.885, 1.9, 0.55), Color(0.1, 0.09, 0.12), false)
-			_tbox(r, Vector3(0.04, 0.86, 0.60), Vector3(-5.855, 1.9, 0.55), "paint", 1.1, Color(0.4, 0.2, 0.52), false)
 			# the wall the door is set in, the first thing you see walking in
 			_box(r, Vector3(2.6, 0.07, 0.07), Vector3(3.0, 2.05, hz - 0.14), Color(0.32, 0.3, 0.28), false)
 			var coatcols2: = [Color(0.24, 0.26, 0.18), Color(0.13, 0.15, 0.25), Color(0.3, 0.21, 0.14), Color(0.3, 0.16, 0.4)]
