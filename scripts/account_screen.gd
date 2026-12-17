@@ -33,7 +33,8 @@ var _pick: int = 0
 var _chosen: bool = false
 
 func _ready() -> void :
-	layer = 3
+	# above the HUD (6) and the mode screen (19): a full-screen form, not an overlay
+	layer = 20
 	visible = false
 	_font = load("res://assets/fonts/NotoSansArabic-Regular.ttf")
 	var root: = Control.new()
@@ -58,6 +59,8 @@ func _ready() -> void :
 	var row: = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	# Arabic reads right to left: the primary action sits rightmost
+	row.layout_direction = Control.LAYOUT_DIRECTION_RTL
 	box.add_child(row)
 	_button(row, "دخول", ACCENT, func() -> void : _go("login"))
 	_button(row, "حساب جديد", PANEL, func() -> void : _go("signup"))
@@ -100,6 +103,23 @@ func _field(parent: Node, hint: String) -> LineEdit:
 	f.custom_minimum_size = Vector2(0, 54)
 	f.add_theme_font_size_override("font_size", 22)
 	f.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# one border for both fields, whether or not it has focus
+	var box_n: = StyleBoxFlat.new()
+	box_n.bg_color = Color(0.10, 0.11, 0.13)
+	box_n.border_color = EDGE
+	box_n.set_border_width_all(1)
+	box_n.corner_radius_top_left = 6
+	box_n.corner_radius_top_right = 6
+	box_n.corner_radius_bottom_left = 6
+	box_n.corner_radius_bottom_right = 6
+	f.add_theme_stylebox_override("normal", box_n)
+	f.add_theme_stylebox_override("focus", box_n)
+	f.add_theme_stylebox_override("read_only", box_n)
+	# an empty field shows no caret: it would otherwise draw through the placeholder
+	f.caret_blink = false
+	f.add_theme_color_override("caret_color", Color(1, 1, 1, 0))
+	f.text_changed.connect(func(tx: String) -> void :
+		f.add_theme_color_override("caret_color", Color(1, 1, 1, 0.9) if not tx.is_empty() else Color(1, 1, 1, 0)))
 	parent.add_child(f)
 	return f
 
