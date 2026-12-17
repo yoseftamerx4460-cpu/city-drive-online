@@ -13,7 +13,10 @@ const ENDPOINT: String = "https://roto-eg.pages.dev/api/game/npc"
 # a client token, not a secret key: the server only holds its SHA-256, so a
 # leaked token can be revoked server-side without shipping a new build
 const TOKEN: String = "ab5bbacd3d6b9d546412fd293a59a64654e1329510d396eb"
-## The game must never wait on this call. Past this, the scripted line answers.
+## The server answers inside its own budget and falls back to a scripted line, so
+## this client timeout sits just above it: if the server misses its budget the
+## answer still arrives, and only a dead connection reaches the local line.
+const SERVER_BUDGET_MS: int = 1500
 const TIMEOUT: float = 2.5
 
 var _http: HTTPRequest
@@ -48,6 +51,7 @@ func ask(player_id: String, npc_id: String, message: String, history: Array,
 		"pay": pay, 
 		"payMin": pay_min, 
 		"payMax": pay_max, 
+		"timeoutMs": SERVER_BUDGET_MS, 
 	}
 	if not persona.is_empty():
 		body["persona"] = persona
