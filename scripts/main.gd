@@ -2368,14 +2368,16 @@ func _run_viperdev() -> void :
 	var shots: = [[Vector3(166.0, 3.20, 352.0), Vector3(191.0, 3.60, 364.0), "vz_wide.png"], 
 		[Vector3(181.0, 2.30, 358.5), Vector3(191.5, 2.60, 365.0), "vz_street.png"], 
 		[Vector3(188.62, 1.45, 363.40), Vector3(191.30, 2.50, 365.60), "vz_fA.png"], 
-		[Vector3(190.55, 3.35, 366.20), Vector3(189.55, 0.50, 362.40), "vz_dA.png"], 
+		[Vector3(190.60, 3.30, 366.60), Vector3(190.70, 2.90, 361.40), "vz_dA.png"], 
 		[Vector3(197.20, 2.35, 360.90), Vector3(200.45, 1.15, 355.10), "vz_bar1.png"], 
 		[Vector3(201.50, 1.50, 356.40), Vector3(198.60, 1.10, 355.10), "vz_bar2.png"], 
 		[Vector3(200.20, 1.45, 356.60), Vector3(200.20, 1.50, 354.40), "vz_bar3.png"], 
 		[Vector3(193.20, 2.95, 364.80), Vector3(200.20, 0.60, 356.20), "vz_room.png"], 
 		[Vector3(179.00, 2.30, 368.50), Vector3(191.50, 2.60, 357.50), "vz_bays_row.png"], 
 		[Vector3(176.50, 2.20, 350.50), Vector3(191.50, 2.40, 356.50), "vz_bays.png"], 
-		[Vector3(189.00, 1.60, 354.60), Vector3(191.50, 1.40, 355.90), "vz_bay_in.png"]]
+		[Vector3(188.90, 1.65, 357.40), Vector3(191.60, 1.30, 357.90), "vz_bay_in.png"], 
+		[Vector3(182.50, 1.85, 351.00), Vector3(190.20, 1.70, 356.20), "vz_bay_close.png"], 
+		[Vector3(181.60, 1.70, 354.40), Vector3(191.00, 1.65, 354.40), "vz_bayA.png"]]
 	for sh in shots:
 		cam.global_position = sh[0]
 		cam.look_at(sh[1], Vector3.UP)
