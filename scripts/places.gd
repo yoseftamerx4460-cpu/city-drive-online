@@ -1872,8 +1872,8 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 				_tbox(r, Vector3(0.05, 0.86, 0.60), Vector3(bp.x, bp.y, bp.z), "paint", 1.1, bd[1], false)
 				_tbox(r, Vector3(0.03, 0.5, 0.34), Vector3(bp.x - 0.04, bp.y + 0.05, bp.z), "paint", 2.0, bd[2], false)
 			# the picture belongs on the wall, past the end of the bar, not hanging in air
-			_box(r, Vector3(0.03, 0.98, 0.72), Vector3(-5.88, 1.9, 0.55), Color(0.1, 0.09, 0.12), false)
-			_tbox(r, Vector3(0.05, 0.86, 0.60), Vector3(-5.90, 1.9, 0.55), "paint", 1.1, Color(0.4, 0.2, 0.52), false)
+			_box(r, Vector3(0.03, 0.98, 0.72), Vector3(-5.885, 1.9, 0.55), Color(0.1, 0.09, 0.12), false)
+			_tbox(r, Vector3(0.04, 0.86, 0.60), Vector3(-5.855, 1.9, 0.55), "paint", 1.1, Color(0.4, 0.2, 0.52), false)
 			# the wall the door is set in, the first thing you see walking in
 			_box(r, Vector3(2.6, 0.07, 0.07), Vector3(3.0, 2.05, hz - 0.14), Color(0.32, 0.3, 0.28), false)
 			var coatcols2: = [Color(0.24, 0.26, 0.18), Color(0.13, 0.15, 0.25), Color(0.3, 0.21, 0.14), Color(0.3, 0.16, 0.4)]
