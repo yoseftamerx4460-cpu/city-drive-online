@@ -1489,9 +1489,10 @@ var _signal_tick: int = - 1
 func _signals() -> void :
 	var h: float = ROAD_W * 0.5
 	# A head is a dark housing with three lenses in it, one per aspect, and it
-	# faces the traffic that has to obey it. Two heads per arm: the arm hangs
-	# over the near approach, and the far approach needs its own light facing
-	# the other way, or half the traffic at the crossing has nothing to read.
+	# faces the traffic that has to obey it. The four heads of a crossing sit on
+	# two opposite corners, one pair per corner: on one corner the two heads read
+	# as a single broken light, and the driver has to be able to tell which light
+	# belongs to his road.
 	var lens_mesh: = BoxMesh.new()
 	lens_mesh.size = Vector3(0.28, 0.28, 0.28)
 	var lens_mat: = StandardMaterial3D.new()
@@ -1499,24 +1500,25 @@ func _signals() -> void :
 	lens_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	lens_mat.vertex_color_use_as_albedo = true
 	lens_mesh.material = lens_mat
+	var reach: float = h + 1.2
 	for i in range(GRID + 1):
 		for j in range(GRID + 1):
+			if not Signals.signalised(i, j):
+				continue
 			var cx: float = road_x(i)
 			var cz: float = road_x(j)
-			var pole: Vector3 = Vector3(cx - h - 1.2, 0.0, cz - h - 1.2)
-			add_box("metal", pole + Vector3(0.0, 2.6, 0.0), Vector3(0.16, 5.2, 0.16), 2.0, true)
-			# arm along x, hung over the z road
-			add_box("metal", Vector3(pole.x + (h + 1.2) * 0.5, 5.0, pole.z), Vector3(h + 1.2, 0.12, 0.12), 2.0, true)
-			# arm along z, hung over the x road
-			add_box("metal", Vector3(pole.x, 5.0, pole.z + (h + 1.2) * 0.5), Vector3(0.12, 0.12, h + 1.2), 2.0, true)
-			# axis 0 is the road running along x, so its head hangs over that road
-			# and faces along x: one looking back up the road for the traffic coming
-			# from -x, one at the pole facing the traffic coming the other way.
-			_head(Vector3(pole.x, 4.42, cz), 0, 0.0, i, j)
-			_head(Vector3(pole.x, 4.42, pole.z + 0.8), 0, 1.0, i, j)
-			# axis 1 runs along z
-			_head(Vector3(cx, 4.42, pole.z), 1, 0.0, i, j)
-			_head(Vector3(pole.x + 0.8, 4.42, pole.z), 1, 1.0, i, j)
+			for s in [- 1.0, 1.0]:
+				var pole: Vector3 = Vector3(cx - s * reach, 0.0, cz - s * reach)
+				add_box("metal", pole + Vector3(0.0, 2.6, 0.0), Vector3(0.16, 5.2, 0.16), 2.0, true)
+				# arm along x, hung over the z road
+				add_box("metal", Vector3(pole.x + s * reach * 0.5, 5.0, pole.z), Vector3(reach, 0.12, 0.12), 2.0, true)
+				# arm along z, hung over the x road
+				add_box("metal", Vector3(pole.x, 5.0, pole.z + s * reach * 0.5), Vector3(0.12, 0.12, reach), 2.0, true)
+				# axis 0 runs along x: its head hangs over that road, at this corner,
+				# facing the traffic that comes at it from this side
+				_head(Vector3(pole.x, 4.42, cz), 0, s, i, j)
+				# axis 1 runs along z
+				_head(Vector3(cx, 4.42, pole.z), 1, s, i, j)
 	_signal_mm = MultiMesh.new()
 	_signal_mm.transform_format = MultiMesh.TRANSFORM_3D
 	_signal_mm.use_colors = true

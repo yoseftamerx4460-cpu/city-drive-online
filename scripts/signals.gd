@@ -16,6 +16,11 @@ const ALL_RED_TIME: float = 1.0
 const HALF_CYCLE: float = GREEN_TIME + AMBER_TIME + ALL_RED_TIME
 const CYCLE: float = HALF_CYCLE * 2.0
 
+## Crossings are indexed 0..GRID_LAST, so the outermost ring sits on the map
+## boundary. A car there arrives from the edge of the world with no room for a
+## stop line, so those crossings are give-way, not signalised.
+const GRID_LAST: int = 9
+
 const RED: int = 0
 const AMBER: int = 1
 const GREEN: int = 2
@@ -26,7 +31,12 @@ static func now() -> float:
 
 ## What the light shows for traffic travelling along `axis` (0 = along x,
 ## 1 = along z) at the crossing whose grid indices are (ix, iz).
+static func signalised(ix: int, iz: int) -> bool:
+	return ix > 0 and ix < GRID_LAST and iz > 0 and iz < GRID_LAST
+
 static func state(ix: int, iz: int, axis: int, t: float) -> int:
+	if not signalised(ix, iz):
+		return GREEN
 	var phase: float = fposmod(t + float(posmod(ix + iz, 2)) * HALF_CYCLE, CYCLE)
 	# the road running along x owns the first half of the cycle
 	var x_road_live: bool = phase < HALF_CYCLE
