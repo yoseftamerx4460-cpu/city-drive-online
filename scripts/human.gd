@@ -112,8 +112,10 @@ func build() -> void :
 	pelvis.add_child(head)
 	_capsule(head, 0.055, 0.1, 0.02, skin_m)
 	_sphere(head, 0.115, Vector3(0, 0.13, 0), skin_m)
-	_box(head, Vector3(0.222, 0.07, 0.232), Vector3(0, 0.19, 0.01), hair_m)
-	_box(head, Vector3(0.22, 0.13, 0.06), Vector3(0, 0.13, 0.1), hair_m)
+	# the hair follows the skull: a flattened sphere, not a box. A box on a round
+	# head reads as a slab or a brim the moment a camera gets close to it.
+	var hcap: = _sphere(head, 0.121, Vector3(0, 0.162, 0.022), hair_m)
+	hcap.scale = Vector3(1.0, 0.78, 1.0)
 	_box(head, Vector3(0.05, 0.05, 0.05), Vector3(0, 0.11, -0.12), skin_m)
 
 

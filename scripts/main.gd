@@ -2371,7 +2371,8 @@ func _run_viperdev() -> void :
 		[Vector3(190.55, 3.35, 366.20), Vector3(189.55, 0.50, 362.40), "vz_dA.png"], 
 		[Vector3(197.20, 2.35, 360.90), Vector3(200.45, 1.15, 355.10), "vz_bar1.png"], 
 		[Vector3(201.50, 1.50, 356.40), Vector3(198.60, 1.10, 355.10), "vz_bar2.png"], 
-		[Vector3(200.20, 1.45, 356.60), Vector3(200.20, 1.50, 354.40), "vz_bar3.png"]]
+		[Vector3(200.20, 1.45, 356.60), Vector3(200.20, 1.50, 354.40), "vz_bar3.png"], 
+		[Vector3(193.20, 2.95, 364.80), Vector3(200.20, 0.60, 356.20), "vz_room.png"]]
 	for sh in shots:
 		cam.global_position = sh[0]
 		cam.look_at(sh[1], Vector3.UP)

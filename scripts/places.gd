@@ -1600,12 +1600,15 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			# back bar: dark panel, a mirror, three shelves
 			_tbox(r, Vector3(0.08, 2.00, 3.60), Vector3(-5.84, 1.45, -2.8), "shopfront", 0.45, Color(0.19, 0.12, 0.16))
 			_box(r, Vector3(0.03, 0.58, 2.30), Vector3(-5.79, 1.74, -2.8), Color(0.29, 0.30, 0.32), false)
-			for sy in [1.30, 1.68, 2.06]:
-				_tbox(r, Vector3(0.30, 0.05, 3.40), Vector3(-5.68, sy, -2.8), "shopfront", 0.8, Color(0.29, 0.20, 0.14))
+			# two shelf bays with a gap where the man stands, so no board is ever
+			# behind his head from any camera
+			for sy in [1.42, 1.96, 2.50]:
+				_tbox(r, Vector3(0.30, 0.05, 1.40), Vector3(-5.68, sy, -3.90), "shopfront", 0.8, Color(0.29, 0.20, 0.14))
+				_tbox(r, Vector3(0.30, 0.05, 1.00), Vector3(-5.68, sy, -1.50), "shopfront", 0.8, Color(0.29, 0.20, 0.14))
 			# bottles, all of them in one draw call: three shelves, mixed heights
 			var bxs: = []
-			for sy in [1.30, 1.68, 2.06]:
-				for bz in [-4.30, -4.06, -3.82, -3.50, -3.26, -3.02, -2.70, -2.46, -2.22, -1.90, -1.66, -1.42]:
+			for sy in [1.42, 1.96, 2.50]:
+				for bz in [-4.30, -4.06, -3.82, -3.58, -3.34, -1.94, -1.70, -1.46]:
 					bxs.append([sy, bz])
 			var bcol: = [Color(0.22, 0.15, 0.06), Color(0.08, 0.13, 0.08), Color(0.17, 0.18, 0.17)]
 			var bmesh: = CylinderMesh.new()
@@ -1720,7 +1723,7 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 				bsi.position = Vector3(-3.85, 0.015, sz)
 				r.add_child(bsi)
 			# one warm light over the bar, and a dim one inside the bottles
-			_gang_member(r, Vector3(-5.18, 0.0, -2.60), -PI * 0.5, Color(0.15, 0.14, 0.16))
+			_gang_member(r, Vector3(-5.04, 0.0, -2.60), -PI * 0.5, Color(0.15, 0.14, 0.16))
 			_pendant(r, Vector3(-4.30, ROOM_H - 0.78, -2.80), 1.9)
 			var bl: = OmniLight3D.new()
 			bl.position = Vector3(-5.25, 1.85, -2.80)
