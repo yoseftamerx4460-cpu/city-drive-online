@@ -344,6 +344,8 @@ func _ready() -> void :
 		var sc: Node = load("res://scripts/selfcheck.gd").new()
 		add_child(sc)
 		sc.run(self)
+	elif "--gangtour" in args:
+		await _run_gangtour()
 	elif "--roomregress" in args:
 		await _run_roomregress()
 	elif "--bayshot" in args:
@@ -669,6 +671,56 @@ func _mat_info() -> void :
 	print("MATINFO meshes=", total, " unique=", sigs.size())
 	for k in sigs:
 		print("MATINFO ", sigs[k], "  ", k)
+
+## Walks the three gang places: a frame of the frontage from the street, then a
+## frame of the room behind its door, so "real frontage and real interior" can be
+## checked on pixels instead of on the code that builds them.
+func _run_gangtour() -> void:
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var tries: = 0
+	while not _boot_closed and tries < 1200:
+		await _frames(1)
+		tries += 1
+	await _frames(20)
+	DirAccess.make_dir_recursive_absolute("/tmp/gang")
+	var fcam: = Camera3D.new()
+	fcam.far = 400.0
+	fcam.fov = 60.0
+	add_child(fcam)
+	for id in ["vipers", "marchetti", "scrap"]:
+		var enter: Dictionary = {}
+		for d in places.doors:
+			if String(d["place"]) == id and not bool(d["inside"]):
+				enter = d
+		if enter.is_empty():
+			print("GANGTOUR ", id, " NO DOOR")
+			continue
+		var door: Vector3 = enter["pos"]
+		var yaw: float = float(enter["yaw"])
+		var outward: Vector3 = Vector3(sin(yaw), 0.0, cos(yaw))
+		player.global_position = door + outward * 6.0
+		player.rotation.y = yaw
+		player.velocity = Vector3.ZERO
+		# a free camera square on the frontage: the chase cam reads the player, not
+		# the building, and the building is what this probe is about
+		fcam.global_position = door + outward * 17.0 + Vector3(0.0, 4.2, 0.0)
+		fcam.look_at(Vector3(door.x, 3.2, door.z), Vector3.UP)
+		fcam.current = true
+		await _frames(10)
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("/tmp/gang/%s_out.png" % id)
+		print("GANGTOUR ", id, " out door=", door, " player=", player.global_position)
+		places.enter_instant(id)
+		await _frames(12)
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("/tmp/gang/%s_in.png" % id)
+		print("GANGTOUR ", id, " in current=", places.current, " indoor=", cam.interior, " calls=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " prims=", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+		places.current = ""
+		city.visible = true
+		cam.interior = false
+		await _frames(6)
+	get_tree().quit()
 
 func _run_roomregress() -> void:
 	game_active = true
