@@ -491,6 +491,84 @@ func _front_plain(ext: Node3D, zc: float, col: Color, cream: Color, dark: Color)
 		_win(ext, wz, 4.4, 2.2, 0.8, Color(0.16, 0.15, 0.17))
 		_box(ext, Vector3(0.45, 0.18, 4.6), Vector3(79.7, 0.72, wz), cream, false)
 
+func _workshop_bay(ext: Node3D, bz0: float, bz1: float, idx: int) -> void :
+	# a second and third bay on the same wall line as the one that was already
+	# there: same concrete back, same dark canopy, same rolled shutter, so the
+	# frontage reads as one shop instead of three sheds
+	var bm: float = 76.60
+	var bb: float = 79.92
+	var bzc: float = (bz0 + bz1) * 0.5
+	var bw: float = bz1 - bz0
+	var steel: = Color(0.26, 0.26, 0.27)
+	var galv: = Color(0.80, 0.82, 0.80)
+	for wz in [bz0, bz1]:
+		_box(ext, Vector3(bb - bm, 2.80, 0.16), Vector3((bm + bb) * 0.5, 1.40, wz), Color(0.50, 0.45, 0.41), true)
+	_box(ext, Vector3(bb - bm, 0.16, bw), Vector3((bm + bb) * 0.5, 2.80, bzc), Color(0.20, 0.19, 0.20), true)
+	# the back wall: warm painted concrete, a dark dado, a pale line where the two
+	# paints meet. It is a wall, not a lightbox
+	_tbox(ext, Vector3(0.12, 2.80, bw), Vector3(bb, 1.40, bzc), "mg:Concrete", 1.5, Color(0.62, 0.55, 0.45), true)
+	_tbox(ext, Vector3(0.12, 4.60 - 2.80, bw), Vector3(bb, (4.60 + 2.80) * 0.5, bzc), "mg:Concrete", 1.5, Color(0.62, 0.55, 0.45), true)
+	_box(ext, Vector3(0.05, 0.75, bw), Vector3(bb - 0.09, 0.575, bzc), Color(0.38, 0.35, 0.31), false)
+	_box(ext, Vector3(0.06, 0.04, bw - 0.40), Vector3(bb - 0.09, 0.97, bzc), Color(0.70, 0.66, 0.56), false)
+	# the floor stands a step above the road, with a painted pad, a kerb round it
+	# and two guide lines a car's wheels sit between
+	_tbox(ext, Vector3(bb - bm, 0.06, bw), Vector3((bm + bb) * 0.5, 0.17, bzc), "mg:Concrete", 1.1, Color(0.54, 0.52, 0.48), false)
+	_tbox(ext, Vector3(2.20, 0.03, bw - 0.55), Vector3(78.28, 0.215, bzc), "mg:Concrete", 0.7, Color(0.25, 0.245, 0.235), false)
+	_box(ext, Vector3(0.09, 0.04, bw - 0.55), Vector3(76.90, 0.222, bzc), Color(0.66, 0.63, 0.58), false)
+	for pz in [bzc - (bw * 0.5 - 0.28), bzc + (bw * 0.5 - 0.28)]:
+		_box(ext, Vector3(2.20, 0.04, 0.09), Vector3(78.28, 0.222, pz), Color(0.66, 0.63, 0.58), false)
+	for pz in [bzc - 0.80, bzc + 0.80]:
+		_box(ext, Vector3(2.10, 0.011, 0.09), Vector3(78.28, 0.2455, pz), Color(0.46, 0.45, 0.41), false)
+	var oil: = _disc(ext, 0.28, 0.006, Vector3(78.12, 0.233, bzc - 0.30), Color(0.20, 0.19, 0.18))
+	oil.scale = Vector3(1.0, 1.0, 1.3)
+	# the mouth: steel jambs and a header, so it reads as a way in
+	for wz in [bz0, bz1]:
+		_box(ext, Vector3(0.18, 2.94, 0.18), Vector3(bm, 1.47, wz), steel, false)
+	_box(ext, Vector3(0.20, 0.22, bw + 0.30), Vector3(bm, 2.86, bzc), steel, false)
+	# the roller shutter, rolled up in its housing, rails on the jambs
+	for wz in [bz0 + 0.20, bz1 - 0.20]:
+		_box(ext, Vector3(0.16, 2.46, 0.16), Vector3(76.22, 1.42, wz), galv, false)
+		_box(ext, Vector3(0.06, 2.46, 0.06), Vector3(76.33, 1.42, wz), Color(0.20, 0.21, 0.22), false)
+	_box(ext, Vector3(0.40, 0.30, bw - 0.30), Vector3(76.52, 2.60, bzc), Color(0.34, 0.35, 0.36), false)
+	_box(ext, Vector3(0.42, 0.05, bw - 0.30), Vector3(76.52, 2.445, bzc), Color(0.16, 0.16, 0.17), false)
+	# two strips under the ceiling, and the light that fills the bay
+	for lz in [bzc - bw * 0.20, bzc + bw * 0.20]:
+		_box(ext, Vector3(2.00, 0.10, 0.24), Vector3(78.30, 2.72, lz), Color(0.18, 0.18, 0.19), false)
+		_box(ext, Vector3(1.86, 0.03, 0.14), Vector3(78.30, 2.66, lz), Color(0.98, 0.94, 0.84), false, 0.45)
+	var bl2: = OmniLight3D.new()
+	bl2.position = Vector3(78.20, 2.50, bzc)
+	bl2.light_color = Color(1.0, 0.94, 0.84)
+	bl2.light_energy = 1.45
+	bl2.omni_range = 4.6
+	ext.add_child(bl2)
+	# a bench against the back wall with a tool board over it
+	var bz_bench: float = bzc + (0.42 if idx == 0 else - 0.42)
+	_tbox(ext, Vector3(0.58, 0.06, 1.00), Vector3(79.38, 0.88, bz_bench), "shopfront", 1.2, Color(0.42, 0.32, 0.24))
+	for lz in [bz_bench - 0.40, bz_bench + 0.40]:
+		_box(ext, Vector3(0.50, 0.66, 0.06), Vector3(79.56, 0.53, lz), Color(0.30, 0.31, 0.33), false)
+	_tbox(ext, Vector3(0.05, 0.66, 0.92), Vector3(79.86, 1.58, bz_bench), "metal", 1.4, Color(0.36, 0.37, 0.39), false)
+	for lz in [bz_bench - 0.26, bz_bench + 0.02, bz_bench + 0.26]:
+		_box(ext, Vector3(0.03, 0.24, 0.04), Vector3(79.80, 1.66, lz), Color(0.55, 0.56, 0.58), false)
+	# and one thing standing in the bay so it is a workshop, not a hole
+	if idx == 0:
+		for ty in range(3):
+			var tm: = CylinderMesh.new()
+			tm.top_radius = 0.30
+			tm.bottom_radius = 0.30
+			tm.height = 0.20
+			tm.radial_segments = 14
+			var tmi: = MeshInstance3D.new()
+			tmi.mesh = tm
+			tmi.material_override = _m(Color(0.13, 0.13, 0.14))
+			tmi.position = Vector3(79.25, 0.32 + float(ty) * 0.20, bz_bench - 0.78)
+			tmi.rotation.z = 0.10 * float(ty % 2)
+			ext.add_child(tmi)
+	else:
+		_tbox(ext, Vector3(0.50, 0.88, 0.62), Vector3(79.30, 0.64, bz_bench + 0.78), "metal", 1.2, Color(0.42, 0.18, 0.16))
+		_box(ext, Vector3(0.52, 0.06, 0.64), Vector3(79.30, 1.10, bz_bench + 0.78), Color(0.20, 0.20, 0.22), false)
+		for lz in [bz_bench + 0.60, bz_bench + 0.96]:
+			_box(ext, Vector3(0.03, 0.09, 0.08), Vector3(79.03, 1.05, lz), Color(0.70, 0.71, 0.73), false)
+
 func _dress_vipers(ext: Node3D, zc: float) -> void :
 	# The Vipers corner: a closed purple iron shutter, the name on the wall with a
 	# rival's name struck through, graffiti, two purple cars parked on the pavement
@@ -511,15 +589,9 @@ func _dress_vipers(ext: Node3D, zc: float) -> void :
 	# solid front with an enter prompt on it.
 	var gap: = 0.95
 	var panel: = 6.5 - gap
-	# the right hand half of the front is the workshop bay now, so only the left
-	# half keeps its shutter
-	for side in [ - 1.0]:
-		var zc2: float = zc + float(side) * (gap + panel * 0.5)
-		_box(ext, Vector3(0.12, 2.62, panel), Vector3(79.5, 1.31, zc2), purple, true)
-		for i in range(10):
-			_box(ext, Vector3(0.15, 0.05, panel), Vector3(79.46, 0.14 + i * 0.26, zc2), deep, false)
+	# both halves of the front are workshop bays now, so the shutter that was
+	# wall to wall across the left half has gone with the wall it hung on
 	_box(ext, Vector3(0.32, 0.34, gap * 2.0 + 0.3), Vector3(79.42, 2.86, zc), deep, false)
-	_box(ext, Vector3(0.18, 0.16, 5.7), Vector3(79.42, 2.70, zc - 3.75), deep, false)
 	_box(ext, Vector3(0.16, 0.22, 13.2), Vector3(79.40, 0.11, zc), Color(0.3, 0.28, 0.3), false)
 	# name on the wall, and the rival's name struck out next to it
 	# the name goes on a cream plate with real contrast. Pale lilac on purple was
@@ -588,9 +660,9 @@ func _dress_vipers(ext: Node3D, zc: float) -> void :
 			wmi.position = Vector3(77.2 + float(sx), 0.30, float(wz2))
 			ext.add_child(wmi)
 	# crates, drums, a table and a plastic chair
-	_box(ext, Vector3(0.8, 0.8, 0.8), Vector3(78.6, 0.54, zc - 4.6), Color(0.45, 0.33, 0.2), true)
-	_box(ext, Vector3(0.7, 0.7, 0.7), Vector3(78.7, 1.29, zc - 4.7), Color(0.42, 0.3, 0.18), true)
-	_box(ext, Vector3(0.8, 0.8, 0.8), Vector3(78.5, 0.54, zc - 5.6), Color(0.45, 0.33, 0.2), true)
+	_box(ext, Vector3(0.8, 0.8, 0.8), Vector3(78.6, 0.54, zc - 7.15), Color(0.45, 0.33, 0.2), true)
+	_box(ext, Vector3(0.7, 0.7, 0.7), Vector3(78.7, 1.29, zc - 7.25), Color(0.42, 0.3, 0.18), true)
+	_box(ext, Vector3(0.8, 0.8, 0.8), Vector3(78.5, 0.54, zc - 8.00), Color(0.45, 0.33, 0.2), true)
 	var drum: = CylinderMesh.new()
 	drum.top_radius = 0.32
 	drum.bottom_radius = 0.32
@@ -598,12 +670,12 @@ func _dress_vipers(ext: Node3D, zc: float) -> void :
 	var dm: = MeshInstance3D.new()
 	dm.mesh = drum
 	dm.material_override = _m(Color(0.34, 0.3, 0.28))
-	dm.position = Vector3(78.9, 0.60, zc - 6.6)
+	dm.position = Vector3(78.9, 0.60, zc - 8.55)
 	ext.add_child(dm)
-	_box(ext, Vector3(0.8, 0.06, 0.8), Vector3(78.2, 0.72, zc - 2.4), Color(0.55, 0.5, 0.45), false)
-	_box(ext, Vector3(0.06, 0.7, 0.06), Vector3(78.2, 0.36, zc - 2.4), Color(0.3, 0.3, 0.3), false)
-	_box(ext, Vector3(0.5, 0.08, 0.5), Vector3(78.2, 0.45, zc - 3.1), Color(0.7, 0.7, 0.72), false)
-	_box(ext, Vector3(0.5, 0.5, 0.06), Vector3(78.2, 0.7, zc - 3.35), Color(0.7, 0.7, 0.72), false)
+	_box(ext, Vector3(0.8, 0.06, 0.8), Vector3(78.2, 0.72, zc - 7.05), Color(0.55, 0.5, 0.45), false)
+	_box(ext, Vector3(0.06, 0.7, 0.06), Vector3(78.2, 0.36, zc - 7.05), Color(0.3, 0.3, 0.3), false)
+	_box(ext, Vector3(0.5, 0.08, 0.5), Vector3(78.2, 0.45, zc - 7.75), Color(0.7, 0.7, 0.72), false)
+	_box(ext, Vector3(0.5, 0.5, 0.06), Vector3(78.2, 0.7, zc - 8.00), Color(0.7, 0.7, 0.72), false)
 	# --- the workshop: this is where work happens, so the street has to say so
 	# before anyone walks up to it. The bay is a recess cut back into the frontage
 	# with the trade named in Arabic over the mouth, and the canopy covers the
@@ -740,6 +812,45 @@ func _dress_vipers(ext: Node3D, zc: float) -> void :
 	var lip: = _box(ext, Vector3(0.16, 0.02, 5.60), Vector3(76.58, 0.240, bay_zc), Color(0.80, 0.78, 0.71), false)
 	lip.name = "bayramp"
 	_keep("ramp", lip)
+	# --- the two extra bays, on the same wall line, over what was the purple
+	# --- shutter run: a car drives into these, which is the whole point of them
+	var nb0: float = zc - 6.50
+	var nb1: float = zc - 0.95
+	var n_pier: float = 0.30
+	var n_bw: float = (nb1 - nb0 - n_pier) * 0.5
+	var n_a0: float = nb0
+	var n_a1: float = nb0 + n_bw
+	var n_b0: float = n_a1 + n_pier
+	var n_b1: float = nb1
+	_workshop_bay(ext, n_a0, n_a1, 0)
+	_workshop_bay(ext, n_b0, n_b1, 1)
+	# the pier between the two mouths, in the gang's purple
+	_box(ext, Vector3(0.34, 2.86, n_pier), Vector3(76.66, 1.43, (n_a1 + n_b0) * 0.5), purple, true)
+	# one canopy across both bays, its front edge on the same street line as the
+	# bay that was already there, and the same dark fascia
+	var nc_front: float = 75.05
+	var nc_z0: float = nb0 - 0.35
+	var nc_z1: float = nb1 + 0.02
+	var nc_zc: float = (nc_z0 + nc_z1) * 0.5
+	_box(ext, Vector3(79.50 - nc_front, 0.16, nc_z1 - nc_z0), Vector3((nc_front + 79.50) * 0.5, 3.62, nc_zc), Color(0.22, 0.21, 0.22), true)
+	for pz in [nc_z0 + 0.14, (n_a1 + n_b0) * 0.5, nc_z1 - 0.14]:
+		_box(ext, Vector3(0.14, 3.56, 0.14), Vector3(nc_front, 1.78, pz), Color(0.26, 0.26, 0.27), false)
+	_box(ext, Vector3(0.16, 0.70, nc_z1 - nc_z0), Vector3(74.95, 3.28, nc_zc), Color(0.10, 0.10, 0.11), true)
+	_box(ext, Vector3(0.17, 0.05, nc_z1 - nc_z0), Vector3(74.94, 3.62, nc_zc), purple, false)
+	_text3d(ext, "ورشة وكهرباء سيارات", Vector3(74.85, 3.26, nc_zc), -90.0, 78, amber)
+	# a lamp under the canopy edge over each new mouth
+	for lz2 in [(n_a0 + n_a1) * 0.5, (n_b0 + n_b1) * 0.5]:
+		_box(ext, Vector3(0.40, 0.05, 0.40), Vector3(75.95, 3.50, lz2), Color(0.18, 0.18, 0.19), false)
+		_box(ext, Vector3(0.26, 0.12, 0.26), Vector3(75.95, 3.44, lz2), Color(1.0, 0.92, 0.74), false, 1.2)
+		var cl: = OmniLight3D.new()
+		cl.position = Vector3(75.95, 3.24, lz2)
+		cl.light_color = Color(1.0, 0.90, 0.74)
+		cl.light_energy = 1.0
+		cl.omni_range = 5.5
+		ext.add_child(cl)
+	# one man working in each bay
+	_gang_member(ext, Vector3(78.30, 0.20, n_a0 + 0.62), PI * 0.55, Color(0.17, 0.15, 0.19))
+	_gang_member(ext, Vector3(77.95, 0.20, n_b1 - 0.60), - PI * 0.30, Color(0.20, 0.18, 0.23))
 	# the roller shutter, rolled up in its housing: the bay is open, and it reads as
 	# a garage door rather than as a hole in the wall
 	# the rails stand in front of the frame in galvanised steel: the old ones sat
