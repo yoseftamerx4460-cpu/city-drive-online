@@ -21,6 +21,7 @@ const PropsScript = preload("res://scripts/properties.gd")
 const LifeScript = preload("res://scripts/life.gd")
 const KitScript = preload("res://scripts/kit.gd")
 const BootScript = preload("res://scripts/boot_screen.gd")
+const ModeScript = preload("res://scripts/mode_screen.gd")
 const DiagScript = preload("res://scripts/diag.gd")
 const Blob = preload("res://scripts/blob.gd")
 
@@ -35,6 +36,7 @@ var places: Node3D
 var props: Node3D
 var dialog: CanvasLayer
 var intro: CanvasLayer
+var mode_screen: CanvasLayer
 var map: CanvasLayer
 var capturing: = false
 var measuring: = false
@@ -201,6 +203,8 @@ func _ready() -> void :
 	map.hud = hud
 	intro = IntroScript.new()
 	add_child(intro)
+	mode_screen = ModeScript.new()
+	add_child(mode_screen)
 
 	_warm_begin()
 	_warm_step()
@@ -344,6 +348,9 @@ func _ready() -> void :
 		var sc: Node = load("res://scripts/selfcheck.gd").new()
 		add_child(sc)
 		sc.run(self)
+	elif "--modeshot" in args:
+		await _run_modeshot()
+		return
 	elif "--gangtour" in args:
 		await _run_gangtour()
 	elif "--roomregress" in args:
@@ -597,6 +604,16 @@ func _ready() -> void :
 		print("RESTORECHECK held=", WeaponHand.held_id(player), " pos=", player.global_position, " yaw=", player.rotation.y, " in_car=", player.in_car, " place=", places.current, " stage=", Story.stage, " money=", Story.money)
 		get_tree().quit()
 	elif Story.stage == 0 and Story.saved_player_pos() == null:
+		# the loading bar has finished: he picks how he is playing before anything
+		# else happens, and offline is the game exactly as it is today
+		boot.visible = false
+		mode_screen.show_now()
+		# --offline presses the button for a headless check of the branch
+		if "--offline" in args:
+			await _frames(20)
+			mode_screen._on_pressed("offline")
+		var mode: String = await mode_screen.pick()
+		print("MODE picked=", mode)
 		game_active = true
 		places.enter_instant("apartment")
 		player.frozen = true
@@ -675,6 +692,27 @@ func _mat_info() -> void :
 ## Walks the three gang places: a frame of the frontage from the street, then a
 ## frame of the room behind its door, so "real frontage and real interior" can be
 ## checked on pixels instead of on the code that builds them.
+## The screen between the loading bar and the city, and what it says when Online
+## is pressed before the account step exists.
+func _run_modeshot() -> void:
+	var tries: = 0
+	while not _boot_closed and tries < 1200:
+		await _frames(1)
+		tries += 1
+	await _frames(10)
+	boot.visible = false
+	mode_screen.show_now()
+	await _frames(12)
+	await RenderingServer.frame_post_draw
+	DirAccess.make_dir_recursive_absolute("/tmp/mode")
+	get_viewport().get_texture().get_image().save_png("/tmp/mode/mode.png")
+	mode_screen._on_pressed("online")
+	await _frames(6)
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("/tmp/mode/mode_online.png")
+	print("MODESHOT saved")
+	get_tree().quit()
+
 func _run_gangtour() -> void:
 	game_active = true
 	_control_frame = Engine.get_process_frames()
