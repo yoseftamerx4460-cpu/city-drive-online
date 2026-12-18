@@ -78,12 +78,12 @@ func _ready() -> void :
 	_stamina_bg = ColorRect.new()
 	_stamina_bg.color = Color(0, 0, 0, 0.35)
 	_stamina_bg.size = Vector2(150, 7)
-	_stamina_bg.position = Vector2(176, 194)
+	_stamina_bg.position = Vector2(176, 214)
 	root.add_child(_stamina_bg)
 	_stamina_fill = ColorRect.new()
 	_stamina_fill.color = Color(0.35, 0.85, 1.0, 0.85)
 	_stamina_fill.size = Vector2(150, 7)
-	_stamina_fill.position = Vector2(176, 194)
+	_stamina_fill.position = Vector2(176, 214)
 	root.add_child(_stamina_fill)
 
 	# one plate behind the whole group, labels and bars together: with a plate per
@@ -97,14 +97,14 @@ func _ready() -> void :
 	pstyle.corner_radius_bottom_right = 10
 	panel.add_theme_stylebox_override("panel", pstyle)
 	panel.size = Vector2(252, 96)
-	panel.position = Vector2(20, 222)
+	panel.position = Vector2(20, 226)
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(panel)
 	# three rows: stamina, strength, driving. The fourth entry had no label of its
 	# own and duplicated the first, which drew an unnamed bar on top of the group
 	var names: = ["stamina", "strength", "driving"]
 	for i in range(names.size()):
-		var y: = 234.0 + i * 29.0
+		var y: = 238.0 + i * 29.0
 		var lab: = _label(root, 15, Color(1, 1, 1, 0.85), Vector2(38, y))
 		lab.name = "lab_" + names[i]
 		lab.size = Vector2(120, 22)
@@ -347,11 +347,11 @@ func _draw_left_col() -> void :
 	var x: = 26.0 + _pad_left
 	var w: = 300.0
 	var rows: = [
-		[_speed.text, 78.0, 64, Color(1, 1, 1, 0.95)],
-		[_unit.text, 116.0, 20, Color(1, 1, 1, 0.8)],
-		[_mode.text, 144.0, 17, Color(0.75, 0.9, 1.0, 0.85)],
-		[_stage.text, 168.0, 14, Color(1, 1, 1, 0.55)],
-		[_money.text, 214.0, 19, Color(1.0, 0.88, 0.4, 0.95)],
+		[_speed.text, 78.0, 64, Color(1, 1, 1, 0.95), false],
+		[_unit.text, 116.0, 20, Color(1, 1, 1, 0.8), true],
+		[_mode.text, 144.0, 17, Color(0.75, 0.9, 1.0, 0.85), true],
+		[_stage.text, 168.0, 14, Color(1, 1, 1, 0.55), true],
+		[_money.text, 200.0, 19, Color(1.0, 0.88, 0.4, 0.95), true],
 	]
 	var centred: = [
 		# read as one block of text when they sat 54 px apart on the phone shape
@@ -384,7 +384,7 @@ func _draw_left_col() -> void :
 			# against it on its own, so it carries a dark plate behind it. Same
 			# size, same place, only a backing added
 			RenderingServer.canvas_item_add_rect(ci,
-				Rect2(Vector2(px - 12.0, y - float(fs) - 3.0), Vector2(tw + 24.0, float(fs) * 1.35 + 6.0)),
+				Rect2(Vector2(px - 12.0, y - float(fs) - 1.0), Vector2(tw + 24.0, float(fs) + 8.0)),
 				Color(0.02, 0.02, 0.03, 0.82))
 		_font.draw_string(ci, Vector2(px + 2, y + 2), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.6))
 		_font.draw_string(ci, Vector2(px, y), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
@@ -395,6 +395,11 @@ func _draw_left_col() -> void :
 		var base: = Vector2(x, float(r[1]))
 		var fs: = int(r[2])
 		var col: Color = r[3]
+		if bool(r[4]):
+			var rtw: = _font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			RenderingServer.canvas_item_add_rect(ci,
+				Rect2(Vector2(x + w - rtw - 12.0, base.y - float(fs) - 1.0), Vector2(rtw + 24.0, float(fs) + 8.0)),
+				Color(0.02, 0.02, 0.03, 0.82))
 		_font.draw_string(ci, base + Vector2(2, 2), txt, HORIZONTAL_ALIGNMENT_RIGHT, w, fs, Color(0, 0, 0, 0.6))
 		_font.draw_string(ci, base, txt, HORIZONTAL_ALIGNMENT_RIGHT, w, fs, col)
 
@@ -453,7 +458,7 @@ func _process(delta: float) -> void :
 			_speed.text = str(int(round(car.speed_kmh)))
 		_mode.text = Locale.t("mode_drive")
 		_unit.text = Locale.t("speed_unit")
-	_stamina_fill.size.x = 160.0 * clamp(player.stamina / 100.0, 0.0, 1.0) if player != null else 0.0
+	_stamina_fill.size.x = 150.0 * clamp(player.stamina / 100.0, 0.0, 1.0) if player != null else 0.0
 	_stamina_fill.color = Color(0.35, 0.85, 1.0, 0.85) if (player == null or player.stamina > 25.0) else Color(1.0, 0.45, 0.35, 0.9)
 	var stats: = get_node_or_null("/root/Stats")
 	if stats != null:
