@@ -385,7 +385,7 @@ func _draw_left_col() -> void :
 			# size, same place, only a backing added
 			RenderingServer.canvas_item_add_rect(ci,
 				Rect2(Vector2(px - 12.0, y - float(fs) - 3.0), Vector2(tw + 24.0, float(fs) * 1.35 + 6.0)),
-				Color(0.02, 0.02, 0.03, 0.62))
+				Color(0.02, 0.02, 0.03, 0.82))
 		_font.draw_string(ci, Vector2(px + 2, y + 2), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.6))
 		_font.draw_string(ci, Vector2(px, y), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 	for r in rows:
