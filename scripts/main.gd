@@ -2538,6 +2538,13 @@ func _run_jobshots() -> void :
 	await _frames(2)
 	get_viewport().get_texture().get_image().save_png("/tmp/shots4/job_shot_pad.png")
 	print("JOBSHOTS pad at=", stand2, " facing=", pad, " obj=", Jobs.objective_text(player.global_position))
+	# 3) the same line with nothing behind it but bright sky, which is the case the
+	# scrim exists for: no shop lettering to hide behind
+	city.visible = false
+	places.visible = false
+	await _frames(20)
+	get_viewport().get_texture().get_image().save_png("/tmp/shots4/job_shot_sky.png")
+	print("JOBSHOTS sky obj=", Jobs.objective_text(player.global_position))
 	get_tree().quit()
 
 func _run_baycull() -> void :

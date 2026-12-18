@@ -355,8 +355,8 @@ func _draw_left_col() -> void :
 	]
 	var centred: = [
 		# read as one block of text when they sat 54 px apart on the phone shape
-		[_hint.text, 44.0, 20, Color(1, 1, 1, 0.95)],
-		[_obj.text, 100.0, 22, Color(1.0, 0.88, 0.4, 0.98)],
+		[_hint.text, 44.0, 20, Color(1, 1, 1, 0.95), false],
+		[_obj.text, 100.0, 22, Color(1.0, 0.88, 0.4, 0.98), true],
 	]
 	var mid: = _left_col.size.x * 0.5
 	# room the centred lines actually have: the top line sits beside the button
@@ -379,6 +379,13 @@ func _draw_left_col() -> void :
 			fs -= 1
 		var tw: = _font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var px: = clampf(centre - tw * 0.5, 8.0, _left_col.size.x - tw - 8.0)
+		if bool(r[4]):
+			# the city is full of gold shop lettering and the line cannot win
+			# against it on its own, so it carries a dark plate behind it. Same
+			# size, same place, only a backing added
+			RenderingServer.canvas_item_add_rect(ci,
+				Rect2(Vector2(px - 12.0, y - float(fs) - 3.0), Vector2(tw + 24.0, float(fs) * 1.35 + 6.0)),
+				Color(0.02, 0.02, 0.03, 0.62))
 		_font.draw_string(ci, Vector2(px + 2, y + 2), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.6))
 		_font.draw_string(ci, Vector2(px, y), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 	for r in rows:
