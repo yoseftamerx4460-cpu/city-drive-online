@@ -90,6 +90,7 @@ func _ready() -> void :
 	add_child(boot)
 	boot.phase("init", t_start)
 	_boot_shots = "--bootshots" in args
+	_camwatch_on = "--camwatch" in args
 	# frame 1 is the boot screen and nothing else: this is what ends the Android
 	# splash, so it must not wait for any world building
 	await get_tree().process_frame
@@ -537,6 +538,7 @@ func _ready() -> void :
 		await _run_jobshots()
 	elif "--heroshots" in args:
 		await _run_heroshots()
+
 	elif "--startprobe" in args:
 		await _run_startprobe()
 	elif "--redprobe" in args:
@@ -707,6 +709,12 @@ func _ready() -> void :
 		if hud != null:
 			hud.visible = true
 		player.frozen = false
+		# the first frame of a new game: the indoor follow point sits close and low
+		# enough that it cuts his feet at the bottom edge. A little height and
+		# distance on this one shot only, so the player is whole in the frame.
+		cam.follow_dist = 3.1
+		cam.follow_height = 2.0
+		cam.pitch_deg = 12.0
 		cam.snap_now()
 		_control_frame = Engine.get_process_frames()
 		# the overlay goes the moment control is granted, not a frame count later:
@@ -1316,6 +1324,22 @@ func _process(_d: float) -> void :
 				await get_tree().process_frame
 			await _boot_shot("8-playing")
 		print("BOOT t=%d loading screen down (scene complete)" % Time.get_ticks_msec())
+	if _camwatch_on and _boot_closed and _camwatch_i < 120:
+		_camwatch_i += 1
+		var vc: Camera3D = get_viewport().get_camera_3d()
+		var cn: String = "null"
+		if vc != null:
+			if vc == cam:
+				cn = "chase"
+			elif _warm_cam != null and vc == _warm_cam:
+				cn = "WARM"
+			else:
+				cn = String(vc.name)
+		print("CAMW f=", _camwatch_i, " current=", cn, " dist=", snappedf(cam.global_position.distance_to(player.global_position), 0.01),
+			" cam=", cam.global_position, " pl=", player.global_position, " interior=", cam.interior, " place=", places.current, " warm=", _warm_cam != null)
+		if _camwatch_i == 2 or _camwatch_i == 10 or _camwatch_i == 40 or _camwatch_i == 90:
+			DirAccess.make_dir_recursive_absolute("/tmp/camwatch")
+			get_viewport().get_texture().get_image().save_png("/tmp/camwatch/f%03d.png" % _camwatch_i)
 	if game_active and _perf_t < 1.2:
 		print("FRAME ms=", int(_d * 1000.0))
 	if game_active and not _perf_done:
@@ -1566,6 +1590,8 @@ func _setup_environment() -> void :
 
 var diag: CanvasLayer = null
 var _boot_shots: = false
+var _camwatch_on: = false
+var _camwatch_i: = 0
 var _boot_shot_n: = 0
 
 ## One frame of what he actually sees, saved only when --bootshots is passed.
