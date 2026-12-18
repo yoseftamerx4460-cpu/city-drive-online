@@ -245,12 +245,91 @@ func _update_ped(i: int, _dt: float) -> void :
 	ped_arm_l_mm.set_instance_transform(i, Transform3D(yb * arm_sw_l, base + yb * sh_l + yb * arm_sw_l * hang))
 	ped_arm_r_mm.set_instance_transform(i, Transform3D(yb * arm_sw_r, base + yb * sh_r + yb * arm_sw_r * hang))
 
+## A background car: two boxes and four eight-sided wheels, 152 triangles, no
+## interior, no badges, no separate glass. Everything past LOD_CAR uses this, so
+## a car he is not looking at costs a fifth of what the model costs.
+const LOD_CAR: = 40.0
+var far_mm: MultiMesh = null
+var _car_mm: Dictionary = {}     # model -> its multimesh
+var _near_n: Dictionary = {}   # model -> near instances written this frame
+var _far_n: = 0                # far instances written this frame
+
+func _fm_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3, col: Color) -> void :
+	st.set_normal(n)
+	st.set_color(col)
+	st.add_vertex(a)
+	st.set_normal(n)
+	st.set_color(col)
+	st.add_vertex(b)
+	st.set_normal(n)
+	st.set_color(col)
+	st.add_vertex(c)
+
+func _fm_box(st: SurfaceTool, c: Vector3, sz: Vector3, col: Color) -> void :
+	var h: = sz * 0.5
+	var p: Array = []
+	for i in range(8):
+		p.append(Vector3(c.x + (h.x if i & 1 else - h.x), c.y + (h.y if i & 2 else - h.y), c.z + (h.z if i & 4 else - h.z)))
+	var faces: = [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]]
+	var norms: = [Vector3.LEFT, Vector3.RIGHT, Vector3.DOWN, Vector3.UP, Vector3.BACK, Vector3.FORWARD]
+	for k in range(6):
+		var f: Array = faces[k]
+		var n: Vector3 = norms[k]
+		_fm_tri(st, p[f[0]], p[f[1]], p[f[2]], n, col)
+		_fm_tri(st, p[f[0]], p[f[2]], p[f[3]], n, col)
+
+func _fm_wheel(st: SurfaceTool, c: Vector3, r: float, w: float, sides: int, col: Color) -> void :
+	var xl: = c.x - w * 0.5
+	var xr: = c.x + w * 0.5
+	for i in range(sides):
+		var a0: = TAU * float(i) / float(sides)
+		var a1: = TAU * float(i + 1) / float(sides)
+		var y0: = c.y + r * cos(a0)
+		var z0: = c.z + r * sin(a0)
+		var y1: = c.y + r * cos(a1)
+		var z1: = c.z + r * sin(a1)
+		var n: = Vector3(0.0, cos(a0), sin(a0))
+		_fm_tri(st, Vector3(xl, y0, z0), Vector3(xl, y1, z1), Vector3(xr, y1, z1), n, col)
+		_fm_tri(st, Vector3(xl, y0, z0), Vector3(xr, y1, z1), Vector3(xr, y0, z0), n, col)
+		_fm_tri(st, Vector3(xl, c.y, c.z), Vector3(xl, y0, z0), Vector3(xl, y1, z1), Vector3.LEFT, col)
+		_fm_tri(st, Vector3(xr, c.y, c.z), Vector3(xr, y1, z1), Vector3(xr, y0, z0), Vector3.RIGHT, col)
+
+func _far_car_mesh() -> ArrayMesh :
+	var st: = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_fm_box(st, Vector3(0.0, 0.62, 0.0), Vector3(4.30, 0.78, 1.84), Color(0.88, 0.88, 0.92))
+	_fm_box(st, Vector3(-0.10, 1.22, 0.0), Vector3(2.20, 0.62, 1.66), Color(0.70, 0.73, 0.80))
+	for sx in [ - 1.34, 1.34]:
+		for sz in [ - 0.82, 0.82]:
+			_fm_wheel(st, Vector3(sx, 0.36, sz), 0.36, 0.24, 8, Color(0.10, 0.10, 0.11))
+	st.index()
+	return st.commit()
+
+func _far_colour(model: String) -> Color :
+	match model:
+		"city-taxi":
+			return Color(0.95, 0.78, 0.15)
+		"police-car_v1":
+			return Color(0.90, 0.92, 0.95)
+		"ambulance":
+			return Color(0.94, 0.94, 0.94)
+		"city-bus":
+			return Color(0.80, 0.82, 0.72)
+		"delivery-van":
+			return Color(0.85, 0.86, 0.88)
+		"estate-car":
+			return Color(0.55, 0.60, 0.66)
+		"family-minivan":
+			return Color(0.70, 0.62, 0.55)
+		_:
+			return Color(0.62, 0.66, 0.72)
+
 func _build_traffic(car_meshes: Dictionary) -> void :
 	var models: = ["family-sedan", "city-taxi", "family-minivan", "estate-car", "delivery-van", "police-car_v1", "city-bus", "ambulance"]
 	# 9 per model over eight models was 72 cars for the whole grid, which read as an
 	# empty city from the driver's seat. Same eight MultiMeshInstances, more
 	# instances in each, so the extra cars cost triangles and not draw calls.
-	var per_model: = 12
+	var per_model: = 24
 	var ground_offsets: = {}
 	for m in models:
 		if not car_meshes.has(m):
@@ -260,6 +339,7 @@ func _build_traffic(car_meshes: Dictionary) -> void :
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = car_meshes[m]
 		mm.instance_count = per_model
+		_car_mm[m] = mm
 		var mmi: = MultiMeshInstance3D.new()
 		mmi.multimesh = mm
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -275,7 +355,7 @@ func _build_traffic(car_meshes: Dictionary) -> void :
 			var line: = _road_c(rng.randi_range(0, GRID))
 			var lane: = 2.6 * (1 if rng.randi() % 2 == 0 else -1)
 			cars.append({
-				"mm": mm, "idx": i, 
+				"mm": mm, "idx": i, "model": m, 
 				"axis": axis, "line": line, "lane": lane, 
 				"pos": rng.randf_range( - half, half), 
 				"dir": 1.0 if lane > 0.0 else -1.0, 
@@ -284,6 +364,25 @@ func _build_traffic(car_meshes: Dictionary) -> void :
 				"far": false, 
 				"half": half_box, 
 			})
+	# one more multimesh for every background car: one draw call for all of them
+	far_mm = MultiMesh.new()
+	far_mm.transform_format = MultiMesh.TRANSFORM_3D
+	far_mm.use_colors = true
+	far_mm.mesh = _far_car_mesh()
+	far_mm.instance_count = cars.size()
+	var far_mat: = StandardMaterial3D.new()
+	far_mat.vertex_color_use_as_albedo = true
+	far_mat.roughness = 0.85
+	far_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var fmi: = MultiMeshInstance3D.new()
+	fmi.multimesh = far_mm
+	fmi.material_override = far_mat
+	fmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(fmi)
+	for i in range(cars.size()):
+		cars[i]["far_idx"] = i
+		far_mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))
+		far_mm.set_instance_color(i, _far_colour(String(cars[i]["model"])))
 	for i in range(cars.size()):
 		_add_to_lane(i, _lane_key(cars[i]))
 	if not cars.is_empty():
@@ -313,7 +412,23 @@ func _update_car(i: int, _dt: float) -> void :
 		z = c["pos"]
 		yaw = 0.0 if c["dir"] > 0.0 else PI
 	var b: = Basis(Vector3.UP, yaw + PI)
-	(c["mm"] as MultiMesh).set_instance_transform(c["idx"], Transform3D(b, Vector3(x, float((c["mm"] as MultiMesh).get_meta("ground_y")), z)))
+	var gy: float = float((c["mm"] as MultiMesh).get_meta("ground_y"))
+	var ref: Vector3 = _ref_pos()
+	var near: = true
+	if ref != Vector3.ZERO:
+		near = Vector2(x - ref.x, z - ref.z).length_squared() <= LOD_CAR * LOD_CAR
+	# instances are packed to the front of each multimesh and the draw is cut with
+	# visible_instance_count: a hidden instance costs nothing, where a zero-scaled
+	# one still had its triangles submitted every frame
+	var mm_c: MultiMesh = c["mm"] as MultiMesh
+	if near:
+		var model: String = String(c["model"])
+		var k: int = int(_near_n.get(model, 0))
+		mm_c.set_instance_transform(k, Transform3D(b, Vector3(x, gy, z)))
+		_near_n[model] = k + 1
+	elif far_mm != null:
+		far_mm.set_instance_transform(_far_n, Transform3D(b, Vector3(x, 0.02, z)))
+		_far_n += 1
 
 
 ## How fast this car may still be going because of the light ahead. It looks at
@@ -479,6 +594,8 @@ func _process(dt: float) -> void :
 			p["far"] = false
 		_update_ped(i, dt)
 	_update_avatars(dt)
+	_near_n.clear()
+	_far_n = 0
 	for i in range(cars.size()):
 		var c: Dictionary = cars[i]
 
@@ -494,10 +611,8 @@ func _process(dt: float) -> void :
 		if cd2 > CAR_FAR * CAR_FAR:
 			if not c["far"]:
 				c["far"] = true
-				(c["mm"] as MultiMesh).set_instance_transform(c["idx"], Transform3D(Basis().scaled(Vector3.ZERO), Vector3(cx, 0, cz)))
 		elif c["far"]:
 			c["far"] = false
-			_update_car(i, dt)
 		if car != null:
 			var cp: = car.global_position
 			var dx: = cp.x - cx
@@ -559,5 +674,11 @@ func _process(dt: float) -> void :
 				(_car_lanes[lane_key] as Array).erase(i)
 				_add_to_lane(i, _lane_key(c))
 		_update_car(i, dt)
+
+	# only the instances written this frame are drawn
+	for m in _car_mm.keys():
+		(_car_mm[m] as MultiMesh).visible_instance_count = int(_near_n.get(m, 0))
+	if far_mm != null:
+		far_mm.visible_instance_count = _far_n
 
 	PerfClock.add("life", _pc_t0)
