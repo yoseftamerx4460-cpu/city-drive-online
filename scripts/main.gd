@@ -235,6 +235,9 @@ func _ready() -> void :
 	character_screen.net = account_net
 	add_child(character_screen)
 
+	# the account and character screens are built here, five rigs and their
+	# materials, so they get their own line instead of hiding inside the rooms step
+	_bt("screens")
 	_warm_begin()
 	_warm_step()
 	boot.step("rooms")
