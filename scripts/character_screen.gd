@@ -98,9 +98,12 @@ func _build_stage() -> void :
 	_vp.size = Vector2i(1280, VP_H)
 	_vp.own_world_3d = true
 	_vp.transparent_bg = false
-	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	# only while the screen is up: on UPDATE_ALWAYS the five figures are drawn
+	# every frame of the game as well, which is 113 draw calls at the apartment
+	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_vp.msaa_3d = Viewport.MSAA_2X
 	add_child(_vp)
+	visibility_changed.connect(_sync_vp)
 
 	var we: = WorldEnvironment.new()
 	var env: = Environment.new()
@@ -305,6 +308,11 @@ func _refresh() -> void :
 		tk.visible = on
 		var fig: Node3D = _figs[i]
 		fig.scale = Vector3.ONE
+
+func _sync_vp() -> void :
+	if _vp == null:
+		return
+	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if visible else SubViewport.UPDATE_DISABLED
 
 func show_now() -> void :
 	visible = true
