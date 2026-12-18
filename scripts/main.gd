@@ -48,6 +48,8 @@ var map: CanvasLayer
 var capturing: = false
 var measuring: = false
 var game_active: = false
+var _boot_t0: int = 0
+var _boot_last: int = 0
 var _save_t: = 0.0
 var boot: CanvasLayer = null
 var _perf_t: = 0.0
@@ -93,7 +95,9 @@ func _ready() -> void :
 	await get_tree().process_frame
 	print("PHASE first_frame_ms=", Time.get_ticks_msec())
 	boot.phase("first frame", Time.get_ticks_msec())
+	_boot_t0 = Time.get_ticks_msec()
 	boot.step("world")
+	_bt("world")
 	await _boot_shot("1-bootscreen")
 	_setup_environment()
 	await get_tree().process_frame
@@ -105,6 +109,7 @@ func _ready() -> void :
 	print("LOAD city ms=", Time.get_ticks_msec() - t_env)
 	boot.phase("city", Time.get_ticks_msec() - t_env)
 	boot.step("city")
+	_bt("city")
 	await _boot_shot("2-city")
 	await get_tree().process_frame
 	var t_sr: = Time.get_ticks_msec()
@@ -128,6 +133,7 @@ func _ready() -> void :
 	print("LOAD places_build ms=", t_placebuild - t_env, " places_total ms=", Time.get_ticks_msec() - t_env)
 	boot.phase("places", Time.get_ticks_msec() - t_placebuild)
 	boot.step("places")
+	_bt("places")
 	await _boot_shot("3-places")
 	await get_tree().process_frame
 	if "--loadshot" in args:
@@ -146,6 +152,7 @@ func _ready() -> void :
 	Jobs.restore(Story.saved.get("jobs", {}))
 	print("boot: environment %d ms, city+places %d ms" % [t_env - t_start, Time.get_ticks_msec() - t_env])
 	boot.step("properties")
+	_bt("properties")
 	await _boot_shot("4-properties")
 	await get_tree().process_frame
 
@@ -191,6 +198,7 @@ func _ready() -> void :
 	places.fade = fr
 
 	boot.step("cars and people")
+	_bt("cars and people")
 	hud = HudScript.new()
 	add_child(hud)
 	if not ("--nodiag" in OS.get_cmdline_user_args()):
@@ -210,6 +218,7 @@ func _ready() -> void :
 	map._ensure_texture()
 	print("PHASE map_texture ms=", Time.get_ticks_msec() - t_map0)
 	boot.step("map")
+	_bt("map")
 	map.player = player
 	map.places = places
 	map.hud = hud
@@ -229,6 +238,7 @@ func _ready() -> void :
 	_warm_begin()
 	_warm_step()
 	boot.step("rooms")
+	_bt("rooms")
 	await _boot_shot("5-rooms")
 	if "--hudinfo" in args:
 		var w: = get_window()
@@ -1551,6 +1561,15 @@ var _boot_shots: = false
 var _boot_shot_n: = 0
 
 ## One frame of what he actually sees, saved only when --bootshots is passed.
+## One line per boot step, and the same line on the loading panel: the panel only
+## showed four of the steps, so a third of the boot was invisible on his phone.
+func _bt(tag: String) -> void:
+	var now: = Time.get_ticks_msec() - _boot_t0
+	print("BOOTT ", tag, " at_ms=", now)
+	if boot != null:
+		boot.phase(tag, now - _boot_last)
+	_boot_last = now
+
 func _boot_shot(tag: String) -> void :
 	if not _boot_shots:
 		return
