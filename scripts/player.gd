@@ -251,7 +251,7 @@ func _use_target(tgt: Dictionary) -> void :
 	else:
 		var id: = String(tgt["prop"]["id"])
 		if Jobs.offers(id):
-			Jobs.offer()
+			Jobs.offer(id)
 			return
 		var lines: Array = Story.lines_for(id)
 		dialog.show_lines(Story.speaker(id), lines)

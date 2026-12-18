@@ -141,6 +141,7 @@ func _ready() -> void :
 	places.props_owner = props
 	props.restore(Story.saved.get("properties", {}))
 	Jobs.places_ref = places
+	Jobs.city_ref = city
 	Jobs.font = font
 	Jobs.restore(Story.saved.get("jobs", {}))
 	print("boot: environment %d ms, city+places %d ms" % [t_env - t_start, Time.get_ticks_msec() - t_env])
@@ -512,6 +513,8 @@ func _ready() -> void :
 		await _run_jobrec()
 	elif "--jobprobe" in args:
 		await _run_jobprobe()
+	elif "--cartest" in args:
+		await _run_cartest()
 	elif "--startprobe" in args:
 		await _run_startprobe()
 	elif "--redprobe" in args:
@@ -1259,9 +1262,15 @@ func _process(_d: float) -> void :
 				Story.advance()
 	# a live run is paid the moment he stops at the drop, in the car or on foot
 	if Jobs.active and player != null and game_active:
-		if Jobs.try_complete(player.global_position, player.in_car):
+		# in the car the car is what has to arrive, not the man: enter_car hides
+		# the player and stops his physics, so his position stops following
+		var in_c: bool = player.in_car and car != null
+		var jpos: Vector3 = car.global_position if in_c else player.global_position
+		var jkmh: float = car.speed_kmh if in_c else 0.0
+		Jobs.set_taken(in_c)
+		if Jobs.try_complete(jpos, in_c, jkmh):
 			if hud != null:
-				hud.show_text_toast(Locale.t("job_paid") % JobsData.PAY)
+				hud.show_text_toast(Locale.t("job_paid") % Jobs.pay())
 			save_game()
 	if _warm_cam != null and game_active:
 		_warm_step()
@@ -2368,6 +2377,52 @@ func _run_vipersshot() -> void :
 ## One full run, start to pay, for the screen recording: the offer at the bar,
 ## the strip, the marker on the map, the drive, the pay. Frames are counted, not
 ## seconds, so the same run can be captured by Movie Maker at a fixed rate.
+func _run_cartest() -> void :
+	await _job_enter_game()
+	player.frozen = true
+	var pad: Vector3 = places.pad_center()
+	print("CARTEST pad_center=", pad, " on_pad=", places.on_pad(pad), " off_pad=", places.on_pad(pad + Vector3(0, 0, 20)))
+	# the prompt in the bay, from the street side
+	var lp: Vector3 = Vector3.ZERO
+	for pr in places.props:
+		if String(pr["id"]) == "liftman":
+			lp = pr["pos"]
+	print("CARTEST liftman=", lp, " outdoor=", lp != Vector3.ZERO)
+	player.global_position = lp + Vector3(0.0, 0.2, 1.9)
+	player.rotation.y = atan2( - (lp.x - player.global_position.x), - (lp.z - player.global_position.z))
+	player.reset_physics_interpolation()
+	cam.snap_now()
+	await _frames(40)
+	get_viewport().get_texture().get_image().save_png("/tmp/shots4/car_bay.png")
+	var near: Dictionary = places.target_near(player.global_position)
+	print("CARTEST prompt=", near.get("kind", "none"), " id=", String(near.get("prop", {}).get("id", "")))
+	Story.money = 500
+	Story.money_changed.emit()
+	Jobs.active = false
+	Jobs.next_ready_at = 0.0
+	Jobs.offer("liftman")
+	await _frames(4)
+	print("CARTEST offer kind=", Jobs.kind, " head=", Jobs._head.text, " body=", Jobs._body.text, " visible=", Jobs._layer.visible)
+	Jobs.accept()
+	await _frames(4)
+	print("CARTEST accepted ", Jobs.status(), " target=", Jobs.target_pos())
+	Jobs.set_taken(true)
+	print("CARTEST taken, marker now=", Jobs.target_pos(), " places.marker=", places.marker_world())
+	player.global_position = places.drop_point("vipers") + Vector3(0.0, 0.2, 0.0)
+	player.rotation.y = atan2( - (places.pad_center().x - player.global_position.x), - (places.pad_center().z - player.global_position.z))
+	player.reset_physics_interpolation()
+	cam.snap_now()
+	await _frames(40)
+	get_viewport().get_texture().get_image().save_png("/tmp/shots4/car_pad.png")
+	# three attempts: off the pad, on the pad but moving, on the pad stopped
+	print("CARTEST off_pad_pay=", Jobs.try_complete(pad + Vector3(0, 0, 20), true, 0.0), " money=", Story.money)
+	print("CARTEST moving_pay=", Jobs.try_complete(pad, true, 20.0), " money=", Story.money)
+	print("CARTEST parked_pay=", Jobs.try_complete(pad, true, 0.5), " money=", Story.money, " ", Jobs.status())
+	save_game()
+	await _frames(4)
+	print("CARTEST saved jobs=", Story.saved.get("jobs", {}))
+	get_tree().quit()
+
 func _run_jobprobe() -> void :
 	await _job_enter_game()
 	var door: Vector3 = places.drop_point("vipers")
@@ -2466,7 +2521,6 @@ func _run_jobrec() -> void :
 	var org: Vector3 = (places.places["vipers"] as Dictionary)["origin"]
 	var out: = Vector3(door.x - org.x, 0.0, door.z - org.z).normalized()
 	var drop: Vector3 = Jobs.target_pos()
-	var start: Vector3 = door + out * 4.0
 	player.global_position = door + out * 1.2 + Vector3(0.0, 0.2, 0.0)
 	player.rotation.y = atan2( - (drop.x - door.x), - (drop.z - door.z))
 	player.reset_physics_interpolation()

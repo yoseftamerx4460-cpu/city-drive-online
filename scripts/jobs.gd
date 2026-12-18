@@ -12,11 +12,18 @@ const Data = preload("res://scripts/jobs_data.gd")
 signal changed
 
 var active: = false
+## "run" takes a parcel to a door, "car" brings a marked car back to the bay
+var kind: = "run"
 var spot: = ""
+var car_idx: = - 1
+var car_pos: = Vector3.ZERO
+## the marked car is his: the marker moves to the bay once he is driving
+var taken: = false
 var done_count: = 0
 ## wall clock, so a cooldown survives closing the app
 var next_ready_at: = 0.0
 var places_ref: Node3D = null
+var city_ref: Node = null
 var font: Font = null
 var hud: Node = null
 
@@ -32,7 +39,10 @@ func _ready() -> void :
 	Locale.changed.connect(_relabel)
 
 func offers(id: String) -> bool:
-	return id == Data.BARMAN
+	return id == Data.BARMAN or id == Data.LIFTMAN
+
+func pay() -> int:
+	return Data.CAR_PAY if kind == "car" else Data.PAY
 
 func ready_now() -> bool:
 	return Time.get_unix_time_from_system() >= next_ready_at
@@ -43,7 +53,12 @@ func spot_name() -> String:
 	return Locale.t(String((places_ref.places[spot] as Dictionary).get("label", spot)))
 
 func target_pos() -> Vector3:
-	if places_ref == null or spot == "":
+	if places_ref == null:
+		return Vector3(0, - 999, 0)
+	if kind == "car":
+		# first the car, then the pad he has to park it on
+		return places_ref.pad_center() if taken else car_pos
+	if spot == "":
 		return Vector3(0, - 999, 0)
 	return places_ref.drop_point(spot)
 
@@ -51,12 +66,27 @@ func objective_text(from: Vector3) -> String:
 	var t: = target_pos()
 	if t.y < - 900.0:
 		return ""
+	if kind == "car":
+		if taken:
+			return Locale.t("job_car_back") % int(from.distance_to(t))
+		return Locale.t("job_car_take") % int(from.distance_to(t))
 	return Locale.t("job_todo") % [spot_name(), int(from.distance_to(t))]
 
-## The barman's side of the counter: offer the run, or say why not.
-func offer() -> void:
+## Called every frame while a car job is live: once he is driving, the marker
+## leaves the car and goes to the bay.
+func set_taken(v: bool) -> void:
+	# it latches: once he has had the car the marker belongs to the bay, even if
+	# he steps out to open something
+	if kind == "car" and v and not taken:
+		taken = true
+		changed.emit()
+
+## The barman's side of the counter: offer the work, or say why not.
+func offer(from_id: = "") -> void:
 	if active:
 		return
+	if from_id != "":
+		kind = "car" if from_id == Data.LIFTMAN else "run"
 	if not ready_now():
 		if hud != null and hud.has_method("show_text_toast"):
 			hud.show_text_toast(Locale.t("job_not_yet"))
@@ -68,49 +98,96 @@ func accept() -> void:
 	if active or not ready_now():
 		_hide()
 		return
-	var pool: Array = Data.SPOTS.duplicate()
-	pool.erase(spot)
-	spot = String(pool[randi() % pool.size()])
+	if kind == "car":
+		if not _pick_car():
+			_hide()
+			return
+	else:
+		var pool: Array = Data.SPOTS.duplicate()
+		pool.erase(spot)
+		spot = String(pool[randi() % pool.size()])
 	active = true
 	_hide()
 	changed.emit()
+
+## A parked car near the bay that nobody has taken, marked for him to fetch.
+func _pick_car() -> bool:
+	if city_ref == null:
+		return false
+	var table: Array = city_ref.parked_table
+	var centre: Vector3 = places_ref.pad_center() if places_ref != null else Vector3.ZERO
+	var best: = - 1
+	var bd: = Data.CAR_SEARCH_M
+	for i in range(table.size()):
+		var e: Dictionary = table[i]
+		if bool(e.get("taken", false)):
+			continue
+		if not bool(e.get("enterable", true)):
+			continue
+		var d: float = (e["pos"] as Vector3).distance_to(centre)
+		if d < bd:
+			bd = d
+			best = i
+	if best < 0:
+		return false
+	car_idx = best
+	car_pos = table[best]["pos"]
+	taken = false
+	return true
 
 func decline() -> void:
 	_hide()
 
 ## Called every frame from main while a job is live. Pays once.
-func try_complete(p: Vector3, in_car: bool) -> bool:
+func try_complete(p: Vector3, in_car: bool, kmh: = 0.0) -> bool:
 	if not active:
 		return false
 	var t: = target_pos()
 	if t.y < - 900.0:
 		return false
-	var d: = Vector2(p.x - t.x, p.z - t.z).length()
-	var r: = Data.DONE_RADIUS_CAR if in_car else Data.DONE_RADIUS_FOOT
-	if d > r:
-		return false
+	if kind == "car":
+		# the car itself has to be on the pad and stopped, not the man
+		if not in_car or taken == false:
+			return false
+		if kmh > Data.BAY_STOP_KMH:
+			return false
+		if places_ref != null and not places_ref.on_pad(p):
+			return false
+	else:
+		var d: = Vector2(p.x - t.x, p.z - t.z).length()
+		var r: = Data.DONE_RADIUS_CAR if in_car else Data.DONE_RADIUS_FOOT
+		if d > r:
+			return false
 	active = false
 	done_count += 1
 	next_ready_at = Time.get_unix_time_from_system() + Data.COOLDOWN_SEC
-	Story.money += Data.PAY
+	Story.money += pay()
 	Story.money_changed.emit()
 	changed.emit()
 	return true
 
 func serialize() -> Dictionary:
-	return {"active": active, "spot": spot, "done": done_count, "next": next_ready_at}
+	return {"active": active, "kind": kind, "spot": spot, "car": car_idx, 
+		"car_pos": [car_pos.x, car_pos.y, car_pos.z], "taken": taken, 
+		"done": done_count, "next": next_ready_at}
 
 func restore(d: Dictionary) -> void:
 	if d.is_empty():
 		return
 	active = bool(d.get("active", false))
+	kind = String(d.get("kind", "run"))
+	car_idx = int(d.get("car", - 1))
+	var cp = d.get("car_pos", null)
+	if cp is Array and (cp as Array).size() >= 3:
+		car_pos = Vector3(float(cp[0]), float(cp[1]), float(cp[2]))
+	taken = bool(d.get("taken", false))
 	spot = String(d.get("spot", ""))
 	done_count = int(d.get("done", 0))
 	next_ready_at = float(d.get("next", 0.0))
 
 func status() -> String:
-	return "jobs active=%s spot=%s done=%d ready_in=%d money=%d" % [
-		str(active), spot, done_count, int(max(0.0, next_ready_at - Time.get_unix_time_from_system())), Story.money]
+	return "jobs active=%s kind=%s spot=%s car=%d taken=%s done=%d ready_in=%d money=%d" % [
+		str(active), kind, spot, car_idx, str(taken), done_count, int(max(0.0, next_ready_at - Time.get_unix_time_from_system())), Story.money]
 
 func _hide() -> void:
 	if _layer != null:
@@ -120,8 +197,8 @@ func _relabel() -> void:
 	if _panel == null:
 		return
 	var dir: = Control.TEXT_DIRECTION_RTL if Locale.rtl() else Control.TEXT_DIRECTION_LTR
-	_head.text = Locale.t("job_offer_head")
-	_body.text = Locale.t("job_offer") % Data.PAY
+	_head.text = Locale.t("job_car_head") if kind == "car" else Locale.t("job_offer_head")
+	_body.text = (Locale.t("job_car_offer") % Data.CAR_PAY) if kind == "car" else (Locale.t("job_offer") % Data.PAY)
 	_take.text = Locale.t("job_take")
 	_no.text = Locale.t("job_no")
 	for l in [_head, _body]:

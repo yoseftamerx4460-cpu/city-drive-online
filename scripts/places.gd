@@ -17,6 +17,8 @@ var doors: = []
 var door_leaves: = []
 var outdoor: = []
 var props_owner: Node3D
+## the bay floor a brought-back car has to stand on, in world coords
+var pad_rect: Dictionary = {}
 var props: = []
 var gun_spots: = []
 var leaf_pivot: Node3D = null
@@ -1183,6 +1185,19 @@ func _dress_vipers(ext: Node3D, zc: float) -> void :
 		_box(ext, Vector3(0.10, 2.9, 0.10), Vector3(74.6, 1.45, float(pz)), Color(0.25, 0.25, 0.26), false)
 		_box(ext, Vector3(0.36, 0.14, 0.36), Vector3(74.6, 2.96, float(pz)), Color(0.2, 0.2, 0.22), false)
 		_box(ext, Vector3(0.18, 0.16, 0.18), Vector3(74.6, 2.80, float(pz)), Color(1.0, 0.85, 0.5), false, 1.6)
+	# the bay floor a brought-back car has to stand on, in world coords, so the
+	# job check does not care how the building is turned
+	var pa: Vector3 = ext.to_global(Vector3(bay_mouth + 0.30, 0.0, bay_z0 + 0.70))
+	var pb: Vector3 = ext.to_global(Vector3(bay_back - 0.30, 0.0, bay_z1 - 0.70))
+	pad_rect = {"min": Vector3(minf(pa.x, pb.x), 0.0, minf(pa.z, pb.z)), 
+		"max": Vector3(maxf(pa.x, pb.x), 3.2, maxf(pa.z, pb.z))}
+	# the man working in the bay hands out the car work: his prompt sits on the
+	# floor of the pad, a step inside the mouth
+	# the man himself stands at the mouth end of the bay (see the crew list above),
+	# so the prompt is at his feet and not in the middle of the pad a car has to
+	# stand on
+	_prop(ext, "vipers", "liftman", Vector3(77.20, 0.0, bay_zc + 1.85), Color(1.0, 0.85, 0.2), 1.0, "prop_liftman")
+	props[props.size() - 1]["outdoor"] = true
 
 func _dress_marchetti(ext: Node3D, zc: float) -> void :
 	# Marchetti: a restaurant on the corner, clean, money, and the only gang here
@@ -2987,6 +3002,14 @@ func target_near(p: Vector3) -> Dictionary:
 			if ddo < 2.6 and ddo < best_d:
 				best_d = ddo
 				best = o.duplicate()
+	if not here_in:
+		for pr in props:
+			if not bool(pr.get("outdoor", false)):
+				continue
+			var ddo2: = Vector2(p.x - pr["pos"].x, p.z - pr["pos"].z).length()
+			if ddo2 < 2.4 and ddo2 < best_d:
+				best_d = ddo2
+				best = {"kind": "prop", "prop": pr}
 	if here_in:
 		for pr in props:
 			var dd2: = Vector2(p.x - pr["pos"].x, p.z - pr["pos"].z).length()
@@ -3117,11 +3140,26 @@ func drop_point(place_id: String) -> Vector3:
 		out = Vector3( - 1.0, 0.0, 0.0)
 	return d + out.normalized() * 2.9 + Vector3(0.0, 0.05, 0.0)
 
+## The middle of the bay's pad, where a brought-back car has to end up.
+func pad_center() -> Vector3:
+	if pad_rect.is_empty():
+		return Vector3(0, - 999, 0)
+	var mn: Vector3 = pad_rect["min"]
+	var mx: Vector3 = pad_rect["max"]
+	return Vector3((mn.x + mx.x) * 0.5, 0.2, (mn.z + mx.z) * 0.5)
+
+func on_pad(p: Vector3) -> bool:
+	if pad_rect.is_empty():
+		return false
+	var mn: Vector3 = pad_rect["min"]
+	var mx: Vector3 = pad_rect["max"]
+	return p.x > mn.x and p.x < mx.x and p.z > mn.z and p.z < mx.z
+
 func marker_world() -> Vector3:
 	# a live run outranks the story: while he is carrying a parcel the marker
 	# is the drop, and the story marker comes back when the run is paid
 	if Jobs.active:
-		return drop_point(Jobs.spot)
+		return Jobs.target_pos()
 	var tid: = Story.target_id()
 	if tid == "":
 		if current == "":

@@ -20,5 +20,16 @@ const DONE_RADIUS_FOOT: = 5.0
 ## that place's door, the same spot the story marker already uses.
 const SPOTS: = ["cafe", "shop", "garage", "apartment", "marchetti"]
 
-## The prop the job comes from, in the vipers clubhouse.
+## What a car brought back to the bay pays. Same open call as the run pay:
+## waiting on his choice between raising pay and cutting car prices.
+const CAR_PAY: = 2000
+
+## The two men who hand out work: the barman in the clubhouse, the man in the bay.
 const BARMAN: = "barman"
+const LIFTMAN: = "liftman"
+
+## A car counts as parked on the pad under this speed.
+const BAY_STOP_KMH: = 3.0
+
+## How far from the bay a marked car can be picked from.
+const CAR_SEARCH_M: = 420.0
