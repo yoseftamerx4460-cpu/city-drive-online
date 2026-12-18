@@ -1740,7 +1740,15 @@ func _process(_dt: float) -> void :
 			_kit_request(grp)
 		elif shown and d > LOD_FAR:
 			lod_shown[grp] = false
-			(lod_groups[grp] as Node3D).visible = true
+			# the coarse kit version carries the window rows, the shopfronts, the
+			# cornice and the parapet in its vertex colours, so it is what stands in
+			# for the block outside the ring. The plain box is only a fallback for a
+			# group that never got a coarse build - showing it over the coarse one is
+			# what turned every mid-distance block into a blank slab.
+			if lod_coarse.has(grp):
+				(lod_coarse[grp] as Node3D).visible = true
+			else:
+				(lod_groups[grp] as Node3D).visible = true
 			if lod_kit.get(grp) != null:
 				var kn_old: Node3D = lod_kit[grp]
 				lod_kit.erase(grp)
@@ -1861,6 +1869,8 @@ func _pump_kit_inner() -> void :
 			lod_shown[grp] = true
 			if lod_groups.has(grp):
 				(lod_groups[grp] as Node3D).visible = false
+			if lod_coarse.has(grp):
+				(lod_coarse[grp] as Node3D).visible = false
 			if lod_kit.get(grp) != null:
 				(lod_kit[grp] as Node3D).visible = true
 			return

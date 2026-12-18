@@ -52,7 +52,7 @@ func setup(p_half: float, p_player: Node3D, p_car: Node3D, car_meshes: Dictionar
 	car = p_car
 	rng.seed = 4242
 	_build_peds()
-	_build_avatars(10)
+	_build_avatars(26)
 	_build_traffic(car_meshes)
 
 
@@ -247,7 +247,10 @@ func _update_ped(i: int, _dt: float) -> void :
 
 func _build_traffic(car_meshes: Dictionary) -> void :
 	var models: = ["family-sedan", "city-taxi", "family-minivan", "estate-car", "delivery-van", "police-car_v1", "city-bus", "ambulance"]
-	var per_model: = 9
+	# 9 per model over eight models was 72 cars for the whole grid, which read as an
+	# empty city from the driver's seat. Same eight MultiMeshInstances, more
+	# instances in each, so the extra cars cost triangles and not draw calls.
+	var per_model: = 12
 	var ground_offsets: = {}
 	for m in models:
 		if not car_meshes.has(m):
