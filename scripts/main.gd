@@ -533,6 +533,8 @@ func _ready() -> void :
 		await _run_baycull()
 	elif "--drawsplit" in args:
 		await _run_drawsplit()
+	elif "--jobshots" in args:
+		await _run_jobshots()
 	elif "--startprobe" in args:
 		await _run_startprobe()
 	elif "--redprobe" in args:
@@ -2439,6 +2441,103 @@ func _run_drawsplit() -> void :
 		await _frames(12)
 		var now: = _dc()
 		print("DRAWSPLIT ring ", lo, "..", hi, " hid=", hid, " draws=", now, " cost=", base - now)
+	get_tree().quit()
+
+## Two frames of the car job that a person can read: third person, standing back,
+## the bay and the man and the job line in frame, then the street with the pad
+## marker and its distance.
+func _clear_foreground_people() -> void :
+	# a frame for a person to read: no pedestrian standing in the lens
+	if _life == null:
+		return
+	var hid: = 0
+	for a in _life.av_nodes:
+		var n3: = a as Node3D
+		if n3 != null:
+			var d: float = n3.global_position.distance_to(cam.global_position)
+			if d < 15.0:
+				print("JOBSHOTS person ", n3.name, " d=", snappedf(d, 0.1))
+			if d < 15.0:
+				n3.visible = false
+				hid += 1
+	print("JOBSHOTS hid=", hid, " av=", _life.av_nodes.size())
+	# shop interiors keep dressed people props, and one of them ends up half out
+	# of the left edge of the frame. Hide person-shaped nodes close to the lens
+	# (never the job man, who is further in than this radius).
+	var near: Array = []
+	for nd in find_children("*", "Node3D", true, false):
+		var n4: = nd as Node3D
+		if n4 == null or n4 == player or n4 == cam:
+			continue
+		if n4.global_position.distance_to(cam.global_position) < 9.0:
+			near.append(n4)
+	for pr in places.props:
+		var pp: Vector3 = pr["pos"]
+		if pp.distance_to(cam.global_position) >= 9.0:
+			continue
+		for n4 in near:
+			if (n4 as Node3D).global_position.distance_to(pp) < 0.9:
+				print("JOBSHOTS hidprop ", pr["id"], " at ", pp)
+				(n4 as Node3D).visible = false
+				break
+
+func _run_jobshots() -> void :
+	await _job_enter_game()
+	player.frozen = false
+	Story.money = 500
+	Story.money_changed.emit()
+	Jobs.active = false
+	Jobs.next_ready_at = 0.0
+	Jobs.offer("liftman")
+	await _frames(2)
+	Jobs.accept()
+	await _frames(2)
+	var man: Vector3 = Vector3.ZERO
+	for pr in places.props:
+		if String(pr["id"]) == "liftman":
+			man = pr["pos"]
+	var pad: Vector3 = places.pad_center()
+	var door: Vector3 = places.drop_point("vipers")
+	var mouth: = Vector3(door.x - pad.x, 0.0, door.z - pad.z).normalized()
+	# 1) standing back from the man, facing him, the bay behind him
+	# a step to the side as well as back, so the man is not hidden behind his own
+	# shoulder in the frame
+	var side: = Vector3( - mouth.z, 0.0, mouth.x)
+	var stand: Vector3 = man + mouth * 9.0
+	player.global_position = stand
+	player.rotation.y = atan2(man.x - stand.x, man.z - stand.z)
+	player.reset_physics_interpolation()
+	# put the chase camera behind him for the shot, or it keeps its old yaw and
+	# the frame is of the wrong street
+	cam._yaw = player.rotation.y + PI
+	# then step him sideways without turning, so the man is not hidden directly
+	# behind his own silhouette in the frame
+	stand += side * 2.8
+	player.global_position = stand
+	player.reset_physics_interpolation()
+	cam.snap_now()
+	await _frames(110)
+	_clear_foreground_people()
+	await _frames(2)
+	get_viewport().get_texture().get_image().save_png("/tmp/shots4/job_shot_bay.png")
+	print("JOBSHOTS bay at=", stand, " facing=", man, " obj=", Jobs.objective_text(player.global_position), 
+		" active=", Jobs.active, " hint_a=", hud._hint.modulate.a, " hint_txt=", hud._hint.text.substr(0, 12), 
+		" pl_yaw=", snappedf(player.rotation.y, 0.01), " cam_yaw=", snappedf(cam.global_rotation.y, 0.01), " cam_pos=", cam.global_position)
+	# 2) on the street, the car taken, the pad marker with its distance
+	Jobs.set_taken(true)
+	# at the bay mouth rather than out on the road: the pad marker is a disc on the
+	# floor with a thin shaft, and from the street the bay wall hides both
+	var stand2: Vector3 = door + mouth * 3.2
+	player.global_position = stand2
+	player.rotation.y = atan2(pad.x - stand2.x, pad.z - stand2.z)
+	player.reset_physics_interpolation()
+	cam._yaw = player.rotation.y + PI
+	cam.snap_now()
+	await _frames(110)
+	_clear_foreground_people()
+	await _frames(2)
+	get_viewport().get_texture().get_image().save_png("/tmp/shots4/job_shot_pad.png")
+	print("JOBSHOTS pad at=", stand2, " facing=", pad, " obj=", Jobs.objective_text(player.global_position))
 	get_tree().quit()
 
 func _run_baycull() -> void :

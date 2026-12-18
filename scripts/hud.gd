@@ -46,6 +46,7 @@ var _stamina_bg: ColorRect
 var _stamina_fill: ColorRect
 var _bars: = {}
 var _hint_time: = 0.0
+var _hint_jobbed: = false
 var _row: HBoxContainer
 var _root: Control
 var _left_col: Control
@@ -479,7 +480,17 @@ func _process(delta: float) -> void :
 	_hint_time += delta
 	var in_room: bool = on_foot and player.places != null and player.places.current != ""
 	_hint.text = Locale.t("hint_room" if in_room else ("hint_foot" if on_foot else "hint"))
-	if _hint_time > 9.0:
+	# a live job owns the screen: the tutorial line must never tell him to get in
+	# a car while the objective under it is telling him to bring one back
+	if Jobs.active:
+		_hint.text = ""
+		_hint.modulate.a = 0.0
+		_hint_jobbed = true
+	elif _hint_jobbed:
+		# the job is done: give the tutorial line back, still inside its 9 s
+		_hint_jobbed = false
+		_hint.modulate.a = 1.0 if _hint_time <= 9.0 else 0.0
+	elif _hint_time > 9.0:
 		_hint.modulate.a = max(0.0, _hint.modulate.a - delta * 0.6)
 
 	PerfClock.add("hud", _hud_t0)
