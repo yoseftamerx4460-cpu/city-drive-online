@@ -515,6 +515,8 @@ func _ready() -> void :
 		await _run_jobprobe()
 	elif "--cartest" in args:
 		await _run_cartest()
+	elif "--baycull" in args:
+		await _run_baycull()
 	elif "--startprobe" in args:
 		await _run_startprobe()
 	elif "--redprobe" in args:
@@ -2377,6 +2379,66 @@ func _run_vipersshot() -> void :
 ## One full run, start to pay, for the screen recording: the offer at the bar,
 ## the strip, the marker on the map, the drive, the pay. Frames are counted, not
 ## seconds, so the same run can be captured by Movie Maker at a fixed rate.
+## Why the workshop frontage still costs draws from the apartment street: what
+## is drawn there, whether it was merged, and what its parent chain is called.
+func _run_baycull() -> void :
+	await _job_enter_game()
+	player.frozen = true
+	await _frames(40)
+	var dc0: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	var org: Vector3 = (places.places["vipers"] as Dictionary)["origin"]
+	var hits: Array = []
+	var merged: = 0
+	var prim: = 0
+	var other: = 0
+	var chains: = {}
+	for n in find_children("*", "MeshInstance3D", true, false):
+		var mi: = n as MeshInstance3D
+		if mi.mesh == null or not mi.is_visible_in_tree():
+			continue
+		var ctr: Vector3 = (mi.global_transform * mi.get_aabb()).get_center()
+		if ctr.distance_to(org) > 75.0:
+			continue
+		hits.append(mi)
+		if String(mi.name).begins_with("Merged"):
+			merged += 1
+		elif mi.mesh is PrimitiveMesh:
+			prim += 1
+		else:
+			other += 1
+		var ch: = String(mi.name)
+		var pp: = mi.get_parent()
+		var depth: = 0
+		while pp != null and pp != self and depth < 4:
+			ch = String(pp.name) + "/" + ch
+			pp = pp.get_parent()
+			depth += 1
+		chains[ch] = int(chains.get(ch, 0)) + 1
+	print("BAYCULL draws=", dc0, " near=", hits.size(), " merged=", merged, " primitive=", prim, " other=", other)
+	var lst: Array = []
+	for k in chains.keys():
+		lst.append([int(chains[k]), String(k)])
+	lst.sort_custom(func(a, b): return int(a[0]) > int(b[0]))
+	for i in range(min(14, lst.size())):
+		print("BAYCULL node ", lst[i][1], " n=", lst[i][0])
+	for mi in hits:
+		mi.visible = false
+	await _frames(20)
+	var dc1: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	print("BAYCULL hidden draws=", dc1, " delta=", dc0 - dc1)
+	# the kept bay groups, whatever their position says
+	var hid: = 0
+	for g in places.bay_parts.keys():
+		for n2 in places.bay_parts[g]:
+			if n2 is MeshInstance3D and (n2 as MeshInstance3D).is_visible_in_tree():
+				(n2 as MeshInstance3D).visible = false
+				hid += 1
+	await _frames(20)
+	var dc2: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	print("BAYCULL bay_parts hid=", hid, " draws=", dc2, " delta_from_start=", dc0 - dc2)
+	get_tree().quit()
+	get_tree().quit()
+
 func _run_cartest() -> void :
 	await _job_enter_game()
 	player.frozen = true
