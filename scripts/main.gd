@@ -535,6 +535,8 @@ func _ready() -> void :
 		await _run_drawsplit()
 	elif "--jobshots" in args:
 		await _run_jobshots()
+	elif "--heroshots" in args:
+		await _run_heroshots()
 	elif "--startprobe" in args:
 		await _run_startprobe()
 	elif "--redprobe" in args:
@@ -2480,6 +2482,82 @@ func _clear_foreground_people() -> void :
 				print("JOBSHOTS hidprop ", pr["id"], " at ", pp)
 				(n4 as Node3D).visible = false
 				break
+
+## Three frames for the money loop: the showroom price he has to reach, the
+## drive itself, and a wide of the city so he can see how much of it is built.
+func _run_heroshots() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/shots4")
+	await _job_enter_game()
+	player.frozen = true
+	Story.money = 2000
+	Story.money_changed.emit()
+	await _frames(4)
+	for c in shop_cars:
+		print("HERO shop ", c["id"], " ", c["name"], " price=", c["price"], " at=", c["pos"])
+	# 1) the showroom, the cheapest car, its name and its price on screen
+	var sp: Vector3 = shop_cars[0]["pos"]
+	var sc: Camera3D = Camera3D.new()
+	sc.far = 400.0
+	sc.fov = 62.0
+	add_child(sc)
+	sc.global_position = sp + Vector3(3.0, 1.85, 3.6)
+	sc.look_at(sp + Vector3(0.0, 1.72, 0.0), Vector3.UP)
+	sc.current = true
+	await _frames(40)
+	get_viewport().get_texture().get_image().save_png("/tmp/shots4/hero_shop.png")
+	print("HERO shop shot at=", sc.global_position, " car=", sp, " money=", Story.money)
+	sc.current = false
+	sc.queue_free()
+	cam.make_current()
+	# 2) in the car and moving, on a lane that already carries traffic
+	player.enter_car()
+	var pad: = get_node("/root/Pad")
+	await _frames(20)
+	var life: Node3D = _life
+	if life == null:
+		for ch in city.get_children():
+			if ch.get_script() == LifeScript:
+				life = ch
+				break
+	var lane_z: = 0.0
+	var lane_x: = 0.0
+	var found: = false
+	if life != null:
+		for c in life.cars:
+			if int(c["axis"]) == 0 and float(c["dir"]) > 0.0 and not bool(c["far"]):
+				lane_z = float(c["line"]) + float(c["lane"])
+				lane_x = float(c["pos"])
+				found = true
+				break
+	print("HERO lane found=", found, " x=", snappedf(lane_x, 0.1), " z=", snappedf(lane_z, 0.1))
+	car.global_transform = Transform3D(Basis(Vector3.UP, - PI * 0.5), Vector3(lane_x - 60.0, 1.0, lane_z))
+	car.linear_velocity = Vector3.ZERO
+	car.angular_velocity = Vector3.ZERO
+	car.steering = 0.0
+	await _frames(10)
+	pad.throttle = 1.0
+	pad.steer = 0.0
+	var best_kmh: = 0.0
+	for i in range(150):
+		await get_tree().physics_frame
+		if i == 70 or i == 110:
+			best_kmh = maxf(best_kmh, car.speed_kmh)
+			print("HERO drive f=", i, " kmh=", snappedf(car.speed_kmh, 0.1), " x=", snappedf(car.global_position.x, 0.1), " z=", snappedf(car.global_position.z, 0.1))
+			get_viewport().get_texture().get_image().save_png("/tmp/shots4/hero_drive_%d.png" % i)
+	pad.throttle = 0.0
+	pad.steer = 0.0
+	# 3) a wide of the city from the same street: traffic and the skyline
+	var wc: Camera3D = Camera3D.new()
+	wc.far = 2000.0
+	wc.fov = 58.0
+	add_child(wc)
+	wc.global_position = Vector3(car.global_position.x - 30.0, 22.0, lane_z - 14.0)
+	wc.look_at(Vector3(car.global_position.x + 120.0, 6.0, lane_z + 2.0), Vector3.UP)
+	wc.current = true
+	await _frames(30)
+	get_viewport().get_texture().get_image().save_png("/tmp/shots4/hero_city.png")
+	print("HERO city shot at=", wc.global_position, " calls=", int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
+	get_tree().quit()
 
 func _run_jobshots() -> void :
 	await _job_enter_game()

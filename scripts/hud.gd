@@ -47,6 +47,9 @@ var _stamina_fill: ColorRect
 var _bars: = {}
 var _hint_time: = 0.0
 var _hint_jobbed: = false
+## measurement switch: the plates can be turned off from the command line so the
+## cost of the scrim and the chips can be measured against the same frame
+var plates: = true
 var _row: HBoxContainer
 var _root: Control
 var _left_col: Control
@@ -54,6 +57,7 @@ var _left_sig: String = ""
 var _pad_left: = 0.0
 
 func _ready() -> void :
+	plates = not ("--noplates" in OS.get_cmdline_user_args())
 	layer = 6
 	var root: = Control.new()
 	add_child(root)
@@ -379,7 +383,7 @@ func _draw_left_col() -> void :
 			fs -= 1
 		var tw: = _font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var px: = clampf(centre - tw * 0.5, 8.0, _left_col.size.x - tw - 8.0)
-		if bool(r[4]):
+		if plates and bool(r[4]):
 			# the city is full of gold shop lettering and the line cannot win
 			# against it on its own, so it carries a dark plate behind it. Same
 			# size, same place, only a backing added
@@ -395,7 +399,7 @@ func _draw_left_col() -> void :
 		var base: = Vector2(x, float(r[1]))
 		var fs: = int(r[2])
 		var col: Color = r[3]
-		if bool(r[4]):
+		if plates and bool(r[4]):
 			var rtw: = _font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 			RenderingServer.canvas_item_add_rect(ci,
 				Rect2(Vector2(x + w - rtw - 12.0, base.y - float(fs) - 1.0), Vector2(rtw + 24.0, float(fs) + 8.0)),
