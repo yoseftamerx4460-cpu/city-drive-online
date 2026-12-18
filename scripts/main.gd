@@ -231,6 +231,7 @@ func _ready() -> void :
 	account_screen = AccountScreenScript.new()
 	account_screen.net = account_net
 	add_child(account_screen)
+	_bt("account screen")
 	character_screen = CharacterScreenScript.new()
 	character_screen.net = account_net
 	add_child(character_screen)
