@@ -517,6 +517,8 @@ func _ready() -> void :
 		await _run_cartest()
 	elif "--baycull" in args:
 		await _run_baycull()
+	elif "--drawsplit" in args:
+		await _run_drawsplit()
 	elif "--startprobe" in args:
 		await _run_startprobe()
 	elif "--redprobe" in args:
@@ -2381,6 +2383,41 @@ func _run_vipersshot() -> void :
 ## seconds, so the same run can be captured by Movie Maker at a fixed rate.
 ## Why the workshop frontage still costs draws from the apartment street: what
 ## is drawn there, whether it was merged, and what its parent chain is called.
+func _dc() -> int:
+	return int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+
+## Where the draw calls are: hide the world in distance rings from the camera and
+## print what each ring costs.
+func _run_drawsplit() -> void :
+	await _job_enter_game()
+	player.frozen = true
+	await _frames(40)
+	var c: Camera3D = get_viewport().get_camera_3d()
+	var cp: Vector3 = c.global_position if c != null else Vector3.ZERO
+	var base: int = _dc()
+	print("DRAWSPLIT base=", base, " cam=", cp)
+	var meshes: Array = []
+	for n in find_children("*", "MeshInstance3D", true, false):
+		var mi: = n as MeshInstance3D
+		if mi.mesh == null or not mi.is_visible_in_tree():
+			continue
+		meshes.append([mi, (mi.global_transform * mi.get_aabb()).get_center()])
+	print("DRAWSPLIT meshes=", meshes.size())
+	var rings: = [20.0, 40.0, 80.0, 160.0, 400.0]
+	for i in range(rings.size()):
+		var lo: float = 0.0 if i == 0 else float(rings[i - 1])
+		var hi: float = float(rings[i])
+		var hid: = 0
+		for m in meshes:
+			var d: float = (m[1] as Vector3).distance_to(cp)
+			if d >= lo and d < hi and (m[0] as MeshInstance3D).visible:
+				(m[0] as MeshInstance3D).visible = false
+				hid += 1
+		await _frames(12)
+		var now: = _dc()
+		print("DRAWSPLIT ring ", lo, "..", hi, " hid=", hid, " draws=", now, " cost=", base - now)
+	get_tree().quit()
+
 func _run_baycull() -> void :
 	await _job_enter_game()
 	player.frozen = true
