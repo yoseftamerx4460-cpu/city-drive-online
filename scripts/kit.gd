@@ -436,17 +436,17 @@ func _build_coarse(w: float, d: float, floors: int, seed_v: int, dist: String) -
 					var sx0: float = t - mw * 0.5 + 0.10
 					var sx1: float = t + mw * 0.5 - 0.10
 					if nrm.z > 0.0:
-						_q(st[SLOT_BRICK], Vector3(sx0, 0.35, zf), Vector3(sx1, 0.35, zf), Vector3(sx1, 2.80, zf), Vector3(sx0, 2.80, zf), nrm, 2.0, true, shop_col)
+						_q(st[SLOT_BRICK], Vector3(sx1, 0.35, zf), Vector3(sx1, 2.80, zf), Vector3(sx0, 2.80, zf), Vector3(sx0, 0.35, zf), nrm, 2.0, true, shop_col)
 					else:
-						_q(st[SLOT_BRICK], Vector3(sx1, 0.35, zf), Vector3(sx0, 0.35, zf), Vector3(sx0, 2.80, zf), Vector3(sx1, 2.80, zf), nrm, 2.0, true, shop_col)
+						_q(st[SLOT_BRICK], Vector3(sx0, 0.35, zf), Vector3(sx0, 2.80, zf), Vector3(sx1, 2.80, zf), Vector3(sx1, 0.35, zf), nrm, 2.0, true, shop_col)
 					continue
 				var ww: float = mw * 0.60
 				var xa: float = t - ww * 0.5
 				var xb: float = t + ww * 0.5
 				if nrm.z > 0.0:
-					_q(st[SLOT_BRICK], Vector3(xa, y0, zf), Vector3(xb, y0, zf), Vector3(xb, y1, zf), Vector3(xa, y1, zf), nrm, 2.0, true, win_col)
+					_q(st[SLOT_BRICK], Vector3(xb, y0, zf), Vector3(xb, y1, zf), Vector3(xa, y1, zf), Vector3(xa, y0, zf), nrm, 2.0, true, win_col)
 				else:
-					_q(st[SLOT_BRICK], Vector3(xb, y0, zf), Vector3(xa, y0, zf), Vector3(xa, y1, zf), Vector3(xb, y1, zf), nrm, 2.0, true, win_col)
+					_q(st[SLOT_BRICK], Vector3(xa, y0, zf), Vector3(xa, y1, zf), Vector3(xb, y1, zf), Vector3(xb, y0, zf), nrm, 2.0, true, win_col)
 		var ns: int = maxi(1, int(round(d / mod_w)))
 		var ms: = d / float(ns)
 		for i in range(ns):
@@ -454,8 +454,8 @@ func _build_coarse(w: float, d: float, floors: int, seed_v: int, dist: String) -
 			var ww2: float = ms * 0.60
 			var za: float = t2 - ww2 * 0.5
 			var zb: float = t2 + ww2 * 0.5
-			_q(st[SLOT_BRICK], Vector3(w * 0.5 + off, y0, za), Vector3(w * 0.5 + off, y1, za), Vector3(w * 0.5 + off, y1, zb), Vector3(w * 0.5 + off, y0, zb), Vector3(1, 0, 0), 2.0, true, win_col)
-			_q(st[SLOT_BRICK], Vector3(-w * 0.5 - off, y0, zb), Vector3(-w * 0.5 - off, y1, zb), Vector3(-w * 0.5 - off, y1, za), Vector3(-w * 0.5 - off, y0, za), Vector3(-1, 0, 0), 2.0, true, win_col)
+			_q(st[SLOT_BRICK], Vector3(w * 0.5 + off, y0, zb), Vector3(w * 0.5 + off, y1, zb), Vector3(w * 0.5 + off, y1, za), Vector3(w * 0.5 + off, y0, za), Vector3(1, 0, 0), 2.0, true, win_col)
+			_q(st[SLOT_BRICK], Vector3(-w * 0.5 - off, y0, za), Vector3(-w * 0.5 - off, y1, za), Vector3(-w * 0.5 - off, y1, zb), Vector3(-w * 0.5 - off, y0, zb), Vector3(-1, 0, 0), 2.0, true, win_col)
 	# shopfront awning along the front, the one thing on the near building that
 	# sticks out past the walls: 1.45 m deep for commercial blocks
 	tint[SLOT_BRICK] = trim_col
