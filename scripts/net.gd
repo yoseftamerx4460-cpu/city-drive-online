@@ -6,6 +6,7 @@ extends Node
 
 signal connected_ok
 signal connect_failed(reason: String)
+signal net_status(text: String)
 signal peer_added(id: int)
 signal peer_removed(id: int)
 
@@ -164,6 +165,10 @@ func start_client(host: String, port: int) -> void :
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	role = "client"
 	online = true
+	welcomed = false
+	if _tries <= 1:
+		_wait_t = 0.0
+		_slow_told = false
 	print("NET client dialing ", host if host.contains("://") else "%s:%d" % [host, port])
 
 func _on_connected() -> void :
@@ -190,7 +195,7 @@ func _on_peer_connected(id: int) -> void :
 	print("NET peer ", id, " transport connected")
 
 func _on_peer_disconnected(id: int) -> void :
-	print("NET peer ", id, " gone")
+	print("NET peer ", id, " gone after rx=", _rx_by_peer.get(id, 0), " forwarded=", _fwd_by_peer.get(id, 0))
 	peers.erase(id)
 	_drop_actor(id)
 	peer_removed.emit(id)
@@ -223,6 +228,8 @@ func _welcome(proto: int, id: int, slot: int) -> void :
 		if car != null:
 			car.global_position = base
 			car.rotation = Vector3.ZERO
+	welcomed = true
+	net_status.emit("connected")
 	print("NET welcome: id ", id, " slot ", slot, " joined t=", Time.get_ticks_msec(), " after ", _tries, " attempt(s)")
 	connected_ok.emit()
 
@@ -242,6 +249,7 @@ func _state(sid: int, buf: PackedFloat32Array) -> void :
 		for pid in peers.keys():
 			if pid != sid:
 				_state.rpc_id(pid, sid, buf)
+				_fwd_by_peer[sid] = int(_fwd_by_peer.get(sid, 0)) + 1
 	else:
 		_store(sid, buf)
 
@@ -254,11 +262,17 @@ func _ping(t: float) -> void :
 func _pong(t: float) -> void :
 	rtt_ms = (Time.get_ticks_msec() / 1000.0 - t) * 1000.0
 
+var welcomed: bool = false
+var _wait_t: float = 0.0
+var _slow_told: bool = false
 var _srv_rx: int = 0
+var _rx_by_peer: Dictionary = {}
+var _fwd_by_peer: Dictionary = {}
 
 func _store(id: int, buf: PackedFloat32Array) -> void :
 	if role == "server":
 		_srv_rx += 1
+		_rx_by_peer[id] = int(_rx_by_peer.get(id, 0)) + 1
 	if id == my_id:
 		return
 	var s: = {
@@ -278,6 +292,14 @@ func _store(id: int, buf: PackedFloat32Array) -> void :
 func _physics_process(delta: float) -> void :
 	if not online or player == null:
 		return
+	if role == "client" and not welcomed:
+		_wait_t += delta
+		if _wait_t > 4.0 and not _slow_told:
+			_slow_told = true
+			net_status.emit("waking")
+			print("NET still waiting after 4 s, telling the player the server is starting")
+		elif _wait_t > 70.0:
+			_wait_t = 0.0
 	if role == "client":
 		_send_t += delta
 		if _send_t >= 1.0 / SEND_HZ:
