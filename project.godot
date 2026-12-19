@@ -1,0 +1,18 @@
+; City Drive relay server - the server half of the online mode.
+; It holds the players and relays their state. No city, no assets, no rendering.
+
+config_version=5
+
+[application]
+
+config/name="City Drive relay"
+run/main_scene="res://net_server.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+
+[autoload]
+
+Net="*res://scripts/net.gd"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
