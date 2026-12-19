@@ -21,6 +21,8 @@ const DIM: Color = Color(0.62, 0.63, 0.70, 1.0)
 const ACCENT: Color = Color(0.98, 0.72, 0.20, 1.0)
 
 ## the 3D strip, in canvas pixels
+const DESIGN_W: float = 1280.0
+const DESIGN_H: float = 720.0
 const VP_Y: int = 96
 const VP_H: int = 430
 const CAM_Z: float = 4.25
@@ -40,6 +42,8 @@ var _pick: int = 0
 var _busy: bool = false
 var _msg: Label
 var _ok_btn: Button
+## the 1280x720 design, centred in whatever viewport the phone gives us
+var _stage: Control
 
 func _ready() -> void :
 	# above the HUD (6) and the account screen (20): nothing of the game shows through
@@ -54,6 +58,14 @@ func _ready() -> void :
 	bg.color = BG
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(bg)
+	# everything below is laid out on a fixed 1280x720 canvas, the size the cards
+	# and the 3D strip were measured at; the canvas is then centred in the real
+	# viewport and shrunk to fit if the viewport is narrower than 1280, so no
+	# part of it is ever pushed off the edge
+	_stage = Control.new()
+	_stage.size = Vector2(DESIGN_W, DESIGN_H)
+	_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_stage)
 
 	var title: = Label.new()
 	title.text = "اختار شخصيتك"
@@ -63,7 +75,7 @@ func _ready() -> void :
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.position = Vector2(0, 30)
 	title.size = Vector2(1280, 44)
-	root.add_child(title)
+	_stage.add_child(title)
 
 	_build_stage()
 	var strip: = TextureRect.new()
@@ -71,14 +83,14 @@ func _ready() -> void :
 	strip.position = Vector2(0, float(VP_Y))
 	strip.size = Vector2(1280, float(VP_H))
 	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(strip)
+	_stage.add_child(strip)
 
 	var half_h: float = tan(deg_to_rad(FOV * 0.5)) * CAM_Z
 	var px_m: float = float(VP_H) * 0.5 / half_h
 	var top: float = float(VP_Y) + float(VP_H) * 0.5 + (CAM_Y - HEAD_TOP) * px_m - 20.0
 	var bottom: float = float(VP_Y) + float(VP_H) * 0.5 + CAM_Y * px_m + 18.0
 	for i in range(Presets.count()):
-		_card(root, i, top, bottom)
+		_card(_stage, i, top, bottom)
 
 	_msg = Label.new()
 	_msg.add_theme_font_override("font", _font)
@@ -87,11 +99,25 @@ func _ready() -> void :
 	_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_msg.position = Vector2(0, 596)
 	_msg.size = Vector2(1280, 30)
-	root.add_child(_msg)
+	_stage.add_child(_msg)
 
-	_ok_btn = _big_button(root, "تمام", ACCENT, Vector2(462, 632), func() -> void : _confirm())
-	var back: = _big_button(root, "رجوع", PANEL, Vector2(662, 632), func() -> void : _back())
+	_ok_btn = _big_button(_stage, "تمام", ACCENT, Vector2(462, 632), func() -> void : _confirm())
+	var back: = _big_button(_stage, "رجوع", PANEL, Vector2(662, 632), func() -> void : _back())
 	back.name = "back"
+	_layout()
+	get_viewport().size_changed.connect(_layout)
+
+## Centre the design canvas in the viewport, shrinking it only if the viewport is
+## narrower than the canvas. Called once at build and again on every resize.
+func _layout() -> void :
+	if _stage == null:
+		return
+	var vp: Vector2 = get_viewport().get_visible_rect().size
+	if vp.x <= 0.0 or vp.y <= 0.0:
+		return
+	var k: float = minf(1.0, minf(vp.x / DESIGN_W, vp.y / DESIGN_H))
+	_stage.scale = Vector2(k, k)
+	_stage.position = Vector2((vp.x - DESIGN_W * k) * 0.5, (vp.y - DESIGN_H * k) * 0.5)
 
 func _build_stage() -> void :
 	_vp = SubViewport.new()
