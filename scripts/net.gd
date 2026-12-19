@@ -44,6 +44,7 @@ var _ws: bool = false
 var _relay: bool = false
 var _port: int = PORT
 var _tries: int = 0
+var _dial_t: float = 0.0
 var _boot_ms: int = 0
 
 func _ready() -> void :
@@ -84,6 +85,21 @@ func join_default() -> String :
 	_join_host = url
 	start_client(url, _port)
 	return "joining"
+
+## Drop whatever transport we have and try again from scratch. Used both when a
+## dial fails outright and when a dial silently hangs - a cold server must look
+## like a long wait, never like a dead button.
+func _hard_close() -> void :
+	if multiplayer.multiplayer_peer != null:
+		multiplayer.multiplayer_peer.close()
+		multiplayer.multiplayer_peer = null
+	peers.clear()
+	_clear_all()
+
+func _hard_redial() -> void :
+	_hard_close()
+	print("NET redial after ", _tries, " attempt(s)")
+	start_client(_join_host, _port)
 
 func leave() -> void :
 	if multiplayer.multiplayer_peer != null:
@@ -148,6 +164,7 @@ func _ensure_ui() -> void :
 
 func start_client(host: String, port: int) -> void :
 	_tries += 1
+	_dial_t = 0.0
 	_ensure_ui()
 	if ui != null:
 		ui.set_stage("dial", 0.08)
@@ -193,6 +210,7 @@ func _on_connected() -> void :
 
 func _on_failed() -> void :
 	print("NET connection failed t=", Time.get_ticks_msec(), " attempt ", _tries)
+	_hard_close()
 	if _tries < 30:
 		await get_tree().create_timer(2.0).timeout
 		print("NET retry ", _tries + 1)
@@ -311,9 +329,9 @@ func _store(id: int, buf: PackedFloat32Array) -> void :
 		arr.pop_front()
 	peers[id] = arr
 
-## true only when the peer is actually connected. Every send is gated on this:
-## calling an RPC on a peer that is still dialing is an error per call, and at
-## 20 Hz that is a wall of noise in the log on a phone.
+## true only when the peer is actually connected. A peer object can exist while
+## it is still dialing, and calling an RPC on it is an error per call - at 20 Hz
+## that is a wall of noise in the log on a phone.
 func _link_up() -> bool :
 	var mp: = multiplayer.multiplayer_peer
 	return mp != null and mp.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
@@ -321,6 +339,10 @@ func _link_up() -> bool :
 func _physics_process(delta: float) -> void :
 	if not online or player == null:
 		return
+	if role == "client" and not welcomed and _join_host != "":
+		_dial_t += delta
+		if _dial_t > 5.0 and _tries < 30:
+			_hard_redial()
 	if role == "client" and welcomed and not _ready_sent:
 		_ready_sent = true
 		if ui != null:
