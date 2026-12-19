@@ -538,6 +538,8 @@ func _ready() -> void :
 		await _run_jobshots()
 	elif "--heroshots" in args:
 		await _run_heroshots()
+	elif "--incarshot" in args:
+		await _run_incarshot()
 
 	elif "--startprobe" in args:
 		await _run_startprobe()
@@ -4678,6 +4680,17 @@ func _run_stallprobe() -> void :
 	print("STALL done")
 	get_tree().quit()
 
+func _hide_ui_for_shot() -> void :
+	for cn in find_children("*", "CanvasLayer", true, false):
+		var cl: = cn as CanvasLayer
+		cl.set_process(false)
+		cl.visible = false
+	var pad: Node = get_node_or_null("/root/Pad")
+	if pad != null:
+		(pad as CanvasLayer).set_process(false)
+		(pad as CanvasLayer).visible = false
+
+
 func _run_perfcheck() -> void :
 	game_active = true
 	_control_frame = Engine.get_process_frames()
@@ -4866,6 +4879,9 @@ func _run_perfcheck() -> void :
 	print("PERF vram_used=", Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED))
 	print("PERF texture_mem=", Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED))
 	if "shot" in args2:
+		if "nohud" in args2:
+			_hide_ui_for_shot()
+		await _frames(3)
 		RenderingServer.force_draw(false)
 		get_viewport().get_texture().get_image().save_png("/tmp/shots4/perf_spawn.png")
 	var vp: = get_viewport()
@@ -10473,3 +10489,32 @@ func _dump_bay(c: Vector3) -> void :
 			print("BAYDUMP ", mi.name, " pos=", p, " col=", col)
 			n += 1
 	print("BAYDUMP count=", n)
+
+
+## Park the car at the kerb and look out of the side window at the building beside
+## it: the view a player gets of a near kit facade from inside a car.
+func _run_incarshot() -> void :
+	DirAccess.make_dir_recursive_absolute("/tmp/shots4")
+	await _job_enter_game()
+	player.frozen = true
+	await _frames(4)
+	player.enter_car()
+	await _frames(10)
+	car.global_transform = Transform3D(Basis(Vector3.UP, - PI * 0.5), Vector3(245.0, 0.6, -292.0))
+	car.linear_velocity = Vector3.ZERO
+	car.angular_velocity = Vector3.ZERO
+	await _frames(24)
+	var sc: = Camera3D.new()
+	sc.far = 400.0
+	sc.fov = 68.0
+	add_child(sc)
+	sc.global_position = car.global_position + Vector3(0.0, 1.22, 0.0)
+	sc.look_at(car.global_position + Vector3(0.0, 1.9, 7.0), Vector3.UP)
+	sc.current = true
+	await _frames(24)
+	_hide_ui_for_shot()
+	await _frames(3)
+	get_viewport().get_texture().get_image().save_png("/tmp/shots4/incar.png")
+	print("INCARSHOT at=", sc.global_position, " car=", car.global_position)
+	sc.current = false
+	sc.queue_free()

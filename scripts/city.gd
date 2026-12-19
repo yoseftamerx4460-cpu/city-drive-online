@@ -316,6 +316,7 @@ func _make_materials() -> void :
 	_mk("facade_glass3", "facade_glass3", 0.5, 0.0, Color(1, 1, 1))
 	_mk("facade_tower", "facade_tower", 0.7, 0.05, Color(1, 1, 1))
 	_mk("facade_res1", "facade_res1", 0.8, 0.0, Color(1, 1, 1))
+	_mk("facade_res1_base", "facade_res1_base", 0.8, 0.0, Color(1, 1, 1))
 	_mk("facade_res2", "facade_res2", 0.8, 0.0, Color(1, 1, 1))
 	_mk("facade_res3", "facade_res3", 0.85, 0.0, Color(1, 1, 1))
 	_mk("facade_old1", "facade_old1", 0.9, 0.0, Color(1, 1, 1))
@@ -389,6 +390,36 @@ func _sides(key: String, c: Vector3, s: Vector3, uw: float, uh: float, col: = Co
 	_quad(key, Vector3(x0, y0, z1), Vector3(x1, y0, z1), Vector3(x1, y1, z1), Vector3(x0, y1, z1), Vector3(0, 0, 1), uw, uh, col)
 	_quad(key, Vector3(x1, y0, z0), Vector3(x1, y0, z1), Vector3(x1, y1, z1), Vector3(x1, y1, z0), Vector3(1, 0, 0), uw, uh, col)
 	_quad(key, Vector3(x0, y0, z1), Vector3(x0, y0, z0), Vector3(x0, y1, z0), Vector3(x0, y1, z1), Vector3(-1, 0, 0), uw, uh, col)
+
+func _quadr(key: String, p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, n: Vector3, u0: float, u1: float, v0: float, v1: float, col: = Color(1, 1, 1)) -> void :
+	var t: = _st(_chunked(key, (p0 + p2) * 0.5))
+	var uvs: = [Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1), Vector2(u0, v1)]
+	var pts: = [p0, p1, p2, p3]
+	var order: = [0, 1, 2, 0, 2, 3]
+	for i in order:
+		t.set_normal(n)
+		t.set_uv(uvs[i])
+		t.set_color(col)
+		t.add_vertex(pts[i])
+
+# a band that samples a thin strip of the facade texture instead of a whole tile
+func _band(key: String, c: Vector3, s: Vector3, col: Color) -> void :
+	var h: = s * 0.5
+	var x0: = c.x - h.x
+	var x1: = c.x + h.x
+	var y0: = c.y - h.y
+	var y1: = c.y + h.y
+	var z0: = c.z - h.z
+	var z1: = c.z + h.z
+	var v0: = 0.935
+	var v1: = 0.995
+	var ua: = 0.012
+	var ub: = 0.092
+	_quadr(key, Vector3(x0, y0, z0), Vector3(x1, y0, z0), Vector3(x1, y1, z0), Vector3(x0, y1, z0), Vector3(0, 0, -1), ua, ub, v0, v1, col)
+	_quadr(key, Vector3(x1, y0, z1), Vector3(x0, y0, z1), Vector3(x0, y1, z1), Vector3(x1, y1, z1), Vector3(0, 0, 1), ua, ub, v0, v1, col)
+	_quadr(key, Vector3(x1, y0, z0), Vector3(x1, y0, z1), Vector3(x1, y1, z1), Vector3(x1, y1, z0), Vector3(1, 0, 0), ua, ub, v0, v1, col)
+	_quadr(key, Vector3(x0, y0, z1), Vector3(x0, y0, z0), Vector3(x0, y1, z0), Vector3(x0, y1, z1), Vector3(-1, 0, 0), ua, ub, v0, v1, col)
+	_quadr(key, Vector3(x0, y1, z0), Vector3(x1, y1, z0), Vector3(x1, y1, z1), Vector3(x0, y1, z1), Vector3.UP, ua, ub, v0, v1, col)
 
 func _add_collision(c: Vector3, s: Vector3) -> void :
 	var cs: = CollisionShape3D.new()
@@ -590,7 +621,7 @@ func _palette(district: String) -> Array:
 		D_DOWN:
 			return [Color(0.80, 0.84, 0.90), Color(0.74, 0.79, 0.86), Color(0.86, 0.82, 0.76), Color(0.72, 0.77, 0.83), Color(0.84, 0.80, 0.74), Color(0.76, 0.79, 0.85)]
 		D_RES:
-			return [Color(1, 1, 1), Color(1.02, 0.96, 0.88), Color(0.95, 1.0, 0.94), Color(1.0, 0.93, 0.93), Color(0.93, 0.96, 1.0), Color(1.02, 1.0, 0.9), Color(0.97, 0.94, 1.0), Color(1.0, 0.98, 0.86)]
+			return [Color(1, 1, 1), Color(1.07, 1.0, 0.90), Color(0.91, 0.96, 0.94), Color(1.0, 0.90, 0.90), Color(0.90, 0.94, 1.0), Color(1.05, 1.02, 0.86), Color(0.95, 0.90, 1.0), Color(1.02, 0.98, 0.82)]
 		D_OLD:
 			return [Color(1, 1, 1), Color(1.04, 0.94, 0.82), Color(0.94, 0.86, 0.72), Color(1.0, 0.9, 0.78), Color(0.9, 0.84, 0.74), Color(1.05, 1.0, 0.9)]
 		_:
@@ -610,9 +641,9 @@ func _facade_for(district: String, r: RandomNumberGenerator, _floors: int) -> St
 			return "facade_com1"
 
 
-func _cap(fcx: float, fcz: float, fw: float, fd: float, y0: float, th: float, col: Color) -> void :
+func _cap(fcx: float, fcz: float, fw: float, fd: float, y0: float, th: float, col: Color, tex: String) -> void :
 
-	add_box("detail", Vector3(fcx, y0 + th - 0.4, fcz), Vector3(fw + 0.3, 0.85, fd + 0.3), 1.0, true, col.darkened(0.1))
+	_band(tex, Vector3(fcx, y0 + th - 0.34, fcz), Vector3(fw + 0.55, 0.78, fd + 0.55), col.darkened(0.06))
 
 	add_box("detail", Vector3(fcx, y0 + th - 0.08, fcz), Vector3(fw + 0.1, 0.16, fd + 0.1), 1.0, false, Color(0.42, 0.41, 0.4))
 
@@ -677,7 +708,7 @@ func _building(base: Vector3, w: float, d: float, floors: int, district: String,
 		var tf: = int(ceil(float(floor_left) / float(tiers - t)))
 		var th: = float(tf) * FLOOR_H
 		_mass(tex, Vector3(fcx, y0, fcz), fw, fd, th, col)
-		_cap(fcx, fcz, fw, fd, y0, th, col)
+		_cap(fcx, fcz, fw, fd, y0, th, col, tex)
 
 		if t == 0 and footprint != "rect":
 			var wing_w: = fw * (0.45 if footprint == "L" else 0.4)
@@ -698,7 +729,7 @@ func _building(base: Vector3, w: float, d: float, floors: int, district: String,
 				wing_d = wz1 - wz0
 				var wh: = th * (0.75 if footprint == "L" else 0.6)
 				_mass(tex, Vector3(wx, y0, wz2), wing_w, wing_d, wh, col.darkened(0.06))
-				_cap(wx, wz2, wing_w, wing_d, y0, wh, col.darkened(0.06))
+				_cap(wx, wz2, wing_w, wing_d, y0, wh, col.darkened(0.06), tex)
 				_add_collision(Vector3(wx, y0 + wh * 0.5, wz2), Vector3(wing_w, wh, wing_d))
 
 		var nac: = r.randi_range(2, 4)
@@ -778,7 +809,7 @@ func _res_base(base: Vector3, w: float, d: float, col: Color, r: RandomNumberGen
 	# a residential building does not sit on a shopfront skirt: it gets a plain
 	# base wall and real entrances on the faces that look at the street
 	var gh: = 4.2
-	add_box("facade_res1", Vector3(base.x, base.y + gh * 0.5, base.z), Vector3(w + 0.35, gh, d + 0.35), 6.0, true, col.darkened(0.14))
+	# (the base course itself is drawn by _mass for every building)
 	var sides: Array = []
 	if base.z - d * 0.5 <= block_c.y:
 		sides.append(Vector3(0, 0, -1))
@@ -857,7 +888,14 @@ func _sig(district: String, footprint: String, tiers: int, floors: int, tex: Str
 
 func _mass(tex: String, c: Vector3, w: float, d: float, h: float, col: Color) -> void :
 	var cc: = Vector3(c.x, c.y + h * 0.5, c.z)
-	_sides(tex, cc, Vector3(w, h, d), w / (BAY_W * 2.0), h / (FLOOR_H * 2.0), col)
+	# the wall meets the street through a base course: 4.2 m of its own texture, so
+	# the plinth and the doorways stop at the pavement instead of tiling up the wall
+	var gh: = 4.2
+	if h > gh + 6.0:
+		_sides("facade_res1_base", Vector3(c.x, c.y + gh * 0.5, c.z), Vector3(w, gh, d), w / 6.0, gh / 6.0, col.darkened(0.02))
+		_sides(tex, Vector3(c.x, c.y + gh + (h - gh) * 0.5, c.z), Vector3(w, h - gh, d), w / (BAY_W * 2.0), (h - gh) / (FLOOR_H * 2.0), col)
+	else:
+		_sides(tex, cc, Vector3(w, h, d), w / (BAY_W * 2.0), h / (FLOOR_H * 2.0), col)
 	_mass_details(tex, c, w, d, h, col)
 	_quad("roof", Vector3(cc.x - w * 0.5, cc.y + h * 0.5, cc.z - d * 0.5), Vector3(cc.x + w * 0.5, cc.y + h * 0.5, cc.z - d * 0.5), Vector3(cc.x + w * 0.5, cc.y + h * 0.5, cc.z + d * 0.5), Vector3(cc.x - w * 0.5, cc.y + h * 0.5, cc.z + d * 0.5), Vector3.UP, w / 4.0, d / 4.0, col.lightened(0.12).lerp(Color(0.52, 0.5, 0.47), 0.75))
 
