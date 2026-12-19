@@ -30,6 +30,7 @@ var _save_btn: Button
 var _quality_btn: Button
 var _look_btn: Button
 var _fps_btn: Button
+var _net_btn: Button
 var _fps_lbl: Label
 var _frame_lbl: Label
 var show_fps: = false
@@ -166,6 +167,13 @@ func _ready() -> void :
 	_menu_btn.custom_minimum_size = Vector2(64, 52)
 	_menu_btn.pressed.connect(_toggle_menu)
 	_row.add_child(_menu_btn)
+	_net_btn = Button.new()
+	_net_btn.add_theme_font_override("font", _font)
+	_net_btn.add_theme_font_size_override("font_size", 22)
+	_net_btn.custom_minimum_size = Vector2(96, 52)
+	_net_btn.text = "أون لاين"
+	_net_btn.pressed.connect(_on_net)
+	_row.add_child(_net_btn)
 	for i in range(3):
 		var bar: = ColorRect.new()
 		bar.color = Color(1, 1, 1, 0.92)
@@ -254,6 +262,9 @@ func _ready() -> void :
 	_apply_safe_area()
 	get_viewport().size_changed.connect(_apply_safe_area)
 	Story.stage_changed.connect(_on_stage_changed)
+	var netn: = get_node_or_null("/root/Net")
+	if netn != null and netn.has_signal("net_status"):
+		netn.net_status.connect(_on_net_status)
 	Locale.changed.connect(_refresh)
 	_refresh()
 
@@ -510,3 +521,19 @@ func _process(delta: float) -> void :
 		_hint.modulate.a = max(0.0, _hint.modulate.a - delta * 0.6)
 
 	PerfClock.add("hud", _hud_t0)
+
+func _on_net() -> void :
+	var net: = get_node_or_null("/root/Net")
+	if net == null:
+		return
+	var r: String = net.join_default()
+	if r == "joining":
+		show_text_toast("بنتصل بالسيرفر...")
+	elif r == "left":
+		show_text_toast("خرجت من الأون لاين")
+	else:
+		show_text_toast("السيرفر مش متظبط")
+
+func _on_net_status(kind: String) -> void :
+	if kind == "connected":
+		show_text_toast("متصل بالسيرفر")

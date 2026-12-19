@@ -175,6 +175,7 @@ func _ready() -> void :
 	if props.equipped != "":
 		props.call_deferred("equip_saved")
 	city.setup_life(player, car)
+	Net.attach(self, player, car, spawn)
 
 	cam = CamScript.new()
 	add_child(cam)

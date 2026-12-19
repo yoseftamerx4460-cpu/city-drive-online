@@ -22,6 +22,7 @@ Pad="*res://scripts/pad.gd"
 Stats="*res://scripts/stats.gd"
 Story="*res://scripts/story.gd"
 Jobs="*res://scripts/jobs.gd"
+Net="*res://scripts/net.gd"
 
 [debug]
 
