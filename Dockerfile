@@ -3,7 +3,7 @@ FROM ubuntu:22.04
 
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update \
- && apt-get install -y --no-install-recommends curl unzip ca-certificates libfontconfig1 \
+ && apt-get install -y --no-install-recommends curl unzip ca-certificates libfontconfig1 nodejs \
  && rm -rf /var/lib/apt/lists/*
 
 # Godot 4.7.2 headless-capable Linux build
@@ -14,11 +14,12 @@ RUN curl -sSL -o /tmp/godot.zip https://github.com/godotengine/godot/releases/do
  && rm /tmp/godot.zip
 
 WORKDIR /app
-COPY project.godot net_server.tscn ./
+COPY project.godot net_server.tscn front.js start.sh ./
 COPY scripts ./scripts
 
 # build the import cache once so the container starts without importing
 RUN /opt/godot --headless --path /app --import || true
 
-# Render sets $PORT. The relay listens on it and speaks WebSocket.
-CMD /opt/godot --headless --path /app -- --relay --ws --port=${PORT:-27015}
+# Render health-checks over HTTP and sets $PORT. start.sh answers the check on
+# $PORT and hands WebSocket upgrades to the relay on the port above it.
+CMD ["/bin/sh", "/app/start.sh"]
