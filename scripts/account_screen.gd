@@ -31,6 +31,7 @@ var _busy: bool = false
 var _chars: HBoxContainer
 var _pick: int = 0
 var _chosen: bool = false
+var _box: VBoxContainer
 
 func _ready() -> void :
 	# above the HUD (6) and the mode screen (19): a full-screen form, not an overlay
@@ -46,8 +47,8 @@ func _ready() -> void :
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(bg)
 	var box: = VBoxContainer.new()
+	_box = box
 	box.custom_minimum_size = Vector2(520, 0)
-	box.position = Vector2(380, 170)
 	box.add_theme_constant_override("separation", 14)
 	root.add_child(box)
 	_title = _label(box, "حسابك في سيتي درايف", 30, INK)
@@ -70,6 +71,23 @@ func _ready() -> void :
 	_chars.alignment = BoxContainer.ALIGNMENT_CENTER
 	_chars.visible = false
 	box.add_child(_chars)
+	_layout()
+	get_viewport().size_changed.connect(_layout)
+
+## The form is the first thing he has to fill in, so it is centred on whatever
+## the screen actually is and never wider than it. A fixed position works on one
+## resolution and clips on the next, which is how it shipped to his phone.
+func _layout() -> void :
+	if _box == null:
+		return
+	var vp: = get_viewport().get_visible_rect().size
+	var w: = minf(520.0, maxf(260.0, vp.x - 48.0))
+	_box.custom_minimum_size = Vector2(w, 0)
+	var h: = _box.get_combined_minimum_size().y
+	if h <= 1.0:
+		h = 380.0
+	_box.size = Vector2(w, h)
+	_box.position = Vector2((vp.x - w) * 0.5, maxf(16.0, (vp.y - h) * 0.5))
 
 func show_now() -> void :
 	visible = true
@@ -127,7 +145,7 @@ func _button(parent: Node, text: String, col: Color, cb: Callable) -> Button:
 	var b: = Button.new()
 	b.text = text
 	b.add_theme_font_override("font", _font)
-	b.custom_minimum_size = Vector2(160, 56)
+	b.custom_minimum_size = Vector2(96, 56)
 	b.add_theme_font_size_override("font_size", 22)
 	var sb: = StyleBoxFlat.new()
 	sb.bg_color = col
