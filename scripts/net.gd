@@ -311,6 +311,13 @@ func _store(id: int, buf: PackedFloat32Array) -> void :
 		arr.pop_front()
 	peers[id] = arr
 
+## true only when the peer is actually connected. Every send is gated on this:
+## calling an RPC on a peer that is still dialing is an error per call, and at
+## 20 Hz that is a wall of noise in the log on a phone.
+func _link_up() -> bool :
+	var mp: = multiplayer.multiplayer_peer
+	return mp != null and mp.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
+
 func _physics_process(delta: float) -> void :
 	if not online or player == null:
 		return
@@ -326,7 +333,7 @@ func _physics_process(delta: float) -> void :
 			print("NET still waiting after 4 s, telling the player the server is starting")
 		elif _wait_t > 70.0:
 			_wait_t = 0.0
-	if role == "client":
+	if role == "client" and _link_up():
 		_send_t += delta
 		if _send_t >= 1.0 / SEND_HZ:
 			_send_t = 0.0
