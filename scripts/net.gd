@@ -51,6 +51,7 @@ const KEEPALIVE_S: float = 0.5
 var _autopoll: bool = false
 var _always_send: bool = false
 var _idle: bool = false
+var _nointerp: bool = false
 var _last_pos: Vector3 = Vector3(1e9, 1e9, 1e9)
 var _last_yaw: float = 0.0
 var _last_in_car: bool = false
@@ -101,6 +102,8 @@ func _ready() -> void :
 			_always_send = true
 		elif a == "--idle":
 			_idle = true
+		elif a == "--nointerp":
+			_nointerp = true
 		elif a.begins_with("--hz="):
 			SEND_HZ = float(a.substr(5))
 		elif a.begins_with("--port="):
@@ -457,8 +460,19 @@ func _update_actors() -> void :
 		var arr: Array = peers[id]
 		if arr.size() < 2:
 			continue
+		# the two samples that actually bracket the moment being drawn: with a
+		# slow or gappy link the newest pair is often both older than the render
+		# time, which froze him on one spot until the next packet landed
 		var a: Dictionary = arr[arr.size() - 2]
 		var b: Dictionary = arr[arr.size() - 1]
+		var pairs: Array = [] if _nointerp else range(arr.size() - 1, 0, -1)
+		for i in pairs:
+			var s0: Dictionary = arr[i - 1]
+			var s1: Dictionary = arr[i]
+			if float(s0["t"]) <= rt and rt <= float(s1["t"]):
+				a = s0
+				b = s1
+				break
 		var span: float = maxf(0.001, float(b["t"]) - float(a["t"]))
 		var k: float = clampf((rt - float(a["t"])) / span, 0.0, 1.0)
 		act.global_position = (a["p"] as Vector3).lerp(b["p"] as Vector3, k)
