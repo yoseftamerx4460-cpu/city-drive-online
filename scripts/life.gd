@@ -686,13 +686,22 @@ func _process(dt: float) -> void :
 
 		var posf: = float(c["pos"])
 		if posf - float(c["last_turn"]) > 60.0 or float(c["last_turn"]) - posf > 60.0:
-			var rel: float = posf + half - ROAD_W * 0.5
-			var k: int = int(floor(rel / pitch)) + (1 if float(c["dir"]) > 0.0 else 0)
-			var cross: float = - half + ROAD_W * 0.5 + float(k) * pitch
-			var dist: float = (cross - posf) * float(c["dir"])
-			if _tprobe and dist > -1.0 and dist < 1.5:
+			# the crossing this step actually drove over, not a window the car has
+			# to be standing inside: at 3 fps a car was inside the old 2.5 m window
+			# for one frame and got one roll of the dice, where at 60 fps it got
+			# fourteen, so on a slow phone the traffic stopped turning at junctions
+			var g0: float = - half + ROAD_W * 0.5
+			var dirf: float = float(c["dir"])
+			var cross: float = g0 + ceil((before - g0) / pitch) * pitch if dirf > 0.0 else g0 + floor((before - g0) / pitch) * pitch
+			var dist: float = (cross - before) * dirf
+			var step_len: float = absf(posf - before)
+			var passed: bool = dist >= -0.001 and dist <= step_len + 0.001
+			if _tprobe and passed:
 				_tprobe_windows += 1
-			if dist > -1.0 and dist < 1.5 and absf(cross) < half - 1.0 and rng.randf() < 0.35:
+			# one roll per junction crossed, at the rate a 60 fps client has always
+			# had (sixteen frames inside the old window made the roll a near
+			# certainty there), so a slow phone sees the same traffic a fast one does
+			if passed and absf(cross) < half - 1.0 and rng.randf() < 0.99:
 				_tprobe_turns += 1
 				var old_perp: float = float(c["line"]) + float(c["lane"])
 				c["axis"] = 1 - int(c["axis"])
