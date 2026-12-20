@@ -14,6 +14,13 @@ const GRID: = 9
 
 var rng: = RandomNumberGenerator.new()
 var half: = 0.0
+var _tprobe: bool = false
+var _tprobe_t: float = 0.0
+var _tprobe_steps: Array = []
+var _tprobe_wraps: int = 0
+var _tprobe_wraps_near: int = 0
+var _tprobe_turns: int = 0
+var _tprobe_windows: int = 0
 var pitch: = ROAD_W + BLOCK
 
 
@@ -47,6 +54,8 @@ var _t: = 0.0
 var car: Node3D = null
 
 func setup(p_half: float, p_player: Node3D, p_car: Node3D, car_meshes: Dictionary) -> void :
+	var _args: Array = OS.get_cmdline_args() + OS.get_cmdline_user_args()
+	_tprobe = "--trafficprobe" in _args
 	half = p_half
 	player = p_player
 	car = p_car
@@ -406,11 +415,10 @@ func _update_car(i: int, _dt: float) -> void :
 	if c["axis"] == 0:
 		x = c["pos"]
 		z = c["line"] + c["lane"]
-		yaw = - PI * 0.5 * c["dir"]
 	else:
 		x = c["line"] + c["lane"]
 		z = c["pos"]
-		yaw = 0.0 if c["dir"] > 0.0 else PI
+	yaw = _face_yaw(c)
 	var b: = Basis(Vector3.UP, yaw + PI)
 	var gy: float = float((c["mm"] as MultiMesh).get_meta("ground_y"))
 	var ref: Vector3 = _ref_pos()
@@ -472,6 +480,15 @@ func _signal_speed(c: Dictionary, cx: float, cz: float) -> float:
 
 const PED_FAR: = 150.0
 const CAR_FAR: = 320.0
+
+## The yaw the mesh is drawn at. The meshes are built nose-at-+Z, and this is the
+## one place that decides which way a traffic car faces: on the X axis the sign
+## cancels out of the old formula, on the Z axis it did not, so every car on a
+## north-south road was drawn facing backwards.
+func _face_yaw(c: Dictionary) -> float:
+	if int(c["axis"]) == 0:
+		return - PI * 0.5 * float(c["dir"])
+	return PI if float(c["dir"]) > 0.0 else 0.0
 
 func _car_yaw(c: Dictionary) -> float:
 	if int(c["axis"]) == 0:
@@ -653,17 +670,39 @@ func _process(dt: float) -> void :
 				if along > 0.0 and along < clear + absf(step):
 					var room: float = maxf(0.0, along - clear)
 					step = minf(step, room) if step > 0.0 else maxf(step, - room)
+		var before: float = float(c["pos"])
 		c["pos"] = fmod(float(c["pos"]) + step + half, half * 2.0) - half
+		if _tprobe:
+			var moved: float = absf(float(c["pos"]) - before)
+			if moved > 0.001:
+				_tprobe_steps.append(moved)
+			if moved > half:
+				_tprobe_wraps += 1
+				var wr: float = Vector2(cx - ref.x, cz - ref.z).length()
+				if wr < 150.0:
+					_tprobe_wraps_near += 1
 		if c["far"]:
 			continue
 
 		var posf: = float(c["pos"])
 		if posf - float(c["last_turn"]) > 60.0 or float(c["last_turn"]) - posf > 60.0:
-			var rel: float = posf + half - ROAD_W * 0.5
-			var k: int = int(floor(rel / pitch)) + (1 if float(c["dir"]) > 0.0 else 0)
-			var cross: float = - half + ROAD_W * 0.5 + float(k) * pitch
-			var dist: float = (cross - posf) * float(c["dir"])
-			if dist > -1.0 and dist < 1.5 and absf(cross) < half - 1.0 and rng.randf() < 0.35:
+			# the crossing this step actually drove over, not a window the car has
+			# to be standing inside: at 3 fps a car was inside the old 2.5 m window
+			# for one frame and got one roll of the dice, where at 60 fps it got
+			# fourteen, so on a slow phone the traffic stopped turning at junctions
+			var g0: float = - half + ROAD_W * 0.5
+			var dirf: float = float(c["dir"])
+			var cross: float = g0 + ceil((before - g0) / pitch) * pitch if dirf > 0.0 else g0 + floor((before - g0) / pitch) * pitch
+			var dist: float = (cross - before) * dirf
+			var step_len: float = absf(posf - before)
+			var passed: bool = dist >= -0.001 and dist <= step_len + 0.001
+			if _tprobe and passed:
+				_tprobe_windows += 1
+			# one roll per junction crossed, at the rate a 60 fps client has always
+			# had (sixteen frames inside the old window made the roll a near
+			# certainty there), so a slow phone sees the same traffic a fast one does
+			if passed and absf(cross) < half - 1.0 and rng.randf() < 0.99:
+				_tprobe_turns += 1
 				var old_perp: float = float(c["line"]) + float(c["lane"])
 				c["axis"] = 1 - int(c["axis"])
 				c["line"] = cross
@@ -681,4 +720,53 @@ func _process(dt: float) -> void :
 	if far_mm != null:
 		far_mm.visible_instance_count = _far_n
 
+	if _tprobe:
+		_tprobe_t += dt
+		if _tprobe_t >= 1.0:
+			_tprobe_t = 0.0
+			var mx: float = 0.0
+			var sum: float = 0.0
+			for v in _tprobe_steps:
+				mx = maxf(mx, float(v))
+				sum += float(v)
+			var avg: float = sum / maxf(1.0, float(_tprobe_steps.size()))
+			print("TPROBE dt=%.3f" % dt, " fps=", Engine.get_frames_per_second(),
+				" cars_moved=", _tprobe_steps.size(), " avg_step_m=%.2f" % avg,
+				" max_step_m=%.2f" % mx, " wraps=", _tprobe_wraps,
+				" wraps_near=", _tprobe_wraps_near, " turns=", _tprobe_turns,
+				" windows=", _tprobe_windows)
+			_tprobe_steps.clear()
+			_tprobe_wraps = 0
+			_tprobe_wraps_near = 0
+			_tprobe_turns = 0
+			_tprobe_windows = 0
+			# does the model face the way it travels? measured on the basis that is
+			# actually written to the multimesh, per axis
+			var fwd_z: int = 0
+			var back_z: int = 0
+			var a0_back: int = 0
+			var a1_back: int = 0
+			var a0_all: int = 0
+			var a1_all: int = 0
+			for ci in range(cars.size()):
+				var cc: Dictionary = cars[ci]
+				var yaw2: float = _face_yaw(cc)
+				var bb: = Basis(Vector3.UP, yaw2 + PI)
+				var model_fwd: Vector3 = bb.z
+				var travel: Vector3 = Vector3(float(cc["dir"]), 0.0, 0.0) if int(cc["axis"]) == 0 else Vector3(0.0, 0.0, float(cc["dir"]))
+				var dot: float = model_fwd.dot(travel)
+				if dot > 0.5:
+					fwd_z += 1
+				elif dot < -0.5:
+					back_z += 1
+					if int(cc["axis"]) == 0:
+						a0_back += 1
+					else:
+						a1_back += 1
+				if int(cc["axis"]) == 0:
+					a0_all += 1
+				else:
+					a1_all += 1
+			print("TFACE basis_z_forward=", fwd_z, " basis_z_backward=", back_z,
+				" axis0_back=", a0_back, "/", a0_all, " axis1_back=", a1_back, "/", a1_all)
 	PerfClock.add("life", _pc_t0)
