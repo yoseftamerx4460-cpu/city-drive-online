@@ -48,8 +48,11 @@ var look_applied: = Vector2.ZERO
 
 func apply_look(d: Vector2) -> void :
 	look_applied += d
-	_yaw += deg_to_rad(d.x * look_sens)
-	_car_yaw_off += deg_to_rad(d.x * look_sens)
+	# a thumb moving right turns the picture to his right. The orbit sits at
+	# +sin(yaw) on X, so a rightward swipe has to take yaw down, not up: the sign
+	# here was the whole of "I move it right and it goes left", on every device.
+	_yaw -= deg_to_rad(d.x * look_sens)
+	_car_yaw_off -= deg_to_rad(d.x * look_sens)
 	pitch_deg = clampf(pitch_deg + d.y * look_sens, -12.0, 62.0)
 	_drag_age = 0.0
 

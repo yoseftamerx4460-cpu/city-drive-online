@@ -5581,6 +5581,11 @@ func _grab(path: String) -> void :
 ## Does a drag turn the camera in each mode, and does the camera stay where he
 ## left it? Numbers first, frames second: a drag is only "working" if the yaw
 ## the camera uses actually changed and is still changed a second later.
+## the direction the picture points, in degrees, from the camera's own basis
+func _view_yaw() -> float:
+	var f: Vector3 = -cam.global_transform.basis.z
+	return atan2(f.x, -f.z) * -1.0
+
 func _run_camdrag() -> void :
 	DirAccess.make_dir_recursive_absolute("/tmp/camdrag")
 	var pad: = get_node("/root/Pad")
@@ -5616,6 +5621,7 @@ func _run_camdrag() -> void :
 	await _frames(14)
 	_grab("/tmp/camdrag/foot_0_before.png")
 	var yaw_a: float = cam._yaw
+	var view_0: float = rad_to_deg(_view_yaw())
 	# now drag the look on the right half, the way a thumb would
 	var lp: Vector2 = Vector2(s.x * 0.78, s.y * 0.42)
 	_touch(lp, 8, true)
@@ -5627,6 +5633,20 @@ func _run_camdrag() -> void :
 	_touch(lp, 8, false)
 	await _frames(3)
 	var yaw_b: float = cam._yaw
+	var view_a: float = rad_to_deg(_view_yaw())
+	var pitch_a: float = rad_to_deg(asin(clampf((- cam.global_transform.basis.z).y, -1.0, 1.0)))
+	# the same drag downwards, on the same spot, so the vertical axis is measured
+	# rather than assumed to be right because the horizontal was wrong
+	var lp2: Vector2 = lp
+	_touch(lp2, 9, true)
+	await _frames(2)
+	for k in range(8):
+		lp2 += Vector2(0.0, 14.0)
+		_drag(lp2, 9)
+		await _frames(2)
+	_touch(lp2, 9, false)
+	await _frames(3)
+	var pitch_b: float = rad_to_deg(asin(clampf((- cam.global_transform.basis.z).y, -1.0, 1.0)))
 	_grab("/tmp/camdrag/foot_1_after_drag.png")
 	await _frames(45)
 	var yaw_c: float = cam._yaw
@@ -5637,7 +5657,13 @@ func _run_camdrag() -> void :
 		" yaw_after_drag_deg=", snappedf(rad_to_deg(yaw_b), 0.1),
 		" yaw_plus1s_deg=", snappedf(rad_to_deg(yaw_c), 0.1),
 		" player_yaw_deg=", snappedf(rad_to_deg(player.rotation.y), 0.1),
-		" speed=", snappedf(float(player.speed_now), 0.1))
+		" speed=", snappedf(float(player.speed_now), 0.1),
+		" view_yaw_before_deg=", snappedf(view_0, 0.1),
+		" view_yaw_after_deg=", snappedf(view_a, 0.1),
+		" view_turned_deg=", snappedf(wrapf(view_a - view_0, -180.0, 180.0), 0.1),
+		" view_pitch_before_deg=", snappedf(pitch_a, 0.1),
+		" view_pitch_after_deg=", snappedf(pitch_b, 0.1),
+		" view_pitched_deg=", snappedf(pitch_b - pitch_a, 0.1))
 
 	if "--camfoot" in OS.get_cmdline_user_args():
 		print("CAMDRAG done")
@@ -5665,6 +5691,7 @@ func _camdrag_car(pad: Node, s: Vector2) -> void :
 	await _frames(40)
 	_grab("/tmp/camdrag/car_0_before.png")
 	var off_a: float = cam._car_yaw_off
+	var car_view_a: float = rad_to_deg(_view_yaw())
 	var steer_a: float = pad.steer
 	# drag where his thumb actually is in the car: left of centre, above the bar
 	var cp: Vector2 = Vector2(s.x * 0.19, s.y * 0.40)
@@ -5677,6 +5704,7 @@ func _camdrag_car(pad: Node, s: Vector2) -> void :
 	_touch(cp, 10, false)
 	await _frames(3)
 	var off_b: float = cam._car_yaw_off
+	var car_view_b: float = rad_to_deg(_view_yaw())
 	var steer_b: float = pad.steer
 	_grab("/tmp/camdrag/car_1_after_drag.png")
 	await _frames(45)
@@ -5688,7 +5716,8 @@ func _camdrag_car(pad: Node, s: Vector2) -> void :
 		" yaw_off_after_drag_deg=", snappedf(rad_to_deg(off_b), 0.1),
 		" yaw_off_plus1s_deg=", snappedf(rad_to_deg(off_c), 0.1),
 		" steer_before=", snappedf(steer_a, 0.01), " steer_after=", snappedf(steer_b, 0.01),
-		" speed_kmh=", snappedf(float(car.speed_kmh), 1.0))
+		" speed_kmh=", snappedf(float(car.speed_kmh), 1.0),
+		" car_view_turned_deg=", snappedf(wrapf(car_view_b - car_view_a, -180.0, 180.0), 0.1))
 
 ## خروج is refused above 8 km/h. Show the button in both states so the reason is
 ## visible instead of the press just doing nothing.
