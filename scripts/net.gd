@@ -13,7 +13,10 @@ signal peer_removed(id: int)
 const PROTO: int = 1
 const PORT: int = 27015
 const MAX_CLIENTS: int = 12
-const SEND_HZ: float = 20.0
+var MAX_PLAYERS: int = 12
+var MAX_MSG_HZ: float = 30.0
+var IDLE_TIMEOUT_MS: int = 30000
+var SEND_HZ: float = 20.0
 const INTERP_DELAY: float = 0.10
 const MAX_SAMPLES: int = 8
 
@@ -57,6 +60,12 @@ func _ready() -> void :
 			_want_server = true
 		elif a == "--ws":
 			_ws = true
+		elif a.begins_with("--max="):
+			MAX_PLAYERS = int(a.substr(6))
+		elif a.begins_with("--idlems="):
+			IDLE_TIMEOUT_MS = int(a.substr(9))
+		elif a.begins_with("--hz="):
+			SEND_HZ = float(a.substr(5))
 		elif a.begins_with("--port="):
 			_port = int(a.substr(7))
 		elif a.begins_with("--join="):
@@ -136,8 +145,19 @@ func start_server(port: int) -> void :
 	print("NET server listening ", "ws" if _ws else "udp", " port ", port, " relay=", _relay,
 		" ready_in_ms=", Time.get_ticks_msec() - _boot_ms, " t=", Time.get_ticks_msec())
 
+func _ensure_ui() -> void :
+	if ui != null:
+		return
+	if DisplayServer.get_name() == "headless":
+		return
+	ui = load("res://scripts/net_connect_ui.gd").new()
+	get_tree().root.add_child(ui)
+
 func start_client(host: String, port: int) -> void :
 	_tries += 1
+	_ensure_ui()
+	if ui != null:
+		ui.set_stage("dial", 0.08)
 	print("NET dial t=", Time.get_ticks_msec(), " attempt ", _tries)
 	var err: int = OK
 	if host.contains("://"):
@@ -173,6 +193,8 @@ func start_client(host: String, port: int) -> void :
 
 func _on_connected() -> void :
 	my_id = multiplayer.get_unique_id()
+	if ui != null:
+		ui.set_stage("transport", 0.35)
 	_hello.rpc_id(1, PROTO, "player%d" % my_id)
 	print("NET transport up, my id ", my_id)
 
@@ -183,6 +205,8 @@ func _on_failed() -> void :
 		print("NET retry ", _tries + 1)
 		start_client(_join_host, _port)
 		return
+	if ui != null:
+		ui.set_stage("failed", 0.0)
 	connect_failed.emit("connection_failed")
 
 func _on_server_lost() -> void :
@@ -196,9 +220,21 @@ func _on_peer_connected(id: int) -> void :
 
 func _on_peer_disconnected(id: int) -> void :
 	print("NET peer ", id, " gone after rx=", _rx_by_peer.get(id, 0), " forwarded=", _fwd_by_peer.get(id, 0))
+	if _slots.has(id):
+		_slot_free.append(int(_slots[id]))
+		_slots.erase(id)
+	_rate.erase(id)
+	_last_seen.erase(id)
 	peers.erase(id)
 	_drop_actor(id)
 	peer_removed.emit(id)
+
+@rpc("authority", "reliable", "call_remote")
+func _refuse(reason: String) -> void :
+	if role != "client":
+		return
+	print("NET refused by server: ", reason)
+	net_status.emit("refused:" + reason)
 
 @rpc("any_peer", "reliable", "call_remote")
 func _hello(proto: int, pname: String) -> void :
@@ -208,13 +244,29 @@ func _hello(proto: int, pname: String) -> void :
 	if proto != PROTO:
 		print("NET reject ", id, ": protocol ", proto)
 		return
-	var slot: int = peers.size() + 1
+	if peers.size() >= MAX_PLAYERS:
+		_refused += 1
+		print("NET refuse ", id, ": full (", peers.size(), "/", MAX_PLAYERS, ")")
+		_refuse.rpc_id(id, "full")
+		await get_tree().create_timer(1.0).timeout
+		if multiplayer.multiplayer_peer != null:
+			multiplayer.multiplayer_peer.disconnect_peer(id)
+		return
+	var slot: int = _take_slot()
+	_slots[id] = slot
 	_welcome.rpc_id(id, PROTO, id, slot)
 	for pid in peers.keys():
 		_joined.rpc_id(id, pid)
 		_joined.rpc_id(pid, id)
 	peers[id] = []
 	print("NET peer ", id, " (", pname, ") joined in slot ", slot, " - now ", peers.size() + 1, " online")
+
+func _take_slot() -> int :
+	if not _slot_free.is_empty():
+		_slot_free.sort()
+		return int(_slot_free.pop_front())
+	_slot_seq += 1
+	return _slot_seq
 
 @rpc("authority", "reliable", "call_remote")
 func _welcome(proto: int, id: int, slot: int) -> void :
@@ -229,6 +281,9 @@ func _welcome(proto: int, id: int, slot: int) -> void :
 			car.global_position = base
 			car.rotation = Vector3.ZERO
 	welcomed = true
+	_ready_sent = false
+	if ui != null:
+		ui.set_stage("welcome", 0.7)
 	net_status.emit("connected")
 	print("NET welcome: id ", id, " slot ", slot, " joined t=", Time.get_ticks_msec(), " after ", _tries, " attempt(s)")
 	connected_ok.emit()
@@ -242,9 +297,16 @@ func _joined(id: int) -> void :
 func _state(sid: int, buf: PackedFloat32Array) -> void :
 	recv_msgs += 1
 	recv_bytes += buf.size() * 4
+	if buf.size() < 9:
+		_drop_short += 1
+		return
 	if role == "server":
 		if sid != multiplayer.get_remote_sender_id():
 			return
+		if not _rate_ok(sid):
+			_drop_rate += 1
+			return
+		_last_seen[sid] = Time.get_ticks_msec()
 		_store(sid, buf)
 		for pid in peers.keys():
 			if pid != sid:
@@ -262,12 +324,37 @@ func _ping(t: float) -> void :
 func _pong(t: float) -> void :
 	rtt_ms = (Time.get_ticks_msec() / 1000.0 - t) * 1000.0
 
+var ui: CanvasLayer = null
+var _ready_sent: bool = false
 var welcomed: bool = false
 var _wait_t: float = 0.0
 var _slow_told: bool = false
 var _srv_rx: int = 0
+var _stats_t: float = 0.0
+var _idle_t: float = 0.0
+var _slots: Dictionary = {}
+var _slot_free: Array = []
+var _slot_seq: int = 0
+var _rate: Dictionary = {}
+var _last_seen: Dictionary = {}
+var _drop_rate: int = 0
+var _drop_short: int = 0
+var _refused: int = 0
 var _rx_by_peer: Dictionary = {}
 var _fwd_by_peer: Dictionary = {}
+
+func _rate_ok(id: int) -> bool :
+	var now: int = Time.get_ticks_msec()
+	var w = _rate.get(id, null)
+	if w == null:
+		_rate[id] = {"t0": now, "n": 1}
+		return true
+	if now - int(w["t0"]) >= 1000:
+		_rate[id] = {"t0": now, "n": 1}
+		return true
+	var n: int = int(w["n"]) + 1
+	w["n"] = n
+	return float(n) <= MAX_MSG_HZ
 
 func _store(id: int, buf: PackedFloat32Array) -> void :
 	if role == "server":
@@ -290,8 +377,21 @@ func _store(id: int, buf: PackedFloat32Array) -> void :
 	peers[id] = arr
 
 func _physics_process(delta: float) -> void :
+	if role == "server" and online:
+		_idle_t += delta
+		if _idle_t >= 1.0:
+			_idle_t = 0.0
+			_sweep_idle()
+		_stats_t += delta
+		if _stats_t >= 2.0:
+			_stats_t = 0.0
+			_write_stats()
 	if not online or player == null:
 		return
+	if role == "client" and welcomed and not _ready_sent:
+		_ready_sent = true
+		if ui != null:
+			ui.set_stage("ready", 1.0)
 	if role == "client" and not welcomed:
 		_wait_t += delta
 		if _wait_t > 4.0 and not _slow_told:
@@ -361,6 +461,35 @@ func _clear_all() -> void :
 			a.queue_free()
 	actors.clear()
 	peers.clear()
+
+func _sweep_idle() -> void :
+	if multiplayer.multiplayer_peer == null:
+		return
+	var now: int = Time.get_ticks_msec()
+	for id in _last_seen.keys():
+		if now - int(_last_seen[id]) > IDLE_TIMEOUT_MS:
+			print("NET idle timeout for ", id, " after ", now - int(_last_seen[id]), " ms")
+			multiplayer.multiplayer_peer.disconnect_peer(int(id))
+
+func _write_stats() -> void :
+	var peers_out: Dictionary = {}
+	for id in _rx_by_peer.keys():
+		peers_out[str(id)] = {"rx": int(_rx_by_peer.get(id, 0)), "fwd": int(_fwd_by_peer.get(id, 0))}
+	var d: = {
+		"t": Time.get_unix_time_from_system(),
+		"hz": SEND_HZ,
+		"online": peers.size() + 1,
+		"rx_total": _srv_rx,
+		"drop_rate": _drop_rate,
+		"drop_short": _drop_short,
+		"refused": _refused,
+		"slots": _slots.size(),
+		"peers": peers_out,
+	}
+	var f: = FileAccess.open("/tmp/netstats.json", FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(d))
+		f.close()
 
 func stats_line() -> String :
 	return "NET stats role=%s peers=%d sent=%d msgs/%d B recv=%d msgs/%d B rtt=%.1f ms" % [
