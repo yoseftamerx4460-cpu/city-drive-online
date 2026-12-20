@@ -78,6 +78,12 @@ func _ready() -> void :
 	# no matter that the physics tick is still 60. The poll moves to the tick.
 	if not _autopoll:
 		get_tree().multiplayer_poll = false
+	# connected once, here, not on every dial: a redial used to connect the same
+	# signals again and the engine refused them, leaving the retry half wired
+	multiplayer.connected_to_server.connect(_on_connected)
+	multiplayer.connection_failed.connect(_on_failed)
+	multiplayer.server_disconnected.connect(_on_server_lost)
+	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	var args: Array = OS.get_cmdline_args() + OS.get_cmdline_user_args()
 	for a in args:
 		if a == "--server":
@@ -226,10 +232,6 @@ func start_client(host: String, port: int) -> void :
 		push_error("net: create_client failed (%d)" % err)
 		connect_failed.emit("create_client %d" % err)
 		return
-	multiplayer.connected_to_server.connect(_on_connected)
-	multiplayer.connection_failed.connect(_on_failed)
-	multiplayer.server_disconnected.connect(_on_server_lost)
-	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	role = "client"
 	online = true
 	welcomed = false
