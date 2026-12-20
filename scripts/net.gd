@@ -229,13 +229,6 @@ func _on_peer_disconnected(id: int) -> void :
 	_drop_actor(id)
 	peer_removed.emit(id)
 
-@rpc("authority", "reliable", "call_remote")
-func _refuse(reason: String) -> void :
-	if role != "client":
-		return
-	print("NET refused by server: ", reason)
-	net_status.emit("refused:" + reason)
-
 @rpc("any_peer", "reliable", "call_remote")
 func _hello(proto: int, pname: String) -> void :
 	if role != "server":
@@ -247,7 +240,6 @@ func _hello(proto: int, pname: String) -> void :
 	if peers.size() >= MAX_PLAYERS:
 		_refused += 1
 		print("NET refuse ", id, ": full (", peers.size(), "/", MAX_PLAYERS, ")")
-		_refuse.rpc_id(id, "full")
 		await get_tree().create_timer(1.0).timeout
 		if multiplayer.multiplayer_peer != null:
 			multiplayer.multiplayer_peer.disconnect_peer(id)
