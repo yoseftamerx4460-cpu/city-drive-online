@@ -8,6 +8,12 @@ extends Node
 ## own Arabic sentence, shown as it comes.
 
 const DEFAULT_BASE: String = "https://roto-eg.pages.dev"
+## A first request from a phone on a mobile network can take many seconds. The
+## old 12 s gave up on a reply that was still coming and called it a bad answer.
+const TIMEOUT_S: float = 30.0
+## How many times the same request is sent again before he is told anything.
+const RETRIES: int = 2
+const NO_REPLY: String = "مفيش رد من السيرفر. اتأكد من النت وجرّب تاني."
 const FILE: String = "user://account.cfg"
 
 ## --api=URL points the client somewhere else, for checking against a mock.
@@ -18,10 +24,16 @@ var character: String = ""
 
 var _http: HTTPRequest
 var _pending: Callable = Callable()
+var _last_path: String = ""
+var _last_body: Dictionary = {}
+var _last_auth: bool = false
+var _tries: int = 0
+## timing of the request that is out, so a slow reply can be told from a dead one
+var _t0: int = 0
 
 func _ready() -> void :
 	_http = HTTPRequest.new()
-	_http.timeout = 12.0
+	_http.timeout = TIMEOUT_S
 	add_child(_http)
 	_http.request_completed.connect(_on_done)
 	for a in OS.get_cmdline_user_args():
@@ -58,17 +70,40 @@ func _post(path: String, body: Dictionary, auth: bool, cb: Callable) -> void :
 		cb.call(_fail("استنى شوية وحاول تاني."))
 		return
 	_pending = cb
+	_last_path = path
+	_last_body = body
+	_last_auth = auth
+	_tries = 0
+	_t0 = Time.get_ticks_msec()
+	print("ACCT send ", path, " try=0 fps=", Engine.get_frames_per_second())
+	_send()
+
+func _send() -> void :
 	var headers: PackedStringArray = ["Content-Type: application/json"]
-	if auth and token != "":
+	if _last_auth and token != "":
 		headers.append("Authorization: Bearer " + token)
-	var err: int = _http.request(base + path, headers, HTTPClient.METHOD_POST, JSON.stringify(body))
+	var err: int = _http.request(base + _last_path, headers, HTTPClient.METHOD_POST, JSON.stringify(_last_body))
 	if err != OK:
-		_finish(_fail("مفيش نت. جرّب تاني."))
+		_again()
+
+## Nothing usable came back. That is not a refusal, so the same request goes out
+## again with a short wait between tries before he is told anything at all.
+func _again() -> void :
+	print("ACCT no-reply after ms=", Time.get_ticks_msec() - _t0, " fps=", Engine.get_frames_per_second())
+	if _tries < RETRIES:
+		_tries += 1
+		await get_tree().create_timer(1.2 * float(_tries)).timeout
+		if _pending.is_valid():
+			_send()
+		return
+	_finish(_fail(NO_REPLY))
 
 func _on_done(_r: int, code: int, _h: PackedStringArray, raw: PackedByteArray) -> void :
-	var data: Variant = JSON.parse_string(raw.get_string_from_utf8())
+	print("ACCT done code=", code, " len=", raw.size(), " ms=", Time.get_ticks_msec() - _t0, " fps=", Engine.get_frames_per_second())
+	var text: String = raw.get_string_from_utf8()
+	var data: Variant = JSON.parse_string(text) if not text.strip_edges().is_empty() else null
 	if typeof(data) != TYPE_DICTIONARY:
-		_finish(_fail("رد غير مفهوم من السيرفر."))
+		_again()
 		return
 	var d: Dictionary = data
 	if code != 200 or not bool(d.get("ok", false)):
@@ -91,6 +126,8 @@ func _fail(msg: String) -> Dictionary:
 	return {"ok": false, "error": msg, "code": 0}
 
 func _finish(reply: Dictionary) -> void :
+	if _t0 > 0:
+		print("ACCT finish ok=", reply.get("ok", false), " total_ms=", Time.get_ticks_msec() - _t0, " tries=", _tries)
 	var cb: Callable = _pending
 	_pending = Callable()
 	if cb.is_valid():

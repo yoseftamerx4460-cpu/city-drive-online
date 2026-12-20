@@ -202,6 +202,7 @@ func _ready() -> void :
 	boot.step("cars and people")
 	_bt("cars and people")
 	hud = HudScript.new()
+	hud.add_to_group("game_hud")
 	add_child(hud)
 	if not ("--nodiag" in OS.get_cmdline_user_args()):
 		diag = DiagScript.new()

@@ -32,6 +32,10 @@ var _chars: HBoxContainer
 var _pick: int = 0
 var _chosen: bool = false
 var _box: VBoxContainer
+var _retry: Button
+var _row: HBoxContainer
+var _what: String = ""
+var _wait_t: float = 0.0
 
 func _ready() -> void :
 	# above the HUD (6) and the mode screen (19): a full-screen form, not an overlay
@@ -58,6 +62,7 @@ func _ready() -> void :
 	_msg = _label(box, "", 18, DIM)
 	_msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var row: = HBoxContainer.new()
+	_row = row
 	row.add_theme_constant_override("separation", 12)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	# Arabic reads right to left: the primary action sits rightmost
@@ -66,6 +71,9 @@ func _ready() -> void :
 	_button(row, "دخول", ACCENT, func() -> void : _go("login"))
 	_button(row, "حساب جديد", PANEL, func() -> void : _go("signup"))
 	_button(row, "رجوع", PANEL, func() -> void : _back())
+	# shown only when a request has really failed: the same action, one press away
+	_retry = _button(box, "جرّب تاني", ACCENT, func() -> void : _retry_now())
+	_retry.visible = false
 	_chars = HBoxContainer.new()
 	_chars.add_theme_constant_override("separation", 10)
 	_chars.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -96,6 +104,11 @@ func show_now() -> void :
 	_chars.visible = false
 	_title.text = "حسابك في سيتي درايف"
 	_msg.text = ""
+	_busy = false
+	_user.visible = true
+	_pass.visible = true
+	_row.visible = true
+	_retry.visible = false
 	_pass.text = ""
 	if net != null and net.signed_in():
 		_user.text = net.username
@@ -178,33 +191,66 @@ func _go(what: String) -> void :
 		_msg.add_theme_color_override("font_color", BAD)
 		return
 	_busy = true
+	_what = what
+	_wait_t = 0.0
+	_retry.visible = false
 	_msg.add_theme_color_override("font_color", DIM)
-	_msg.text = "لحظة..."
+	_msg.text = "بنتصل بالسيرفر"
 	var cb: Callable = func(r: Dictionary) -> void : _answered(r, what)
 	if what == "login":
 		net.login(u, p, cb)
 	else:
 		net.signup(u, p, cb)
 
+## While a request is out the line keeps moving, so a slow reply never looks like
+## a dead screen. It stops the moment the reply lands.
+func _process(delta: float) -> void :
+	if not _busy:
+		return
+	_wait_t += delta
+	var n: int = int(_wait_t * 2.0) % 4
+	_msg.text = "بنتصل بالسيرفر" + ".".repeat(n)
+
+func _retry_now() -> void :
+	if _busy:
+		return
+	_retry.visible = false
+	# a failed token check is not a form submit: it repeats the check, and never
+	# asks for a password he does not have to type again
+	if _what == "":
+		_whoami()
+		return
+	_go(_what)
+
 func _whoami() -> void :
 	if net == null:
 		return
+	_what = ""
 	_busy = true
 	_msg.text = "بنتأكد من الحساب..."
 	net.me(func(r: Dictionary) -> void :
 		if bool(r.get("ok", false)):
 			_answered(r, "login")
-		else:
-			net.forget()
-			_busy = false
-			_msg.text = "الحساب مش مفتوح. دخل تاني."
-			_msg.add_theme_color_override("font_color", DIM))
+			return
+		_busy = false
+		# a reply that never arrived is not a refusal: the token stays and he can
+		# press again. Only the server saying the account is closed wipes it.
+		if int(r.get("code", 0)) == 0:
+			_msg.text = "مفيش رد من السيرفر. جرّب تاني."
+			_msg.add_theme_color_override("font_color", BAD)
+			_retry.visible = true
+			return
+		net.forget()
+		_msg.text = "الحساب مش مفتوح. دخل تاني."
+		_msg.add_theme_color_override("font_color", DIM)
+		_retry.visible = true)
 
 func _answered(r: Dictionary, what: String) -> void :
 	_busy = false
 	if not bool(r.get("ok", false)):
 		_msg.text = String(r.get("error", "حصلت مشكلة. جرّب تاني."))
 		_msg.add_theme_color_override("font_color", BAD)
+		_retry.visible = true
 		return
 	_pass.text = ""
 	_msg.add_theme_color_override("font_color", DIM)
@@ -216,6 +262,12 @@ func _answered(r: Dictionary, what: String) -> void :
 
 func _ask_character(what: String) -> void :
 	_title.text = "اختار شخصيتك"
+	# the account form is done with: it leaves the screen instead of sitting
+	# underneath the character step, where it reads as a screen that never closed
+	_user.visible = false
+	_pass.visible = false
+	_row.visible = false
+	_retry.visible = false
 	_chars.visible = true
 	for c in _chars.get_children():
 		c.queue_free()
@@ -238,9 +290,11 @@ func _ask_character(what: String) -> void :
 			_pick = idx
 			_ask_character(what))
 		_chars.add_child(b)
-	if not _chosen:
-		_chosen = true
-		_button(_chars, "تمام", ACCENT, func() -> void : _commit_character(what))
+	# the row is rebuilt from scratch on every pick, so تمام is added every time:
+	# guarding it with a flag left the player with no way to confirm after choosing
+	_chosen = true
+	_button(_chars, "تمام", ACCENT, func() -> void : _commit_character(what))
+	_layout()
 
 func _commit_character(what: String) -> void :
 	if _busy or net == null:
