@@ -33,6 +33,30 @@ var sent_msgs: int = 0
 var sent_bytes: int = 0
 var recv_msgs: int = 0
 var recv_bytes: int = 0
+## Delivery counters, one per hop: what we sent, what the multiplayer layer
+## handed us, what the game actually stored. A gap between two of them says
+## which hop ate the frames instead of guessing.
+var c_sent: int = 0
+var c_in: int = 0
+var c_applied: int = 0
+var c_relay_in: int = 0
+var c_fwd: int = 0
+var _netc: bool = false
+var _netc_t: float = 0.0
+## Send on change, not on a blind clock: a still player costs a keep-alive twice
+## a second instead of twenty full states, and a moving one still goes at the cap.
+const CHANGE_POS: float = 0.02
+const CHANGE_YAW: float = 0.0087
+const KEEPALIVE_S: float = 0.5
+var _autopoll: bool = false
+var _always_send: bool = false
+var _idle: bool = false
+var _last_pos: Vector3 = Vector3(1e9, 1e9, 1e9)
+var _last_yaw: float = 0.0
+var _last_in_car: bool = false
+var _last_car_pos: Vector3 = Vector3(1e9, 1e9, 1e9)
+var _last_car_yaw: float = 0.0
+var _last_send_ms: int = 0
 var rtt_ms: float = 0.0
 
 var _send_t: float = 0.0
@@ -49,6 +73,17 @@ var _boot_ms: int = 0
 
 func _ready() -> void :
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# The automatic poll runs once per render frame. On a phone drawing 13 frames
+	# a second that is 13 chances a second to read the socket and run the RPCs,
+	# no matter that the physics tick is still 60. The poll moves to the tick.
+	if not _autopoll:
+		get_tree().multiplayer_poll = false
+	# connected once, here, not on every dial: a redial used to connect the same
+	# signals again and the engine refused them, leaving the retry half wired
+	multiplayer.connected_to_server.connect(_on_connected)
+	multiplayer.connection_failed.connect(_on_failed)
+	multiplayer.server_disconnected.connect(_on_server_lost)
+	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	var args: Array = OS.get_cmdline_args() + OS.get_cmdline_user_args()
 	for a in args:
 		if a == "--server":
@@ -58,6 +93,14 @@ func _ready() -> void :
 			_want_server = true
 		elif a == "--ws":
 			_ws = true
+		elif a == "--netcount":
+			_netc = true
+		elif a == "--autopoll":
+			_autopoll = true
+		elif a == "--alwayssend":
+			_always_send = true
+		elif a == "--idle":
+			_idle = true
 		elif a.begins_with("--hz="):
 			SEND_HZ = float(a.substr(5))
 		elif a.begins_with("--port="):
@@ -189,10 +232,6 @@ func start_client(host: String, port: int) -> void :
 		push_error("net: create_client failed (%d)" % err)
 		connect_failed.emit("create_client %d" % err)
 		return
-	multiplayer.connected_to_server.connect(_on_connected)
-	multiplayer.connection_failed.connect(_on_failed)
-	multiplayer.server_disconnected.connect(_on_server_lost)
-	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	role = "client"
 	online = true
 	welcomed = false
@@ -278,15 +317,18 @@ func _joined(id: int) -> void :
 
 @rpc("any_peer", "unreliable", "call_remote")
 func _state(sid: int, buf: PackedFloat32Array) -> void :
+	c_in += 1
 	recv_msgs += 1
 	recv_bytes += buf.size() * 4
 	if role == "server":
 		if sid != multiplayer.get_remote_sender_id():
 			return
+		c_relay_in += 1
 		_store(sid, buf)
 		for pid in peers.keys():
 			if pid != sid:
 				_state.rpc_id(pid, sid, buf)
+				c_fwd += 1
 				_fwd_by_peer[sid] = int(_fwd_by_peer.get(sid, 0)) + 1
 	else:
 		_store(sid, buf)
@@ -315,6 +357,7 @@ func _store(id: int, buf: PackedFloat32Array) -> void :
 		_rx_by_peer[id] = int(_rx_by_peer.get(id, 0)) + 1
 	if id == my_id:
 		return
+	c_applied += 1
 	var s: = {
 		"t": Time.get_ticks_msec() / 1000.0,
 		"p": Vector3(buf[0], buf[1], buf[2]),
@@ -337,6 +380,17 @@ func _link_up() -> bool :
 	return mp != null and mp.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
 
 func _physics_process(delta: float) -> void :
+	# the one poll of the tick: reads every packet waiting and runs its RPCs here,
+	# at 60 a second, whether the screen managed 13 frames or 60
+	if not _autopoll and multiplayer.multiplayer_peer != null:
+		multiplayer.poll()
+	if _netc:
+		_netc_t += delta
+		if _netc_t >= 1.0:
+			_netc_t = 0.0
+			print("NETC t=", Time.get_ticks_msec(), " role=", role, " sent=", c_sent,
+				" in=", c_in, " applied=", c_applied, " relay_in=", c_relay_in,
+				" fwd=", c_fwd, " fps=", Engine.get_frames_per_second())
 	if not online or player == null:
 		return
 	if role == "client" and not welcomed and _join_host != "":
@@ -360,14 +414,34 @@ func _physics_process(delta: float) -> void :
 		if _send_t >= 1.0 / SEND_HZ:
 			_send_t = 0.0
 			var in_car: bool = bool(player.get("in_car"))
-			var buf: = PackedFloat32Array([
-				player.global_position.x, player.global_position.y, player.global_position.z, player.rotation.y,
-				1.0 if in_car else 0.0,
-				car.global_position.x, car.global_position.y, car.global_position.z, car.rotation.y,
-			])
-			_state.rpc_id(1, my_id, buf)
-			sent_msgs += 1
-			sent_bytes += buf.size() * 4
+			var pos: Vector3 = player.global_position
+			var yaw: float = player.rotation.y
+			var cpos: Vector3 = car.global_position
+			var cyaw: float = car.rotation.y
+			var now_ms: int = Time.get_ticks_msec()
+			var moved: bool = _always_send \
+				or pos.distance_to(_last_pos) > CHANGE_POS \
+				or absf(angle_difference(yaw, _last_yaw)) > CHANGE_YAW \
+				or in_car != _last_in_car \
+				or cpos.distance_to(_last_car_pos) > CHANGE_POS \
+				or absf(angle_difference(cyaw, _last_car_yaw)) > CHANGE_YAW
+			var keepalive: bool = (now_ms - _last_send_ms) >= int(KEEPALIVE_S * 1000.0)
+			if moved or keepalive:
+				_last_pos = pos
+				_last_yaw = yaw
+				_last_in_car = in_car
+				_last_car_pos = cpos
+				_last_car_yaw = cyaw
+				_last_send_ms = now_ms
+				var buf: = PackedFloat32Array([
+					pos.x, pos.y, pos.z, yaw,
+					1.0 if in_car else 0.0,
+					cpos.x, cpos.y, cpos.z, cyaw,
+				])
+				_state.rpc_id(1, my_id, buf)
+				c_sent += 1
+				sent_msgs += 1
+				sent_bytes += buf.size() * 4
 		_ping_t += delta
 		if _ping_t >= 1.0:
 			_ping_t = 0.0
