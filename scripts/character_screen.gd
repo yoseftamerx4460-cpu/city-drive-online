@@ -365,12 +365,16 @@ func _confirm() -> void :
 		_busy = false
 		_ok_btn.disabled = false
 		if bool(reply.get("ok", false)):
+			# the picker leaves the screen instead of sitting over the city it just
+			# opened: the same defect he saw with the account form underneath
+			visible = false
 			closed.emit(true)
 		else:
 			# the server's own Arabic sentence, shown as it comes
 			_msg.text = String(reply.get("error", "")))
 
 func _back() -> void :
+	visible = false
 	closed.emit(false)
 
 func _big_button(root: Control, text: String, col: Color, pos: Vector2, cb: Callable) -> Button:

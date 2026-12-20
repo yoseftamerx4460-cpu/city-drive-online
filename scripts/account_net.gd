@@ -108,19 +108,25 @@ func _on_done(_r: int, code: int, _h: PackedStringArray, raw: PackedByteArray) -
 	var d: Dictionary = data
 	if code != 200 or not bool(d.get("ok", false)):
 		# a 429 is a normal state, not a crash: its own sentence goes on screen
-		_finish({"ok": false, "error": String(d.get("error", "حصلت مشكلة. جرّب تاني.")), "code": code})
+		_finish({"ok": false, "error": str(d.get("error", "حصلت مشكلة. جرّب تاني.")), "code": code})
 		return
-	if d.has("token"):
-		token = String(d["token"])
-	if d.has("username"):
+	# every one of these arrives as a loose Variant; str() takes it as it comes,
+	# while String(x) throws on a value it cannot construct and left the save
+	# stuck on its own "saving" line with no reply ever reaching the player
+	if d.has("token") and d["token"] != null:
+		token = str(d["token"])
+	if d.has("username") and d["username"] != null:
 		# the server stores names lowercase and decides the spelling
-		username = String(d["username"])
+		username = str(d["username"])
 	if d.has("character"):
 		var c: Variant = d["character"]
-		character = "" if c == null else String(c)
+		character = "" if c == null else str(c)
 	_save()
+	var badge: String = ""
+	if d.get("badge") != null:
+		badge = str(d["badge"])
 	_finish({"ok": true, "error": "", "code": code, "token": token, "username": username, 
-		"character": character, "badge": String(d.get("badge", ""))})
+		"character": character, "badge": badge})
 
 func _fail(msg: String) -> Dictionary:
 	return {"ok": false, "error": msg, "code": 0}
@@ -151,6 +157,6 @@ func _load() -> void :
 	if typeof(data) != TYPE_DICTIONARY:
 		return
 	var d: Dictionary = data
-	token = String(d.get("token", ""))
-	username = String(d.get("username", ""))
-	character = String(d.get("character", ""))
+	token = "" if d.get("token") == null else str(d.get("token"))
+	username = "" if d.get("username") == null else str(d.get("username"))
+	character = "" if d.get("character") == null else str(d.get("character"))

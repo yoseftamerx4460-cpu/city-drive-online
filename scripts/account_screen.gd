@@ -248,14 +248,14 @@ func _whoami() -> void :
 func _answered(r: Dictionary, what: String) -> void :
 	_busy = false
 	if not bool(r.get("ok", false)):
-		_msg.text = String(r.get("error", "حصلت مشكلة. جرّب تاني."))
+		_msg.text = str(r.get("error", "حصلت مشكلة. جرّب تاني."))
 		_msg.add_theme_color_override("font_color", BAD)
 		_retry.visible = true
 		return
 	_pass.text = ""
 	_msg.add_theme_color_override("font_color", DIM)
 	_msg.text = "أهلاً " + net.username
-	if String(net.character) != "":
+	if net.character != "":
 		_enter()
 		return
 	_ask_character(what)
@@ -305,7 +305,7 @@ func _commit_character(what: String) -> void :
 	net.set_character(slug, func(r: Dictionary) -> void :
 		_busy = false
 		if not bool(r.get("ok", false)):
-			_msg.text = String(r.get("error", "مش قادر أحفظ الشخصية."))
+			_msg.text = str(r.get("error", "مش قادر أحفظ الشخصية."))
 			_msg.add_theme_color_override("font_color", BAD)
 			return
 		_enter())
