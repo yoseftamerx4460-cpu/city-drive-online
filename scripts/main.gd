@@ -4415,6 +4415,12 @@ func _run_streetshot() -> void :
 	# stand in the road outside the block, not inside it: BLOCK is 104 m and the
 	# road is 16 m, so the pavement edge is 52 + 8 = 60 m out from the centre
 	var kerb: = cen + Vector3(0.0, 1.6, 60.0)
+	# the traffic and the pedestrians live around the player, not around the
+	# camera, so put the player on the kerb too or the street reads empty
+	player.global_position = Vector3(kerb.x, 0.25, kerb.z)
+	cam.set_target(player)
+	cam.snap_now()
+	await _frames(40)
 	var views: = [
 		["along", kerb + Vector3( - 24.0, 0.0, 0.0), kerb + Vector3(30.0, 0.0, 0.0)],
 		["facing", kerb + Vector3(0.0, 0.0, 6.0), cen + Vector3(0.0, 3.5, 0.0)],

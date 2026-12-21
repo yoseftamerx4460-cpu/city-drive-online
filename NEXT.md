@@ -381,3 +381,10 @@ Caveat from the first run: the block picked by group name (`com_-1_1`) renders
 buildings with residential balconies, so pick the block by district from the lot
 grid (`city.district_of(i, j) == "com"` and `city.lot_center`) instead of by
 group name, before judging shopfront work.
+
+Correction to the first `--streetshot` run: traffic and pedestrians live around
+the player, so with the player left at spawn the street read empty. The probe now
+puts the player on the kerb too (draws 430 -> 589, prims 567k -> 771k). With the
+player there the street still shows one pedestrian and no cars in that view, but
+that is a much smaller claim than "empty street" and needs a proper look at where
+traffic is spawned before calling it a defect.
