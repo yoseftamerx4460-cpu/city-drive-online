@@ -406,20 +406,30 @@ func _draw_full(sz: Vector2) -> void :
 	var my: float = mr.position.y + lh + 14.0
 	# the card was a fixed 150 px and left a third of itself empty under the last
 	# line; size it to what is actually written in it
+	# the card width comes first now, because the description wraps inside the card:
+	# measuring the height against the full column and then drawing into a narrower
+	# card would overflow the bottom
+	var mw2: float = 220.0
+	if _font != null:
+		mw2 = maxf(mw2, _font.get_string_size(Story.mission_title(), HORIZONTAL_ALIGNMENT_LEFT, - 1, 18).x + 28.0)
+		mw2 = maxf(mw2, _font.get_string_size(Story.objective_text(), HORIZONTAL_ALIGNMENT_LEFT, - 1, 15).x + 28.0)
+		if Story.desc_text().length() > 0:
+			mw2 = maxf(mw2, minf(colw, _font.get_string_size(Story.desc_text(), HORIZONTAL_ALIGNMENT_LEFT, - 1, 15).x + 28.0))
+	var card_w: float = minf(colw, mw2)
 	var desc_h: float = 20.0
 	if _font != null:
-		desc_h = _font.get_multiline_string_size(Story.desc_text(), HORIZONTAL_ALIGNMENT_LEFT, colw - 28.0, 15).y
+		desc_h = _font.get_multiline_string_size(Story.desc_text(), HORIZONTAL_ALIGNMENT_LEFT, card_w - 28.0, 15).y
 	var want: float = 78.0 + desc_h
 	var rw: = int(Story.current().get("reward", 0)) + int(Story.current().get("cost", 0))
 	if rw > 0:
 		want += 24.0
 	var mh: float = minf(want, mr.end.y - my)
 	if mh > 60.0:
-		_c.draw_rect(Rect2(Vector2(colx, my), Vector2(colw, mh)), C_PANEL, true)
-		_c.draw_rect(Rect2(Vector2(colx, my), Vector2(colw, mh)), Color(0.18, 0.18, 0.17, 0.45), false, 1.5)
+		_c.draw_rect(Rect2(Vector2(colx, my), Vector2(card_w, mh)), C_PANEL, true)
+		_c.draw_rect(Rect2(Vector2(colx, my), Vector2(card_w, mh)), Color(0.18, 0.18, 0.17, 0.45), false, 1.5)
 		_c.draw_string(_font, Vector2(colx + 14.0, my + 26.0), Story.mission_title(), HORIZONTAL_ALIGNMENT_LEFT, - 1, 18, Color(0.52, 0.33, 0.05))
-		_c.draw_string(_font, Vector2(colx + 14.0, my + 52.0), Story.desc_text(), HORIZONTAL_ALIGNMENT_LEFT, colw - 28.0, 15, C_INK)
-		_c.draw_string(_font, Vector2(colx + 14.0, my + 76.0), Story.objective_text(), HORIZONTAL_ALIGNMENT_LEFT, colw - 28.0, 15, Color(0.30, 0.30, 0.28))
+		_c.draw_string(_font, Vector2(colx + 14.0, my + 52.0), Story.desc_text(), HORIZONTAL_ALIGNMENT_LEFT, card_w - 28.0, 15, C_INK)
+		_c.draw_string(_font, Vector2(colx + 14.0, my + 76.0), Story.objective_text(), HORIZONTAL_ALIGNMENT_LEFT, card_w - 28.0, 15, Color(0.30, 0.30, 0.28))
 		var reward: = int(Story.current().get("reward", 0))
 		var cost: = int(Story.current().get("cost", 0))
 		var rl: = ""

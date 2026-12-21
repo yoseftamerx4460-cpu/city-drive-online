@@ -424,3 +424,12 @@ Next step must be a same-frame A/B on one camera, hiding one node type at a time
 and diffing the pixels, not the primitive counter: (1) merged M_facade meshes,
 (2) every `lod_coarse` node, (3) every `lod_kit` node, (4) every `Far_*` node.
 Whichever hides the wall is the one to edit. Both attempted changes are reverted.
+
+### Map mission card sized to its text (Dec 22, 01:47)
+
+The card under the legend spanned the whole right column, so a short mission left
+a wide empty box beside it. It now measures its title, objective and description,
+draws only that wide, and the description wraps inside the card. The width is
+computed BEFORE the height, because the height is the wrapped height: measuring
+against the full column and then drawing into a narrower card overflows the
+bottom. Verified with `--mapshot` at 1600x720.
