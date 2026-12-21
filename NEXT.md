@@ -369,3 +369,15 @@ that never get a kit or coarse build.
 Next run needs one camera flag that stands on the pavement of a commercial block,
 1.6 m eye height, 6 m off the wall, looking along the street, saving before/after
 frames. That is the frame to judge shopfronts on.
+
+### --streetshot: the eye-level frame for street-level work (Dec 22, 01:20)
+
+`--streetshot` stands at the kerb of the first commercial block group, 60 m out
+from its centre (BLOCK 104 + road 16, so the pavement edge), at 1.6 m eye height,
+and saves two frames: `along` (looking down the street) and `facing` (six metres
+off the wall). Use it as the before/after frame for anything at street level.
+
+Caveat from the first run: the block picked by group name (`com_-1_1`) renders
+buildings with residential balconies, so pick the block by district from the lot
+grid (`city.district_of(i, j) == "com"` and `city.lot_center`) instead of by
+group name, before judging shopfront work.

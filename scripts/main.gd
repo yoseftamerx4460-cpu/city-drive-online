@@ -447,6 +447,9 @@ func _ready() -> void :
 	elif "--loddist" in args:
 		await _run_loddist()
 		return
+	elif "--streetshot" in args:
+		await _run_streetshot()
+		return
 	elif "--mapsave" in args:
 		await _run_mapsave()
 		return
@@ -4373,6 +4376,56 @@ func _run_mapsave() -> void :
 	city.paint_map(img, 1024)
 	img.save_png("/tmp/mapbake.png")
 	print("MAPSAVE saved")
+	get_tree().quit()
+
+## Eye-level street frames in a commercial block: one looking along the pavement,
+## one facing the wall from six metres. This is the frame shopfront work is judged
+## on; nothing about street level should be changed without it.
+func _run_streetshot() -> void :
+	get_window().size = Vector2i(1600, 720)
+	get_window().content_scale_size = Vector2i(1600, 720)
+	_quality = "low"
+	_apply_quality()
+	game_active = true
+	player.frozen = true
+	_control_frame = Engine.get_process_frames()
+	var st: = 0
+	while not _boot_closed and st < 900:
+		st += 1
+		await get_tree().process_frame
+	DirAccess.make_dir_recursive_absolute("/tmp/street")
+	var cen: = Vector3.ZERO
+	var found: = false
+	for g in city.lod_centres.keys():
+		var c2: Vector3 = city.lod_centres[g]
+		if String(g).begins_with("com") and c2.length() > 60.0:
+			cen = c2
+			found = true
+			break
+	if not found:
+		print("STREET no commercial block found")
+		get_tree().quit()
+		return
+	print("STREET block=", cen)
+	var cam3: = Camera3D.new()
+	cam3.fov = 64.0
+	cam3.far = 700.0
+	add_child(cam3)
+	cam3.current = true
+	# stand in the road outside the block, not inside it: BLOCK is 104 m and the
+	# road is 16 m, so the pavement edge is 52 + 8 = 60 m out from the centre
+	var kerb: = cen + Vector3(0.0, 1.6, 60.0)
+	var views: = [
+		["along", kerb + Vector3( - 24.0, 0.0, 0.0), kerb + Vector3(30.0, 0.0, 0.0)],
+		["facing", kerb + Vector3(0.0, 0.0, 6.0), cen + Vector3(0.0, 3.5, 0.0)],
+	]
+	for v in views:
+		cam3.global_position = v[1]
+		cam3.look_at(v[2], Vector3.UP)
+		await _frames(10)
+		RenderingServer.force_draw(false)
+		get_viewport().get_texture().get_image().save_png("/tmp/street/%s.png" % String(v[0]))
+		print("STREET ", v[0], " calls=", int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), " prims=", int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)))
 	get_tree().quit()
 
 func _run_loddist() -> void :
