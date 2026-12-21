@@ -388,3 +388,22 @@ puts the player on the kerb too (draws 430 -> 589, prims 567k -> 771k). With the
 player there the street still shows one pedestrian and no cars in that view, but
 that is a much smaller claim than "empty street" and needs a proper look at where
 traffic is spawned before calling it a defect.
+
+### Why a shopfront built in `_mass` never appears (Dec 22, 01:36, proven)
+
+Instrumented `_commit` with MASSDBG: the band IS built — `com_-1_1|shopfront@0`
+comes out with 54 vertices — but every `_mass` mesh whose key carries a group
+prefix goes into the `Far_<grp>` node, and that node is hidden the moment the
+coarse or kit version of the block is showing. So a shopfront added in `_mass`
+is invisible at any distance where the player actually is. Two other things
+learned the hard way:
+
+- `if h > gh + 6.0` (h > 10.2) skipped every commercial block: commercial
+  buildings are exactly three storeys, 10.2 m. Any street-level work in `_mass`
+  has to use `h > gh + 1.5` or the branch never runs.
+- Which version is on screen at 40-80 m is the coarse kit version
+  (`_build_coarse`), not `_mass` and not the kit. That is where shopfronts
+  belong, together with `_shopfront` in the near kit.
+
+`_mass` work reverted again. The `--streetshot` probe (com lot by district, kerb
+camera, waits for the kit) is the frame to judge this on.

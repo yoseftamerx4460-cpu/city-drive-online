@@ -4396,11 +4396,16 @@ func _run_streetshot() -> void :
 	DirAccess.make_dir_recursive_absolute("/tmp/street")
 	var cen: = Vector3.ZERO
 	var found: = false
-	for g in city.lod_centres.keys():
-		var c2: Vector3 = city.lod_centres[g]
-		if String(g).begins_with("com") and c2.length() > 60.0:
-			cen = c2
-			found = true
+	# pick the block by district from the lot grid, not by LOD group name: the
+	# group names do not tell you what the buildings on that block look like
+	for i in range(0, 9):
+		for j in range(0, 9):
+			if city.district_of(i, j) == "com" and not city.is_reserved_lot(i, j):
+				cen = city.lot_center(i, j)
+				if cen.length() > 60.0:
+					found = true
+					break
+		if found:
 			break
 	if not found:
 		print("STREET no commercial block found")
@@ -4420,7 +4425,17 @@ func _run_streetshot() -> void :
 	player.global_position = Vector3(kerb.x, 0.25, kerb.z)
 	cam.set_target(player)
 	cam.snap_now()
-	await _frames(40)
+	# the detailed version of each block is built on a worker thread after the
+	# player gets near; a frame taken before that shows the coarse stand-in and
+	# not the shopfront at all. Wait until several blocks are actually on.
+	var kit_wait: = 0
+	while kit_wait < 70:
+		kit_wait += 1
+		await get_tree().process_frame
+		if city.lod_shown.values().count(true) >= 5:
+			break
+	print("STREET kit_groups_on=", city.lod_shown.values().count(true), " waited=", kit_wait)
+	await _frames(20)
 	var views: = [
 		["along", kerb + Vector3( - 24.0, 0.0, 0.0), kerb + Vector3(30.0, 0.0, 0.0)],
 		["facing", kerb + Vector3(0.0, 0.0, 6.0), cen + Vector3(0.0, 3.5, 0.0)],
