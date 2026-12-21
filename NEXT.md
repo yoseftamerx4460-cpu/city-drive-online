@@ -343,3 +343,11 @@ showing water where the player can drive, and hiding the blocks that are there.
 Removed the three fills. Baked the map with the new `--mapsave` probe: 0.00% of
 the texture is now water-toned, and the west column reads as blocks like every
 other column.
+
+### Map legend: sized to its labels (Dec 22, 01:18)
+
+The legend panel took the whole right column, so on a 1600-wide screen it was a
+600 px empty box beside nine short labels. It now measures the longest label
+(with the two property rows) and draws only that wide. Verified with `--mapshot`
+at 1600x720. The mission card below it still spans the full column; if that reads
+as dead space too, size it to the wrapped text height and its longest line.

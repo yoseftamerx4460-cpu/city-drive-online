@@ -382,8 +382,16 @@ func _draw_full(sz: Vector2) -> void :
 	var colw: float = sz.x - colx - 26.0
 	var rows: int = places.places.size() + 2
 	var lh: float = 18.0 + rows * 23.0
-	_c.draw_rect(Rect2(Vector2(colx, mr.position.y), Vector2(colw, lh)), C_PANEL, true)
-	_c.draw_rect(Rect2(Vector2(colx, mr.position.y), Vector2(colw, lh)), Color(0.18, 0.18, 0.17, 0.45), false, 1.5)
+	# the panel used to take the whole right column, which on a wide screen left a
+	# wide empty box beside nine short labels. Size it to the longest label instead.
+	var lw: float = 0.0
+	for id in places.places.keys():
+		lw = maxf(lw, _font.get_string_size(Locale.t(String(places.places[id]["label"])), HORIZONTAL_ALIGNMENT_LEFT, - 1, 15).x)
+	lw = maxf(lw, _font.get_string_size(Locale.t("prop_for_sale"), HORIZONTAL_ALIGNMENT_LEFT, - 1, 15).x)
+	lw = maxf(lw, _font.get_string_size(Locale.t("prop_owned"), HORIZONTAL_ALIGNMENT_LEFT, - 1, 15).x)
+	var legend_w: float = minf(colw, lw + 34.0 + 18.0)
+	_c.draw_rect(Rect2(Vector2(colx, mr.position.y), Vector2(legend_w, lh)), C_PANEL, true)
+	_c.draw_rect(Rect2(Vector2(colx, mr.position.y), Vector2(legend_w, lh)), Color(0.18, 0.18, 0.17, 0.45), false, 1.5)
 	var ly: = mr.position.y + 12.0
 	for id in places.places.keys():
 		_c.draw_circle(Vector2(colx + 18.0, ly + 8.0), 5.0, _place_kind(String(id)))
