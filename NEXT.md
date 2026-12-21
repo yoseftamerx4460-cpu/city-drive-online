@@ -273,3 +273,18 @@ Open: time the `city.visible = false` toggle at the door line in places.gd
 2. The city hide at the door line is not the entry hitch. `--hitchprobe` times
    `city.visible = false/true` on the real 205-child city subtree: 0.08-0.36 ms
    per toggle. Whatever he feels walking into a place, it is not that call.
+
+### Facade / LOD check (Dec 22, 01:07)
+
+`--loddist` stands the camera on one axis from a block centre at 74 m (kit
+version) and 84 m (coarse version) and saves both frames. Same building, same
+door and window layout, same proportions in the two frames: the near-ring
+handover no longer changes the shape of a building. That defect is closed.
+
+What the close-up frames do show: at 5-15 m from a wall the facade still reads
+flat. The wall carries a texture and the windows have a thin lighter frame, but
+windows and doors are dark rectangles sitting in the wall plane with no reveal,
+no sill and no shadow under anything. `_apply_quality` does not strip any of
+this (it only touches msaa, render scale, shadows, fog and camera far), so it is
+the geometry, not the quality preset. Next: give windows a real reveal and a
+sill and give doors a recess, on the kit pieces the near ring uses.

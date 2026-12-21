@@ -444,6 +444,9 @@ func _ready() -> void :
 	elif "--hitchprobe" in args:
 		await _run_hitchprobe()
 		return
+	elif "--loddist" in args:
+		await _run_loddist()
+		return
 	elif "--footcam" in args:
 		await _run_footcam()
 	elif "--budgetprobe" in args:
@@ -4356,6 +4359,50 @@ func _draw_pair() -> Vector2i:
 ## Which system owns the street's draw calls and primitives: park the camera
 ## where the on-foot street frame is taken, then hide one system at a time and
 ## read what the renderer stops submitting.
+func _run_loddist() -> void :
+	get_window().size = Vector2i(1280, 720)
+	get_window().content_scale_size = Vector2i(1280, 720)
+	_quality = "low"
+	_apply_quality()
+	game_active = true
+	player.frozen = true
+	_control_frame = Engine.get_process_frames()
+	var lt: = 0
+	while not _boot_closed and lt < 900:
+		lt += 1
+		await get_tree().process_frame
+	DirAccess.make_dir_recursive_absolute("/tmp/loddist")
+	var grp: = ""
+	var cen: = Vector3.ZERO
+	for g in city.lod_centres.keys():
+		cen = city.lod_centres[g]
+		if cen.length() > 60.0:
+			grp = String(g)
+			break
+	print("LODDIST grp=", grp, " centre=", cen)
+	var cam2: = Camera3D.new()
+	cam2.fov = 62.0
+	cam2.far = 800.0
+	add_child(cam2)
+	cam2.current = true
+	for step in [["far", 84.0], ["farther", 130.0]]:
+		var d: = float(step[1])
+		player.global_position = cen + Vector3(0.0, 0.25, d)
+		cam2.global_position = cen + Vector3(0.0, 1.75, d)
+		cam2.look_at(Vector3(cen.x, cen.y + 9.0, cen.z), Vector3.UP)
+		var guard: = 0
+		var want: bool = d < 80.0
+		while guard < 600:
+			guard += 1
+			await get_tree().process_frame
+			if bool(city.lod_shown.get(grp, false)) == want and guard > 8:
+				break
+		await _frames(6)
+		RenderingServer.force_draw(false)
+		get_viewport().get_texture().get_image().save_png("/tmp/loddist/%s.png" % String(step[0]))
+		print("LODDIST ", step[0], " d=", d, " kit_shown=", city.lod_shown.get(grp, false), " calls=", int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), " prims=", int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)))
+	get_tree().quit()
+
 func _run_hitchprobe() -> void :
 	game_active = true
 	_control_frame = Engine.get_process_frames()
