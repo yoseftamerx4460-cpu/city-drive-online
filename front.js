@@ -24,16 +24,35 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (req.url === '/' || req.url === '/health') {
-    // A real health check: the relay has to be listening AND writing fresh
-    // counters. Answering 200 from the front alone is a fake green.
+    // The platform check: is this web process answering? It must never depend on
+    // the relay being awake, or a booting instance fails its own health check and
+    // the host restarts it in a loop. The relay's state is reported, not enforced.
     const probe = net.connect(UP, '127.0.0.1');
     probe.once('connect', () => {
       probe.destroy();
       fs.stat(STATS, (err, st) => {
         const fresh = !err && (Date.now() - st.mtimeMs < 15000);
-        const body = JSON.stringify({ ok: fresh, relay: 'listening', stats_fresh: fresh });
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, service: 'up', relay: 'listening', stats_fresh: fresh }) + '\n');
+      });
+    });
+    probe.once('error', () => {
+      probe.destroy();
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, service: 'up', relay: 'starting' }) + '\n');
+    });
+    return;
+  }
+  if (req.url === '/health/relay') {
+    // The deep check we read ourselves: the relay must be listening and writing
+    // fresh counters. This is the one that answers 503.
+    const probe = net.connect(UP, '127.0.0.1');
+    probe.once('connect', () => {
+      probe.destroy();
+      fs.stat(STATS, (err, st) => {
+        const fresh = !err && (Date.now() - st.mtimeMs < 15000);
         res.writeHead(fresh ? 200 : 503, { 'content-type': 'application/json' });
-        res.end(body + '\n');
+        res.end(JSON.stringify({ ok: fresh, relay: 'listening', stats_fresh: fresh }) + '\n');
       });
     });
     probe.once('error', () => {
