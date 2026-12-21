@@ -433,3 +433,16 @@ draws only that wide, and the description wraps inside the card. The width is
 computed BEFORE the height, because the height is the wrapped height: measuring
 against the full column and then drawing into a narrower card overflows the
 bottom. Verified with `--mapshot` at 1600x720.
+
+### Gang places, state at 01:47 Dec 22
+
+Built and dressed: vipers (one-building base: empty garage, bar, mezzanine, wide
+bay), marchetti (dressed den: tables, chairs, leader, mirror, wine rack,
+chalkboard), scrap (yard, walls, room). That is three of the four in the Gang
+Places design (الأفاعي, ماركيتي, ملوك الحديد, الكلاب).
+
+Missing: the fourth gang's place, and whatever interior work the three have left
+(marchetti's side elevation and door frame are still on the open list in the top
+of this file). A new gang place is a multi-hour build, not something to start in
+the last ten minutes of a run: next run should take marchetti's two open items
+first (they are small and already diagnosed), then plan the fourth place.
