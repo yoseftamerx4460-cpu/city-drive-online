@@ -407,3 +407,20 @@ learned the hard way:
 
 `_mass` work reverted again. The `--streetshot` probe (com lot by district, kerb
 camera, waits for the kit) is the frame to judge this on.
+
+### Still not found: which node owns the street-level wall (Dec 22, 01:37)
+
+State of the evidence, so the next pass does not repeat any of it:
+- `COARSE groups=12` at load, so coarse versions do exist and their Far nodes are
+  hidden.
+- shopfront quads added in `_build_coarse` (front face, ground floor) changed
+  nothing on the kerb camera.
+- shopfront boxes added in `_mass` never appear because their mesh goes into the
+  hidden Far node (proven with MASSDBG: `com_-1_1|shopfront@0` is built).
+- hiding the merged `M_facade*` meshes drops 361k of 717k primitives, so a large
+  part of the frame is those boxes, yet neither builder edit moved a pixel.
+
+Next step must be a same-frame A/B on one camera, hiding one node type at a time
+and diffing the pixels, not the primitive counter: (1) merged M_facade meshes,
+(2) every `lod_coarse` node, (3) every `lod_kit` node, (4) every `Far_*` node.
+Whichever hides the wall is the one to edit. Both attempted changes are reverted.
