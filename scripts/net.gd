@@ -13,6 +13,9 @@ signal peer_removed(id: int)
 const PROTO: int = 1
 const PORT: int = 27015
 const MAX_CLIENTS: int = 12
+## one room, six players: the cap lives on the server side of this same file, so
+## the game build and the hosted relay cannot disagree about it
+const MAX_PLAYERS: int = 6
 var SEND_HZ: float = 20.0
 const INTERP_DELAY: float = 0.10
 const MAX_SAMPLES: int = 8
@@ -43,6 +46,9 @@ var c_relay_in: int = 0
 var c_fwd: int = 0
 var _netc: bool = false
 var _netc_t: float = 0.0
+var _netpos: bool = false
+var _netwalk: bool = false
+var _netpos_t: float = 0.0
 ## Send on change, not on a blind clock: a still player costs a keep-alive twice
 ## a second instead of twenty full states, and a moving one still goes at the cap.
 const CHANGE_POS: float = 0.02
@@ -95,6 +101,10 @@ func _ready() -> void :
 			_ws = true
 		elif a == "--netcount":
 			_netc = true
+		elif a == "--netpos":
+			_netpos = true
+		elif a == "--netwalk":
+			_netwalk = true
 		elif a == "--autopoll":
 			_autopoll = true
 		elif a == "--alwayssend":
@@ -263,6 +273,17 @@ func _on_server_lost() -> void :
 	print("NET server closed the connection")
 	_clear_all()
 	online = false
+	welcomed = false
+	# a phone loses the network for a second and gets it back: three tries with a
+	# growing wait before he is told the room is gone
+	if _join_host != "" and _reconnect_tries < 3:
+		_reconnect_tries += 1
+		print("NET reconnect attempt ", _reconnect_tries)
+		await get_tree().create_timer(2.0 * float(_reconnect_tries)).timeout
+		if role != "server":
+			start_client(_join_host, _port)
+		return
+	_reconnect_tries = 0
 	connect_failed.emit("server_disconnected")
 
 func _on_peer_connected(id: int) -> void :
@@ -270,6 +291,9 @@ func _on_peer_connected(id: int) -> void :
 
 func _on_peer_disconnected(id: int) -> void :
 	print("NET peer ", id, " gone after rx=", _rx_by_peer.get(id, 0), " forwarded=", _fwd_by_peer.get(id, 0))
+	if _slots.has(id):
+		_slot_free.append(int(_slots[id]))
+		_slots.erase(id)
 	peers.erase(id)
 	_drop_actor(id)
 	peer_removed.emit(id)
@@ -282,7 +306,16 @@ func _hello(proto: int, pname: String) -> void :
 	if proto != PROTO:
 		print("NET reject ", id, ": protocol ", proto)
 		return
-	var slot: int = peers.size() + 1
+	if peers.size() >= MAX_PLAYERS:
+		print("NET refuse ", id, ": full (", peers.size(), "/", MAX_PLAYERS, ")")
+		await get_tree().create_timer(1.0).timeout
+		if multiplayer.multiplayer_peer != null:
+			multiplayer.multiplayer_peer.disconnect_peer(id)
+		return
+	# a free slot, never peers.size()+1: two players joining in the same instant
+	# were both handed the same slot and spawned inside each other
+	var slot: int = _take_slot()
+	_slots[id] = slot
 	_welcome.rpc_id(id, PROTO, id, slot)
 	for pid in peers.keys():
 		_joined.rpc_id(id, pid)
@@ -303,6 +336,7 @@ func _welcome(proto: int, id: int, slot: int) -> void :
 			car.global_position = base
 			car.rotation = Vector3.ZERO
 	welcomed = true
+	_reconnect_tries = 0
 	_ready_sent = false
 	if ui != null:
 		ui.set_stage("welcome", 0.7)
@@ -320,9 +354,13 @@ func _state(sid: int, buf: PackedFloat32Array) -> void :
 	c_in += 1
 	recv_msgs += 1
 	recv_bytes += buf.size() * 4
+	# a short packet used to read past the end of the buffer and take the server
+	# down with it
+	if buf.size() < 9:
+		return
 	if role == "server":
-		if sid != multiplayer.get_remote_sender_id():
-			return
+		# the id is the one the transport proves, never one the packet claims
+		sid = multiplayer.get_remote_sender_id()
 		c_relay_in += 1
 		_store(sid, buf)
 		for pid in peers.keys():
@@ -348,8 +386,19 @@ var welcomed: bool = false
 var _wait_t: float = 0.0
 var _slow_told: bool = false
 var _srv_rx: int = 0
+var _slots: Dictionary = {}
+var _slot_free: Array = []
+var _slot_seq: int = 0
+var _reconnect_tries: int = 0
 var _rx_by_peer: Dictionary = {}
 var _fwd_by_peer: Dictionary = {}
+
+func _take_slot() -> int:
+	if not _slot_free.is_empty():
+		_slot_free.sort()
+		return int(_slot_free.pop_front())
+	_slot_seq += 1
+	return _slot_seq
 
 func _store(id: int, buf: PackedFloat32Array) -> void :
 	if role == "server":
@@ -380,6 +429,22 @@ func _link_up() -> bool :
 	return mp != null and mp.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
 
 func _physics_process(delta: float) -> void :
+	if _netwalk and player != null:
+		# dev: a player that actually moves, so a second session has something to see
+		var wt: float = Time.get_ticks_msec() / 1000.0
+		var off: float = float(my_id % 7)
+		player.global_position = Vector3(82.9 + off + sin(wt * 0.6) * 9.0, player.global_position.y, -393.5 + cos(wt * 0.6) * 9.0)
+	if _netpos:
+		_netpos_t += delta
+		if _netpos_t >= 2.0:
+			_netpos_t = 0.0
+			var mine: String = "none" if player == null else "%.2f,%.2f" % [player.global_position.x, player.global_position.z]
+			var others: String = ""
+			for id in actors.keys():
+				var a = actors[id]
+				if a != null:
+					others += " [%d %.2f,%.2f]" % [int(id), a.global_position.x, a.global_position.z]
+			print("NETPOS id=", my_id, " role=", role, " me=", mine, " peers=", actors.size(), others)
 	# the one poll of the tick: reads every packet waiting and runs its RPCs here,
 	# at 60 a second, whether the screen managed 13 frames or 60
 	if not _autopoll and multiplayer.multiplayer_peer != null:

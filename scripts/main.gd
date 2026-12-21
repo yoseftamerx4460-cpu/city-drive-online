@@ -684,6 +684,10 @@ func _ready() -> void :
 			if "--offline" in args:
 				await _frames(20)
 				mode_screen._on_pressed("offline")
+			# dev: presses the online button so a headless client can join a room
+			if "--online" in args:
+				await _frames(20)
+				mode_screen._on_pressed("online")
 			mode = await mode_screen.pick()
 			if mode == "online":
 				# the account step: sign in or create, then the character. Back out of
@@ -692,14 +696,25 @@ func _ready() -> void :
 				var acct_ok: bool = await account_screen.closed
 				if acct_ok:
 					# then the face he plays as; the slug is what the server keeps
-					character_screen.show_now()
-					var face_ok: bool = await character_screen.closed
-					if not face_ok:
-						mode = ""
+					# dev: the account already has a character, skip the picker
+					if "--autochar" in args:
+						pass
+					else:
+						character_screen.show_now()
+						var face_ok: bool = await character_screen.closed
+						if not face_ok:
+							mode = ""
 				else:
 					mode = ""
 		print("MODE picked=", mode)
 		game_active = true
+		# dev: joins the relay the moment the city is up, the way the HUD button
+		# does, so a headless session can be one of the two clients in the room
+		if "--joinnet" in args:
+			await _frames(20)
+			# --join= already dialed at startup: joining again would leave the room
+			var jr: String = "already in" if String(Net.role) != "off" else String(Net.join_default())
+			print("NETAUTO join -> ", jr)
 		places.enter_instant("apartment")
 		player.frozen = true
 		# The black intro is off for now: he asked to go straight from the loading
