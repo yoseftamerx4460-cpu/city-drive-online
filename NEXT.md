@@ -261,3 +261,15 @@ difference. Do not ship the cut without that comparison.
 
 Open: time the `city.visible = false` toggle at the door line in places.gd
 `_process`; if it is the entry hitch, move it to a camera cull mask.
+
+### Two leads closed by measurement (Dec 22, 01:00)
+
+1. Megakit 2048 textures are not the memory hog. Downscaled all sixteen
+   2048x2048 sheets to 1024 and re-imported: rendered A/B at the street camera
+   (`--texshot`, 1600x720) is indistinguishable (mean pixel diff 0.09, p99 1.0,
+   only moving cars differ), and runtime texture memory went 103,805,380 ->
+   101,708,228, i.e. 2.1 MB of 103 MB. Reverted, source restored. The 103 MB is
+   spread across all 212 textures, not concentrated in the big sheets.
+2. The city hide at the door line is not the entry hitch. `--hitchprobe` times
+   `city.visible = false/true` on the real 205-child city subtree: 0.08-0.36 ms
+   per toggle. Whatever he feels walking into a place, it is not that call.

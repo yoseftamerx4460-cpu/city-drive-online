@@ -441,6 +441,9 @@ func _ready() -> void :
 	elif "--drawattrib" in args:
 		await _run_drawattrib()
 		return
+	elif "--hitchprobe" in args:
+		await _run_hitchprobe()
+		return
 	elif "--footcam" in args:
 		await _run_footcam()
 	elif "--budgetprobe" in args:
@@ -4353,6 +4356,28 @@ func _draw_pair() -> Vector2i:
 ## Which system owns the street's draw calls and primitives: park the camera
 ## where the on-foot street frame is taken, then hide one system at a time and
 ## read what the renderer stops submitting.
+func _run_hitchprobe() -> void :
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var hp_t: = 0
+	while not _boot_closed and hp_t < 900:
+		hp_t += 1
+		await get_tree().process_frame
+	for _hp_i in range(30):
+		await get_tree().process_frame
+	print("HITCH nodes=", get_tree().get_node_count(), " city_children=", city.get_child_count())
+	for i in range(5):
+		var t0: = Time.get_ticks_usec()
+		city.visible = false
+		var t1: = Time.get_ticks_usec()
+		await _frames(2)
+		var t2: = Time.get_ticks_usec()
+		city.visible = true
+		var t3: = Time.get_ticks_usec()
+		await _frames(2)
+		print("HITCH off_us=", t1 - t0, " settle_us=", t2 - t1, " on_us=", t3 - t2)
+	get_tree().quit()
+
 func _run_drawattrib() -> void :
 	game_active = true
 	_control_frame = Engine.get_process_frames()
