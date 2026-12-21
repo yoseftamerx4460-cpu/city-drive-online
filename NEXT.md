@@ -231,3 +231,33 @@ The yard costs **+103 draw calls and +92,676 primitives** at that view
 thousand individual boxes and each one is its own draw call. Merging the yard's
 static boxes per material, the way the city surface is merged, would remove
 most of that. Worth doing before this ever ships; not worth doing at 5am.
+
+## Lag and loading pass (Dec 21, night)
+
+Measured on the desktop box, labelled as such. Not phone numbers.
+
+Boot phases (`--boottime`, headless): engine init 1042 ms, first frame 1106,
+world 1394, city 1408 (city+places 1908), properties 206, cars and people 102,
+map 35, screens 424, rooms 64. Total 2954 ms, 8567 nodes. The phone boot was
+56 s on the same code, 19x this box; the gap is flash unpacking of the 148 MB
+package, first-use shader compile and texture upload, none of which exist here.
+
+Frame at spawn (`--perfcheck pos=0,0.1,0 yaw=0`, 640x360 window): 419 draw
+calls, 1060 objects, 819,363 primitives, msaa_3d=1, scaling_3d_scale=1.0,
+texture memory 103.8 MB, vram 162.3 MB.
+
+Draw attribution (`--drawattrib`, base 342 calls / 690,078 prims; the walk was
+cut off by a 100 s timeout at 1 fps, so 415k of 690k is attributed):
+multimesh 61 instances 128,940 prims in 14 draws, places 115,948 in 30, street
+paint M_paint_ 65,378, ground shadows 50,048 in 4, sun shadow pass 34,508 in 25,
+traffic signals 8,912. No single defect left; the rest is city triangle volume.
+
+Textures: 212 files, 511 MB raw, 54 of them >= 1024 px (412 MB raw). Sixteen
+2048x2048 megakit sheets are 268 MB of that. They ARE VRAM compressed on
+Android (import_etc2_astc=true, vram_texture true, compress/mode=2), so the
+phone carries ~104 MB, not 511 MB. Next candidate: 2048 -> 1024 on those
+sixteen, only if a rendered A/B at driving distance in a zoomed crop shows no
+difference. Do not ship the cut without that comparison.
+
+Open: time the `city.visible = false` toggle at the door line in places.gd
+`_process`; if it is the entry hitch, move it to a camera cull mask.
