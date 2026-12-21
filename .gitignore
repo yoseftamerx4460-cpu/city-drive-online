@@ -5,3 +5,5 @@
 build/*.apk
 build/*.apk.idsig
 vendor/*.zip
+build/*.exe
+build/*.zip

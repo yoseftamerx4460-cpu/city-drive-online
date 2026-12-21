@@ -563,6 +563,10 @@ func _ready() -> void :
 		await _run_drawaudit()
 	elif "--marchettishot" in args:
 		await _run_marchettishot()
+		return
+	elif "--marpos" in args:
+		await _run_marpos()
+		return
 	elif "--scrapshot" in args:
 		await _run_scrapshot()
 	elif "--shopshot" in args:
@@ -3457,6 +3461,43 @@ func _run_scrapshot() -> void :
 	print("SCRAPSHOT done")
 	get_tree().quit()
 
+func _run_marpos() -> void :
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var t: = 0
+	while not _boot_closed and t < 900:
+		t += 1
+		await get_tree().process_frame
+	var pl: Dictionary = places.places["marchetti"]
+	var d: Vector3 = pl.get("ext_door", Vector3(310.0, 0.2, 360.0))
+	print("MARPOS door=", d)
+	var vis: int = 0
+	var hid: int = 0
+	var roots: = {}
+	var sizes: = {}
+	for m in places.find_children("*", "MeshInstance3D", true, false):
+		var m3: MeshInstance3D = m as MeshInstance3D
+		if m3.global_position.distance_to(d) > 16.0:
+			continue
+		if m3.is_visible_in_tree():
+			vis += 1
+			var top: Node = m3
+			while top.get_parent() != null and top.get_parent() != places:
+				top = top.get_parent()
+			var k: String = String(top.name)
+			roots[k] = int(roots.get(k, 0)) + 1
+			var ab: AABB = m3.get_aabb()
+			var sz: Vector3 = ab.size
+			var key: String = k
+			sizes[key] = max(float(sizes.get(key, 0.0)), sz.x * sz.y * sz.z)
+		else:
+			hid += 1
+	print("MARPOS visible=", vis, " hidden=", hid)
+	for k2 in roots:
+		print("MARPOS vis_root=", k2, " n=", roots[k2], " maxvol=", sizes[k2])
+	get_tree().quit()
+
+
 func _run_marchettishot() -> void :
 	game_active = true
 	_control_frame = Engine.get_process_frames()
@@ -3465,44 +3506,36 @@ func _run_marchettishot() -> void :
 		await _frames(1)
 		tries += 1
 	player.frozen = true
-	var _cam: Camera3D = null
-	for shot in [[Vector3(299.0, 0.2, 352.0), - 1.44, "mar_street.png"],
-			[Vector3(304.0, 0.2, 360.0), - 1.5708, "mar_door.png"],
-			[Vector3(313.6, 0.2, 360.0), - 1.571, "mar_in.png"],
-			[Vector3(317.5, 0.2, 362.0), - 2.04, "mar_leader.png"],
-			["C", Vector3(319.7, 1.55, 356.6), - 1.35, "mar_office.png"],
-			["C", Vector3(321.8, 1.55, 357.0), 2.60, "mar_o5.png"],
-			["C", Vector3(315.0, 1.6, 348.0), 3.0, "mar_side.png"],
-			["C", Vector3(309.0, 1.6, 358.0), - 1.5708, "mar_o1.png"] ]:
-		var _fn: String = ""
-		if shot[0] is String and shot[0] == "C":
-			if _cam == null:
-				_cam = Camera3D.new()
-				_cam.fov = 70.0
-				_cam.far = 900.0
-				add_child(_cam)
-			_cam.global_position = shot[1] as Vector3
-			_cam.rotation = Vector3(0.0, float(shot[2]), 0.0)
-			_cam.current = true
-			_fn = str(shot[3])
-			await _frames(4)
-			RenderingServer.force_draw(false)
-			get_viewport().get_texture().get_image().save_png("/tmp/shots4/" + _fn)
-			continue
-		var _wp: Vector3 = shot[0] as Vector3
-		var _wy: float = float(shot[1])
-		_fn = str(shot[2])
-		if _cam != null:
-			_cam.current = false
-			player.get_node("Head/Camera3D").current = true if player.has_node("Head/Camera3D") else false
-		player.global_position = _wp
-		player.rotation.y = _wy
-		await _frames(14)
-		player.global_position = _wp
-		player.rotation.y = _wy
-		await _frames(3)
+	player.visible = false
+	var pl: Dictionary = places.places["marchetti"]
+	var d: Vector3 = pl.get("ext_door", Vector3(310.0, 0.2, 360.0))
+	var sc: Camera3D = Camera3D.new()
+	sc.fov = 70.0
+	sc.far = 900.0
+	add_child(sc)
+	if cam != null:
+		cam.current = false
+	# shot list: [camera position, point to look at, file]
+	var shots: = [[d + Vector3(-14.0, 1.4, 0.0), d + Vector3(0.0, 3.0, 0.0), "warm.png"],
+			[d + Vector3(-14.0, 1.4, 0.0), d + Vector3(0.0, 3.0, 0.0), "mar_b_front.png"],
+			[d + Vector3(-10.0, 1.4, -14.0), d + Vector3(3.0, 3.0, -3.0), "mar_c_corner.png"],
+			[d + Vector3(5.0, 1.4, -19.0), d + Vector3(5.0, 2.0, -8.5), "mar_d_south.png"],
+			[d + Vector3(5.0, 1.4, 19.0), d + Vector3(5.0, 2.0, 8.5), "mar_e_north.png"],
+			[d + Vector3(-5.0, 1.5, 0.0), d + Vector3(1.0, 1.4, 0.0), "mar_f_door.png"]]
+	for shot in shots:
+		var p2: Vector3 = shot[0] as Vector3
+		var t2: Vector3 = shot[1] as Vector3
+		var dir2: Vector3 = (t2 - p2)
+		var yaw: float = atan2(-dir2.x, -dir2.z)
+		var pit: float = atan2(dir2.y, Vector2(dir2.x, dir2.z).length())
+		sc.global_position = p2
+		sc.rotation = Vector3(pit, yaw, 0.0)
+		sc.current = true
+		await _frames(6)
+		sc.current = true
+		await _frames(2)
 		RenderingServer.force_draw(false)
-		get_viewport().get_texture().get_image().save_png("/tmp/shots4/" + _fn)
+		get_viewport().get_texture().get_image().save_png("/tmp/shots6/" + str(shot[2]))
 	get_tree().quit()
 
 func _run_shopshot() -> void :

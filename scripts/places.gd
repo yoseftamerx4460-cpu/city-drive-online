@@ -1241,7 +1241,7 @@ func _dress_marchetti(ext: Node3D, zc: float) -> void :
 		_box(ext, Vector3(0.08, 0.16, 0.10), Vector3(79.30, 2.94, zc + side * 1.9), Color(1.0, 0.82, 0.5), false, 1.5)
 	# the door: dark wood with a glass panel, a brass handle, a step
 	_box(ext, Vector3(0.12, 2.30, 1.70), Vector3(79.50, 1.15, zc), Color(0.19, 0.12, 0.07), true)
-	_box(ext, Vector3(0.06, 1.30, 1.05), Vector3(79.43, 1.62, zc), Color(0.95, 0.74, 0.44), false, 0.35)
+	_box(ext, Vector3(0.06, 1.30, 1.05), Vector3(79.43, 1.62, zc), Color(0.90, 0.78, 0.58), false, 0.18)
 	_box(ext, Vector3(0.10, 0.10, 0.10), Vector3(79.40, 1.06, zc - 0.62), gold, false)
 	_box(ext, Vector3(0.9, 0.10, 2.2), Vector3(78.95, 0.05, zc), Color(0.55, 0.53, 0.5), false)
 	_box(ext, Vector3(0.06, 0.03, 1.5), Vector3(79.10, 0.12, zc), Color(0.30, 0.10, 0.10), false)
@@ -1342,7 +1342,8 @@ func _dress_marchetti(ext: Node3D, zc: float) -> void :
 	dl.light_energy = 0.85
 	dl.light_color = Color(1.0, 0.80, 0.52)
 	ext.add_child(dl)
-	_box(ext, Vector3(0.06, 1.30, 1.05), Vector3(79.43, 1.62, zc), Color(0.95, 0.80, 0.55), false, 0.30)
+	# (the door glass is the one panel built with the door above; a second copy
+	# here fought with it in the depth buffer and combed the top edge of the glass)
 	# warm light coming out of the windows onto the clean pavement
 	for side in [-1.0, 1.0]:
 		var wl: = OmniLight3D.new()
