@@ -13,7 +13,7 @@ signal peer_removed(id: int)
 const PROTO: int = 1
 const PORT: int = 27015
 const MAX_CLIENTS: int = 12
-var MAX_PLAYERS: int = 12
+var MAX_PLAYERS: int = 6
 var MAX_MSG_HZ: float = 30.0
 var IDLE_TIMEOUT_MS: int = 30000
 var SEND_HZ: float = 20.0
