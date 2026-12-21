@@ -288,3 +288,30 @@ no sill and no shadow under anything. `_apply_quality` does not strip any of
 this (it only touches msaa, render scale, shadows, fog and camera far), so it is
 the geometry, not the quality preset. Next: give windows a real reveal and a
 sill and give doors a recess, on the kit pieces the near ring uses.
+
+### Facade depth, what the frames actually show (Dec 22, 01:10)
+
+Tried and rejected, both reverted:
+- sill + lintel + jamb bars around every kit window piece: rendered at the same
+  camera the frame was pixel-identical to before (mean diff 0.0) while adding
+  ~3,000 triangles per block. The kit window piece already carries its own frame
+  and sill, so the extra bars land inside it.
+- height-baked contact darkening in `_emit` vertex colours (0.74 at the pavement
+  to 1.0 at 6 m): the wall region of the frame came back identical to 0.1 RGB.
+  Either the wall being looked at is not a kit piece, or the tint it uses is not
+  the one multiplied. Not proven, so not shipped.
+
+What is established: `_apply_quality` on Android runs `low`, which sets the sun's
+`shadow_enabled = false`. So on his phone nothing in the city casts a shadow at
+all, which is why every wall reads as a flat plane. Walls themselves are
+`_mass` boxes carrying a per-district facade PNG (`facade_res1`, `facade_glass`,
+`facade_tower`) with the window pattern painted on, plus `_mass_details` cornice,
+pilasters, a 4.2 m base course and a ledge every second floor. The near-ring kit
+version replaces that with real window and door pieces.
+
+Next, in order of likely payoff:
+1. Find which of the two is on screen at 5 m (kit piece or `_mass` texture) by
+   hiding one and re-rendering the same camera. Do not guess again.
+2. Whichever it is, the depth has to come from something that survives with
+   shadows off: a painted-in AO gradient in the facade texture under each window
+   row, or real reveal geometry placed against the actual wall plane.
