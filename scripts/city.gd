@@ -1752,12 +1752,10 @@ func paint_map(img: Image, tex_size: int) -> void :
 				img.fill_rect(Rect2i(bx2 + bw - blw, bz2, blw, bw), bound)
 			if j + 1 < GRID and district_of(i, j + 1) != d0:
 				img.fill_rect(Rect2i(bx2, bz2 + bw - blw, bw, blw), bound)
-	# the river is the last thing painted. Every cross road runs the full width of
-	# the bake, so painted any earlier the water is chopped into separate blocks
-	# with land showing between them, which reads as a bug, not as a river.
-	img.fill_rect(Rect2i(rx0, 0, maxi(2, rx1 - rx0), tex_size), water)
-	img.fill_rect(Rect2i(rx0, 0, coast, tex_size), wedge)
-	img.fill_rect(Rect2i(rx1 - coast, 0, coast, tex_size), wedge)
+	# There is no river in the world any more (the west strip is a column of real
+	# city blocks since Dec 15), so the map must not paint one. It used to fill a
+	# 150 m blue band down the whole bake, which showed a river that does not exist
+	# and hid the blocks that are actually there.
 
 
 # --- near-ring LOD: kit buildings inside LOD_NEAR, the box version outside ---------

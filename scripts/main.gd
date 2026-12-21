@@ -447,6 +447,9 @@ func _ready() -> void :
 	elif "--loddist" in args:
 		await _run_loddist()
 		return
+	elif "--mapsave" in args:
+		await _run_mapsave()
+		return
 	elif "--footcam" in args:
 		await _run_footcam()
 	elif "--budgetprobe" in args:
@@ -4359,6 +4362,19 @@ func _draw_pair() -> Vector2i:
 ## Which system owns the street's draw calls and primitives: park the camera
 ## where the on-foot street frame is taken, then hide one system at a time and
 ## read what the renderer stops submitting.
+func _run_mapsave() -> void :
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var mt: = 0
+	while not _boot_closed and mt < 900:
+		mt += 1
+		await get_tree().process_frame
+	var img: = Image.create(1024, 1024, false, Image.FORMAT_RGBA8)
+	city.paint_map(img, 1024)
+	img.save_png("/tmp/mapbake.png")
+	print("MAPSAVE saved")
+	get_tree().quit()
+
 func _run_loddist() -> void :
 	get_window().size = Vector2i(1280, 720)
 	get_window().content_scale_size = Vector2i(1280, 720)

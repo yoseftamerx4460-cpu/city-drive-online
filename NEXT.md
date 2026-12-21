@@ -333,3 +333,13 @@ So the street-level fix is the base course, not the window pieces: per-district
 base treatment (shopfront glass and doorways in commercial, darker plinth and
 stone band in old town, tiled shopfronts in residential), with the shading baked
 into it because the Android preset runs with the sun's shadow off.
+
+### Map: the river it painted does not exist (Dec 22, 01:14)
+
+`paint_map` still filled a 150 m blue band down the whole bake plus a wedge on
+each coast, from when the city had a river. The river was removed from the world
+on Dec 15 and the west strip became a real column of blocks, so the map was
+showing water where the player can drive, and hiding the blocks that are there.
+Removed the three fills. Baked the map with the new `--mapsave` probe: 0.00% of
+the texture is now water-toned, and the west column reads as blocks like every
+other column.
