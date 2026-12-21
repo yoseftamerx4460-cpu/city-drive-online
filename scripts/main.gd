@@ -4401,7 +4401,7 @@ func _run_loddist() -> void :
 	cam2.far = 800.0
 	add_child(cam2)
 	cam2.current = true
-	for step in [["sill", 74.0]]:
+	for step in [["near", 74.0], ["mass", 84.0]]:
 		var d: = float(step[1])
 		player.global_position = cen + Vector3(0.0, 0.25, d)
 		cam2.global_position = cen + Vector3(0.0, 1.75, d)

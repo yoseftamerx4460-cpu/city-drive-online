@@ -351,3 +351,21 @@ The legend panel took the whole right column, so on a 1600-wide screen it was a
 (with the two property rows) and draws only that wide. Verified with `--mapshot`
 at 1600x720. The mission card below it still spans the full column; if that reads
 as dead space too, size it to the wrapped text height and its longest line.
+
+### Commercial base course: built, then reverted unproven (Dec 22, 01:20)
+
+Implemented the shopfront band in `_mass` for `facade_com*` buildings: dark kerb
+plinth, glass 0.5 to 3.4 m, frame band above, pilasters per 5 m bay, recessed
+door per bay. Rendered it at the two cameras that show a commercial block
+(74 m, kit showing; 84 m, coarse showing): 1.3% of pixels changed at 84 m and
+nothing at 74 m. That means neither camera is looking at a `_mass` wall: at 74 m
+the kit version covers it and at 84 m the coarse version does. Reverted rather
+than ship a visual change I cannot show.
+
+Where street-level work has to go, therefore: the kit pieces (near ring) and the
+coarse builder in kit.gd (mid ring), not `_mass`. `_mass` only shows on blocks
+that never get a kit or coarse build.
+
+Next run needs one camera flag that stands on the pavement of a commercial block,
+1.6 m eye height, 6 m off the wall, looking along the street, saving before/after
+frames. That is the frame to judge shopfronts on.
