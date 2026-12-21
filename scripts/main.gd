@@ -4401,6 +4401,25 @@ func _run_loddist() -> void :
 		RenderingServer.force_draw(false)
 		get_viewport().get_texture().get_image().save_png("/tmp/loddist/%s.png" % String(step[0]))
 		print("LODDIST ", step[0], " d=", d, " kit_shown=", city.lod_shown.get(grp, false), " calls=", int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), " prims=", int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)))
+	# which version is actually on screen: hide each candidate in turn
+	var kn: Node3D = city.lod_kit.get(grp, null)
+	if kn != null:
+		kn.visible = false
+		await _frames(8)
+		RenderingServer.force_draw(false)
+		get_viewport().get_texture().get_image().save_png("/tmp/loddist/nokit.png")
+		print("LODDIST nokit prims=", int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)))
+		kn.visible = true
+	var cn2: Node3D = city.lod_coarse.get(grp, null)
+	var gn2: Node3D = city.lod_groups.get(grp, null)
+	if cn2 != null:
+		cn2.visible = false
+	if gn2 != null:
+		gn2.visible = false
+	await _frames(8)
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/loddist/nocoarse.png")
+	print("LODDIST nocoarse prims=", int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)))
 	get_tree().quit()
 
 func _run_hitchprobe() -> void :

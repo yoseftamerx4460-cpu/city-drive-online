@@ -315,3 +315,21 @@ Next, in order of likely payoff:
 2. Whichever it is, the depth has to come from something that survives with
    shadows off: a painted-in AO gradient in the facade texture under each window
    row, or real reveal geometry placed against the actual wall plane.
+
+### Where the flat look actually comes from (Dec 22, 01:11)
+
+Three more experiments, all measured at the same camera:
+- hiding the near-ring kit node drops primitives by 41,658 but changes only 1% of
+  pixels: the kit pieces at this camera are mostly not the wall you see.
+- painting soft shadows under every bright frame line into facade_res1,
+  facade_concrete and facade_old2 changed nothing on screen.
+- which leaves the real answer: the wall at eye level is the 4.2 m base course
+  `_mass` lays under every building, and `_mass` hardcodes the same
+  "facade_res1_base" texture for every district. It is plain stone, with the kit
+  openings cut into it. Above 4.2 m the painted facade texture starts, which is
+  why nothing at street level has any detail at all.
+
+So the street-level fix is the base course, not the window pieces: per-district
+base treatment (shopfront glass and doorways in commercial, darker plinth and
+stone band in old town, tiled shopfronts in residential), with the shading baked
+into it because the Android preset runs with the sun's shadow off.
