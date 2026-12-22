@@ -254,10 +254,21 @@ func _wall(st: Array, centre: Vector3, along: Vector3, length: float, floors: in
 			elif f == floors - 1 and roll > 0.6 and piece == ps["plain"]:
 				piece = ps["top"]
 			_emit(st, piece, p, mw, STOREY, yaw)
+			# a sill under every window: without one the windows sit flat in the
+			# wall and read as paint at walking distance
+			if piece == ps["win"]:
+				var sx2: float = mw * 0.74 if absf(along.x) > 0.5 else 0.26
+				var sz2: float = 0.26 if absf(along.x) > 0.5 else mw * 0.74
+				_slab(st, p + outward * 0.09 + Vector3(0.0, 0.72, 0.0), sx2, sz2, 0.12, 1.0, SLOT_TRIM)
 			# residential: a balcony on the street face of every upper floor
 			if district == "res" and front and f > 0 and mw >= 2.0:
 				_slab(st, Vector3(p.x, p.y + 0.10, p.z + 0.55), mw - 0.20, 1.05, 0.16, 1.0, SLOT_TRIM)
 				_slab(st, Vector3(p.x, p.y + 0.58, p.z + 1.02), mw - 0.20, 0.07, 0.85, 1.0, SLOT_TRIM)
+	# a cornice along the roofline: a bare cut top reads as an unfinished box from
+	# the street, and every building here ended flat
+	var cc: Vector3 = centre + outward * 0.11
+	cc.y = centre.y + float(floors) * STOREY - 0.16
+	_slab(st, cc, length if absf(along.x) > 0.5 else 0.34, 0.34 if absf(along.x) > 0.5 else length, 0.36, 1.0, SLOT_TRIM)
 
 ## Build one building. Returns an Array of 4 MeshInstance3D (one per material).
 ## Geometry only, no Node and no material creation: this is the part that is

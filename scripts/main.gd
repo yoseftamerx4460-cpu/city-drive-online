@@ -3621,8 +3621,15 @@ func _run_facadeshot() -> void :
 	add_child(mc)
 	# a fixed camera, so two builds are compared on the same view no matter what
 	# the geometry does to the building's bounds
-	mc.global_position = Vector3( - 455.0, 1.65, - 300.0)
-	mc.look_at(Vector3( - 483.0, 1.6, - 338.0), Vector3.UP)
+	var cy: float = 1.65
+	var ty: float = 1.6
+	for a in OS.get_cmdline_args():
+		if a.begins_with("--camy="):
+			cy = float(a.substr(7))
+		elif a.begins_with("--tgty="):
+			ty = float(a.substr(7))
+	mc.global_position = Vector3( - 455.0, cy, - 300.0)
+	mc.look_at(Vector3( - 483.0, ty, - 338.0), Vector3.UP)
 	mc.current = true
 	await _frames(6)
 	# clear the pavement: a bus parked in front of the bay hides the very detail
