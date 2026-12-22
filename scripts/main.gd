@@ -3476,7 +3476,9 @@ func _run_edgeshot() -> void :
 		await _frames(1)
 	player.frozen = true
 	player.visible = false
-	var e: float = city.half + 8.0
+	_hide_ui_for_shot()
+	var ex: Vector4 = city.edge_extents()
+	var e: float = ex.y + 10.0
 	var sc: Camera3D = Camera3D.new()
 	sc.fov = 70.0
 	sc.far = 2000.0
@@ -3554,6 +3556,15 @@ func _run_marpos() -> void :
 	while not _boot_closed and t < 900:
 		t += 1
 		await get_tree().process_frame
+	var ex2: Vector4 = city.edge_extents()
+	for mm in city.find_children("*", "MeshInstance3D", true, false):
+		var m3: MeshInstance3D = mm as MeshInstance3D
+		var ab: AABB = m3.global_transform * m3.get_aabb()
+		var zend: float = ab.position.z + ab.size.z
+		var x0: float = ab.position.x
+		var x1: float = ab.position.x + ab.size.x
+		if zend > ex2.w + 12.0 and x1 > - 40.0 and x0 < 40.0:
+			print("EDGEDBG hit name=", m3.name, " pos=", ab.position, " size=", ab.size, " vis=", m3.is_visible_in_tree())
 	var pl: Dictionary = places.places["marchetti"]
 	var d: Vector3 = pl.get("ext_door", Vector3(310.0, 0.2, 360.0))
 	print("MARPOS door=", d)
@@ -5176,8 +5187,9 @@ func _run_perfcheck() -> void :
 		if a2.begins_with("yaw="):
 			_myaw = float(a2.substr(4))
 			player.rotation.y = _myaw
+	var mcam: Camera3D = null
 	if _mpos.x < 90000.0:
-		var mcam: = Camera3D.new()
+		mcam = Camera3D.new()
 		mcam.fov = 70.0
 		mcam.far = 700.0
 		add_child(mcam)
@@ -5189,6 +5201,13 @@ func _run_perfcheck() -> void :
 	# measurement is of the same view
 	if cam != null and cam.has_method("snap_now"):
 		cam.snap_now()
+	if _mpos.x < 90000.0:
+		# the chase camera takes the view back on snap_now: the fixed camera has
+		# to be made current again or every measurement is the spawn view
+		if cam != null:
+			cam.current = false
+		if mcam != null:
+			mcam.current = true
 	await _frames(24)
 	var ft_sum: = 0.0
 	var dc_sum: = 0.0

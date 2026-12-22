@@ -328,8 +328,11 @@ func _make_materials() -> void :
 	_mk("paving", "paving", 0.88, 0.0, Color(0.50, 0.49, 0.47))
 	var water: = StandardMaterial3D.new()
 	water.albedo_texture = _tex("water")
-	water.roughness = 0.12
-	water.metallic = 0.55
+	# a mirror sea picks up one long specular band from the sun and reads as a
+	# grey pier running to the horizon; rougher and less metallic reads as water
+	water.albedo_color = Color(0.42, 0.60, 0.72)
+	water.roughness = 0.46
+	water.metallic = 0.12
 	mats["water"] = water
 	var detail: = StandardMaterial3D.new()
 	detail.albedo_color = Color(1, 1, 1)
@@ -432,9 +435,23 @@ func _add_collision(c: Vector3, s: Vector3) -> void :
 	coll.add_child(cs)
 
 
+## The city's outer rectangle: the west column of blocks stands further out than
+## the grid, so the edge follows it. Everything that has to sit on the city's own
+## ground (the slab, the promenade, the waterline) is placed from these.
+func edge_extents() -> Vector4:
+	var west: = road_x( - 1) - ROAD_W * 0.5 - 8.0 - 60.0
+	var xe: = half + 9.0
+	return Vector4(west - 1.0, xe, - xe, xe)
+
 func _ground() -> void :
-	add_box("asphalt", Vector3(0, -0.06, 0), Vector3(total + 900.0, 0.1, total + 900.0), 6.0)
-	_add_collision(Vector3(0, -0.06, 0), Vector3(total + 900.0, 0.1, total + 900.0))
+	# the slab stops at the promenade now: past it is sea, so there is a real drop
+	# at the waterfront instead of asphalt running out into the sky
+	var ex: = edge_extents()
+	var cxm: float = (ex.x + ex.y) * 0.5
+	var czm: float = (ex.z + ex.w) * 0.5
+	var sz: = Vector3(ex.y - ex.x + 20.0, 0.1, ex.w - ex.z + 20.0)
+	add_box("asphalt", Vector3(cxm, -0.06, czm), sz, 6.0)
+	_add_collision(Vector3(cxm, -0.06, czm), sz)
 
 func _west_edge() -> void :
 	# No water any more: the west strip becomes a real column of city blocks,
@@ -457,65 +474,70 @@ func _west_edge() -> void :
 ## carrying the collision, scrub and a treeline beyond it, and a ridge on the
 ## horizon, so the limit is something you can see instead of an invisible wall.
 func _city_edge() -> void :
-	# the west column of blocks stands out past the grid, so the ring follows it
-	# instead of cutting through it
-	var west: = road_x( - 1) - ROAD_W * 0.5 - 8.0 - 60.0
-	var xs: = west - 1.0
-	var xe: = half + 9.0
-	var zs: = - xe
-	var ze: = xe
-	var scrub: = Color(0.50, 0.46, 0.33)
-	var bar: = Color(0.52, 0.52, 0.54)
-	var rail: = Color(0.66, 0.66, 0.68)
-	var cap: = Color(0.74, 0.73, 0.70)
-	var lines: = [[Vector3(0.0, 0.0, ze), xe - xs, false], [Vector3(0.0, 0.0, zs), xe - xs, false], 
-		[Vector3(xe, 0.0, 0.0), ze - zs, true], [Vector3(xs, 0.0, 0.0), ze - zs, true]]
+	# The city ends at water on all four sides. He asked for sea rather than a
+	# wall, so there is no concrete barrier anywhere: the last road runs along a
+	# promenade, the promenade ends at a stone sea wall with a railing on it, and
+	# past that the sea runs to the horizon. The railing carries the collision, so
+	# a car stops at the shore because of something it can see. Nothing here
+	# depends on shadows, so it holds up on the low preset.
+	var ex: = edge_extents()
+	var xs: float = ex.x
+	var xe: float = ex.y
+	var zs: float = ex.z
+	var ze: float = ex.w
+	var walk_w: = 10.0
+	var sea_y: = - 1.20
+	var prom: = Color(0.68, 0.65, 0.58)
+	var stone: = Color(0.50, 0.48, 0.44)
+	var rail_c: = Color(0.28, 0.30, 0.32)
+	# the flag says "this run is long in X": the north and south edges run along X,
+	# the east and west edges run along Z. Getting it the other way round built a
+	# promenade 1.3 km long sticking out into the sea like a pier.
+	var lines: = [[Vector3(0.0, 0.0, ze), xe - xs, true, 1.0], [Vector3(0.0, 0.0, zs), xe - xs, true, - 1.0], 
+		[Vector3(xe, 0.0, 0.0), ze - zs, false, 1.0], [Vector3(xs, 0.0, 0.0), ze - zs, false, - 1.0]]
 	for ln in lines:
 		var c: Vector3 = ln[0]
 		var len2: float = float(ln[1])
 		var ns: bool = bool(ln[2])
-		var sz: Vector3 = Vector3(0.60, 1.00, len2) if ns else Vector3(len2, 1.00, 0.60)
-		add_box("metal", c + Vector3(0, 0.50, 0), sz, 1.0, true, bar)
-		_add_collision(c + Vector3(0, 0.50, 0), sz)
-		add_box("metal", c + Vector3(0, 1.06, 0), Vector3(sz.x + 0.18, 0.14, sz.z + 0.18), 1.0, true, cap)
-		add_box("metal", c + Vector3(0, 1.30, 0), Vector3(0.18, 0.18, len2) if ns else Vector3(len2, 0.18, 0.18), 1.0, true, rail)
+		var out: float = float(ln[3])
+		# the promenade: paving from the last road out to the waterline
+		var pc: Vector3 = Vector3(c.x, 0.12, c.z + out * walk_w * 0.5) if ns else Vector3(c.x + out * walk_w * 0.5, 0.12, c.z)
+		var psz: Vector3 = Vector3(len2, 0.24, walk_w) if ns else Vector3(walk_w, 0.24, len2)
+		add_box("sidewalk", pc, psz, 1.6, true, prom)
+		_add_collision(pc, psz)
+		# the sea wall: the stone face from the promenade down to the water
+		var wc: Vector3 = Vector3(c.x, (0.24 + sea_y) * 0.5, c.z + out * walk_w) if ns else Vector3(c.x + out * walk_w, (0.24 + sea_y) * 0.5, c.z)
+		var wsz: Vector3 = Vector3(len2 + 1.0, 0.24 - sea_y, 0.70) if ns else Vector3(0.70, 0.24 - sea_y, len2 + 1.0)
+		add_box("metal", wc, wsz, 1.0, true, stone)
+		_add_collision(wc, wsz)
+		# the railing on the wall: posts and two rails, and the collision that
+		# actually stops a car at the shore
+		var rl: Vector3 = Vector3(c.x, 0.0, c.z + out * walk_w) if ns else Vector3(c.x + out * walk_w, 0.0, c.z)
+		var rcol: Vector3 = Vector3(len2, 1.10, 0.30) if ns else Vector3(0.30, 1.10, len2)
+		_add_collision(rl + Vector3(0, 0.24 + 0.55, 0), rcol)
+		for ry in [0.62, 1.06]:
+			var rr: Vector3 = Vector3(len2, 0.08, 0.08) if ns else Vector3(0.08, 0.08, len2)
+			add_box("metal", rl + Vector3(0, 0.24 + float(ry), 0), rr, 1.0, true, rail_c)
 		var t2: = - len2 * 0.5
 		while t2 <= len2 * 0.5:
-			var pp: Vector3 = Vector3(c.x + t2, 1.00, c.z) if ns else Vector3(c.x, 1.00, c.z + t2)
-			add_box("metal", pp, Vector3(0.22, 0.80, 0.22), 1.0, true, rail)
-			t2 += 24.0
-		var vs: Vector3 = Vector3(7.6, 0.05, len2) if ns else Vector3(len2, 0.05, 7.6)
-		var inward: float = - 4.0 if (c.x > 0.0 or c.z > 0.0) else 4.0
-		var vc: Vector3 = Vector3(c.x + inward, 0.045, c.z) if ns else Vector3(c.x, 0.045, c.z + inward)
-		add_box("sidewalk", vc, vs, 2.0, true, Color(0.58, 0.55, 0.48))
-	# beyond the parapet: scrub instead of city asphalt, out to the horizon
-	var far2: = 900.0
-	add_box("grass", Vector3(xe + far2 * 0.5, 0.012, 0), Vector3(far2, 0.04, 2.0 * (xe + far2)), 7.0, true, scrub)
-	add_box("grass", Vector3(xs - far2 * 0.5, 0.018, 0), Vector3(far2, 0.04, 2.0 * (xe + far2)), 7.0, true, scrub)
-	add_box("grass", Vector3((xs + xe) * 0.5, 0.024, ze + far2 * 0.5), Vector3(xe - xs + 2.0 * far2, 0.04, far2), 7.0, true, scrub)
-	add_box("grass", Vector3((xs + xe) * 0.5, 0.030, zs - far2 * 0.5), Vector3(xe - xs + 2.0 * far2, 0.04, far2), 7.0, true, scrub)
-	# a treeline just past the parapet, so the city is surrounded by something
-	var spots: Array = []
-	var walk: = xs
-	while walk <= xe:
-		spots.append(Vector3(walk + rng.randf_range( - 3.0, 3.0), 0.12, ze + rng.randf_range(6.0, 34.0)))
-		spots.append(Vector3(walk + rng.randf_range( - 3.0, 3.0), 0.12, zs - rng.randf_range(6.0, 34.0)))
-		walk += 11.0
-	walk = zs
-	while walk <= ze:
-		spots.append(Vector3(xe + rng.randf_range(6.0, 34.0), 0.12, walk + rng.randf_range( - 3.0, 3.0)))
-		spots.append(Vector3(xs - rng.randf_range(6.0, 34.0), 0.12, walk + rng.randf_range( - 3.0, 3.0)))
-		walk += 11.0
-	_tree_multimesh(_gen_tree(6.6, 3.3, Color(0.14, 0.30, 0.11), Color(0.19, 0.37, 0.14)), spots, 1.0)
-	# the horizon: low ridges far out, so the edge of the world has a shape on it
-	var cxm: = (xs + xe) * 0.5
-	var czm: = 0.0
-	for k in range(12):
-		var ang: = TAU * float(k) / 12.0
-		var r: = 1120.0 + 140.0 * float(k % 3)
-		var hgt: = 78.0 + 30.0 * float(k % 4)
-		var p: = Vector3(cxm + cos(ang) * r, 0.0, czm + sin(ang) * r)
-		add_box("grass", p + Vector3(0, hgt * 0.5, 0), Vector3(620.0, hgt, 480.0), 60.0, true, Color(0.24, 0.29, 0.25))
+			var pp: Vector3 = Vector3(c.x + t2, 0.24 + 0.55, rl.z) if ns else Vector3(rl.x, 0.24 + 0.55, c.z + t2)
+			add_box("metal", pp, Vector3(0.12, 1.10, 0.12), 1.0, true, rail_c)
+			t2 += 3.0
+	# the sea: four slabs running out from the waterline to the horizon
+	var sea: = 2600.0
+	add_box("water", Vector3(xe + walk_w + sea * 0.5, sea_y, 0.0), Vector3(sea, 0.1, 2.0 * (xe + walk_w + sea)), 30.0, true)
+	add_box("water", Vector3(xs - walk_w - sea * 0.5, sea_y, 0.0), Vector3(sea, 0.1, 2.0 * (xe + walk_w + sea)), 30.0, true)
+	add_box("water", Vector3((xs + xe) * 0.5, sea_y, ze + walk_w + sea * 0.5), Vector3(xe - xs + 2.0 * (walk_w + sea), 0.1, sea), 30.0, true)
+	add_box("water", Vector3((xs + xe) * 0.5, sea_y, zs - walk_w - sea * 0.5), Vector3(xe - xs + 2.0 * (walk_w + sea), 0.1, sea), 30.0, true)
+	# a few mooring posts and bollards along the promenade so it is a waterfront
+	# and not a car park with a view
+	var walk: = xs + 6.0
+	while walk <= xe - 6.0:
+		for side in [ze + walk_w - 1.2, zs - walk_w + 1.2]:
+			add_box("metal", Vector3(walk, 0.62, side), Vector3(0.26, 0.76, 0.26), 1.0, true, Color(0.24, 0.26, 0.28))
+		for side in [xe + walk_w - 1.2, xs - walk_w + 1.2]:
+			add_box("metal", Vector3(side, 0.62, walk), Vector3(0.26, 0.76, 0.26), 1.0, true, Color(0.24, 0.26, 0.28))
+		walk += 18.0
 
 func _roads() -> void :
 	for k in range(GRID + 1):

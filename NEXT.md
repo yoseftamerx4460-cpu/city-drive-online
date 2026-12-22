@@ -1,5 +1,31 @@
 # Next pass
 
+## City edge: the sea (Dec 22, 02:28)
+
+He rejected the concrete parapet: the city ends at water on all four sides.
+
+- The last road runs along a paved promenade (10 m deep), with bollards on it.
+- The promenade ends at a stone sea wall, and a metal railing with posts runs the
+  whole way round on top of it. The railing carries the collision, so a car stops
+  at the shore because of something it can see, not an invisible plane.
+- Past the wall the sea runs out 2.6 km to the horizon. The water material was
+  metallic 0.55 / roughness 0.12 and threw a long specular band that read as a
+  grey pier to the horizon; it is now roughness 0.46 / metallic 0.12, so it reads
+  as water.
+- The ground slab was shrunk to end at the waterline (it used to run 450 m past
+  the last road and end in the sky), so there is a real 1.4 m drop to the water.
+- Trap found and fixed: the promenade runs are long-in-X on the north and south
+  and long-in-Z on the east and west; the flag was inverted and built a 1.3 km
+  pier out into the sea, which showed in the first frame as a grey strip running
+  to the horizon.
+
+Shot flag `--edgeshot` (HUD hidden), frames in /tmp/shots8/.
+
+Still open: no sign or anything telling the player they have reached the edge of
+the city, and no way out (a highway or a bridge) if he ever wants one.
+
+# Next pass
+
 ## City edge (Dec 22, 02:20)
 
 The city used to stop dead: the ground slab ran on 450 m past the last road and
