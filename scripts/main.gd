@@ -3673,12 +3673,10 @@ func _run_facadeshot() -> void :
 			if w5.environment != null:
 				w5.environment.fog_enabled = false
 				w5.environment.glow_enabled = false
-		if city.coarse_mat != null:
-			city.coarse_mat.albedo_texture = null
-			city.coarse_mat.vertex_color_use_as_albedo = false
-			city.coarse_mat.albedo_color = Color(1, 0, 1)
-			city.coarse_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		print("SLOTPAINT brick=red trim=green glass=blue roof=yellow coarse=magenta")
+		print("SLOTPAINT brick=red trim=green glass=blue roof=yellow (the coarse stand-in shares the brick material, so it is red too: read the kit's own visibility below, not the colour alone)")
+		for k8 in city.lod_kit.keys():
+			var kn8: Node3D = city.lod_kit[k8]
+			print("SLOTPAINT kit ", k8, " visible=", kn8.visible, " shown=", city.lod_shown.get(k8, false), " children=", kn8.get_child_count())
 	await _frames(6)
 	# clear the pavement: a bus parked in front of the bay hides the very detail
 	# the frame is meant to show

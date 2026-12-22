@@ -142,6 +142,16 @@ func _shopfront(st: Array, p: Vector3, mw: float, door: bool) -> void:
 		var pane: float = maxf(0.6, (mw - 1.60) * 0.5)
 		_slab(st, Vector3(p.x - 0.70 - pane * 0.5, (yb + yt) * 0.5, z), pane, 0.06, yt - yb, 2.0, SLOT_GLASS)
 		_slab(st, Vector3(p.x + 0.70 + pane * 0.5, (yb + yt) * 0.5, z), pane, 0.06, yt - yb, 2.0, SLOT_GLASS)
+	# mullions and a transom: a shop window is a frame with panes in it, and a
+	# single unbroken sheet of glass the width of the bay reads as a dark hole at
+	# walking distance. Bars every 1.1 m, and one across at door-head height.
+	var bars: int = int(floor((mw - 0.5) / 1.1))
+	for bi in range(bars + 1):
+		var bx: float = p.x - (mw - 0.9) * 0.5 + float(bi) * ((mw - 0.9) / float(maxi(bars, 1)))
+		if door and absf(bx - p.x) < 0.75:
+			continue
+		_slab(st, Vector3(bx, (yb + yt) * 0.5, p.z + 0.355), 0.07, 0.10, yt - yb, 1.0, SLOT_TRIM)
+	_slab(st, Vector3(p.x, yb + 2.05, p.z + 0.355), mw - 0.20, 0.10, 0.07, 1.0, SLOT_TRIM)
 	# dark backing behind the glass, so the ground floor reads as an interior
 	# instead of a window onto the sky (main, 6 Dec: hollow at street level)
 	_slab(st, Vector3(p.x, (yb + yt) * 0.5, z - 0.10), mw - 0.20, 0.04, yt - yb, 1.0, SLOT_ROOF)
