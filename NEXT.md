@@ -1,5 +1,31 @@
 # Next pass
 
+## Facades (Dec 22, 03:18)
+
+**Verified and pushed (33db764):** the shopfront bay keeps its wall. Before that,
+every building was open at street level: you could see the next street, the trees
+and the horizon straight through the ground floor, held up by columns. Before and
+after frames are in /tmp/facade/before.png and after.png, same fixed camera.
+
+Still to do at street level, in order:
+1. The shop windows are wall-coloured, not glass. `_shopfront` draws glass at
+   0.03 m out from the wall face, which the wall piece buries; the offsets need to
+   clear it (the trims too). Not yet verified.
+2. No doors. `_shopfront` has a door bay with jambs but no leaf, and the kit's
+   residential door piece only lands on the +z wall.
+3. Then plinth/cornice and window sills.
+
+**Instrument:** `--facadeshot` puts the camera at a fixed point (-480, 1.65, -292)
+looking at (-480, 2.0, -338), hides the HUD and the diag, and saves
+/tmp/facade/shot.png. Compare two builds on that same frame, never on a moving
+camera - the camera used to follow the building's bounds, so the view changed
+whenever the geometry did and I compared two different pictures twice.
+
+**Trap:** the render process hangs after saving and is killed by `timeout`. With
+`timeout 40` the image is often NOT written and the previous file is copied, which
+looks like "identical". Always give it 60 s and check the file's mtime/size.
+
+
 ## Frames and loading: what is measured, and how (Dec 22, 02:56)
 
 Read this before touching frames or load again.
