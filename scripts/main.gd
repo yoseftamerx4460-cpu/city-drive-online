@@ -447,6 +447,10 @@ func _ready() -> void :
 	elif "--hudtree" in args:
 		await _run_hudtree()
 		return
+	elif "--perfpanel" in args:
+		game_active = true
+		await _run_perfpanel()
+		return
 	elif "--perfcheck" in args:
 		await _run_perfcheck()
 	elif "--stallprobe" in args:
@@ -4210,6 +4214,7 @@ var shop_cars: Array = []          # display cars in the showroom: id, name, pri
 var _shop_near: int = -1
 
 var _quality: = "high"
+var perfpanel: Node = null
 var _look_ui: CanvasLayer
 
 func _apply_quality() -> void :
@@ -5575,6 +5580,29 @@ func _hide_ui_for_shot() -> void :
 		(pad as CanvasLayer).set_process(false)
 		(pad as CanvasLayer).visible = false
 
+
+func _run_perfpanel() -> void :
+	var t: = 0
+	while not _boot_closed and t < 1200:
+		t += 1
+		await _frames(1)
+	perfpanel = preload("res://scripts/perfpanel.gd").new()
+	perfpanel.main = self
+	add_child(perfpanel)
+	perfpanel.open()
+	var want: String = ""
+	for a in OS.get_cmdline_args():
+		if a.begins_with("--perfrows="):
+			want = a.substr(11)
+	if want != "":
+		get_window().size = Vector2i(640, 360)
+		if hud != null:
+			hud.visible = false
+		player.global_position = Vector3( - 455.0, 0.3, - 300.0)
+		await _frames(30)
+		await perfpanel.measure(want.split(","), 12)
+		print("MATRIX done")
+		get_tree().quit()
 
 func _run_perfcheck() -> void :
 	game_active = true
