@@ -3631,6 +3631,26 @@ func _run_facadeshot() -> void :
 		var mi: = mm as MultiMeshInstance3D
 		if mi.global_position.distance_to(mc.global_position) < 90.0:
 			mi.visible = false
+	for mn in find_children("*", "MeshInstance3D", true, false):
+		var m2: = mn as MeshInstance3D
+		if m2.mesh == null or m2.mesh.resource_path == "":
+			continue
+		if m2.global_position.distance_to(mc.global_position) < 45.0:
+			m2.visible = false
+	await _frames(3)
+	# clear the pavement: a bus parked in front of the bay hides the very detail
+	# the frame is meant to show
+	for mm in find_children("*", "MultiMeshInstance3D", true, false):
+		var mi: = mm as MultiMeshInstance3D
+		if mi.global_position.distance_to(mc.global_position) < 90.0:
+			mi.visible = false
+	# the parked bus that blocks the bay is a model node, not a multimesh
+	for mn in find_children("*", "MeshInstance3D", true, false):
+		var m2: = mn as MeshInstance3D
+		if m2.mesh == null or m2.mesh.resource_path == "":
+			continue
+		if m2.global_position.distance_to(mc.global_position) < 45.0:
+			m2.visible = false
 	await _frames(3)
 	mc.current = true
 	await _frames(2)
