@@ -1579,6 +1579,7 @@ func _parked_cars() -> void :
 			ent["idx"] = k
 		var mmi: = MultiMeshInstance3D.new()
 		mmi.multimesh = mm
+		Perfwatch.mark("mm_parked " + String(rkey) + " n=" + str(arr.size()))
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mmi.visibility_range_end = VIS_PARKED
 		mmi.visibility_range_end_margin = 25.0
@@ -1863,8 +1864,10 @@ func _process(_dt: float) -> void :
 		var d: = Vector2(cen.x - p.x, cen.z - p.z).length()
 		var shown: bool = lod_shown.get(grp, false)
 		if not shown and d < LOD_NEAR:
+			Perfwatch.mark("lod_request " + String(grp))
 			_kit_request(grp)
 		elif shown and d > LOD_FAR:
+			Perfwatch.mark("lod_off " + String(grp))
 			lod_shown[grp] = false
 			# the coarse kit version carries the window rows, the shopfronts, the
 			# cornice and the parapet in its vertex colours, so it is what stands in
@@ -1922,6 +1925,7 @@ func build_coarse_far() -> void :
 			cn.add_child(mi)
 		lod_coarse[grp] = cn
 		(lod_groups[grp] as Node3D).visible = false
+		Perfwatch.mark("coarse_built " + String(grp))
 	print("COARSE groups=", lod_coarse.size(), " ms=", Time.get_ticks_msec() - t0)
 
 func _kit_request(grp: String) -> void :
@@ -1990,6 +1994,7 @@ func _pump_kit_inner() -> void :
 				(lod_coarse[grp] as Node3D).visible = false
 			if lod_kit.get(grp) != null:
 				(lod_kit[grp] as Node3D).visible = true
+			Perfwatch.mark("kit_built " + String(grp))
 			return
 	if serial_kit:
 		for grp_s in lod_queue.keys():

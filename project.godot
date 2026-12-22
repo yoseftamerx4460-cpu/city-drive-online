@@ -17,6 +17,8 @@ config/icon="res://assets/icon/icon.png"
 
 [autoload]
 
+Perfwatch="*res://scripts/perfwatch.gd"
+
 Locale="*res://scripts/locale.gd"
 Pad="*res://scripts/pad.gd"
 Stats="*res://scripts/stats.gd"

@@ -43,6 +43,7 @@ func _build() -> void :
 		mm.mesh = Blob.band(0.0 if b == 0 else BANDS[b - 1], BANDS[b], ALPHAS[b], SEGS)
 		mm.instance_count = _slots
 		mm.visible_instance_count = _slots
+		Perfwatch.mark("mm_shadow band=" + str(b) + " n=" + str(_slots))
 		var mi: = MultiMeshInstance3D.new()
 		mi.name = "ShadowBand%d" % b
 		mi.multimesh = mm
