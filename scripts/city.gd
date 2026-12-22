@@ -1910,21 +1910,12 @@ func build_coarse_far() -> void :
 			var m: Mesh = meshes[0] if meshes.size() > 0 else null
 			if m == null:
 				continue
-			var arr: = m.surface_get_arrays(0)
-			var vv: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-			var nn: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
-			var uu: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
-			var cc: PackedColorArray = arr[Mesh.ARRAY_COLOR]
-			var ii: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+			# append_from copies the surface in engine code; the old per-vertex
+			# loop did the same work in GDScript and cost 372 ms of the load
 			var pos: Vector3 = sp["c"]
-			for k in ii:
-				tool.set_normal(nn[k])
-				tool.set_uv(uu[k])
-				tool.set_color(cc[k])
-				tool.add_vertex(vv[k] + pos)
+			tool.append_from(m, 0, Transform3D(Basis(), pos))
 			built += 1
 		if built > 0:
-			tool.index()
 			var mi: = MeshInstance3D.new()
 			mi.mesh = tool.commit()
 			mi.material_override = kit_src.mats[0]
