@@ -5090,7 +5090,13 @@ func _run_perfcheck() -> void :
 	while not _boot_closed and tries < 1200:
 		await _frames(1)
 		tries += 1
+	# without a `--` separator every flag lands in get_cmdline_args, not the user
+	# args: read both or pos=/yaw= silently do nothing and every measurement is
+	# of the spawn view
 	var args2: = OS.get_cmdline_user_args()
+	for a0 in OS.get_cmdline_args():
+		if not (a0.begins_with("--") or a0.begins_with("-")):
+			args2.append(a0)
 	if "noaa" in args2:
 		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 	if "noshadow" in args2:
@@ -5261,6 +5267,10 @@ func _run_perfcheck() -> void :
 		# the chase camera takes the view back on snap_now: the fixed camera has
 		# to be made current again or every measurement is the spawn view
 		if cam != null:
+			# the chase camera re-asserts itself in _process every frame, so it has
+			# to stop processing or the fixed camera never renders
+			cam.set_process(false)
+			cam.set_physics_process(false)
 			cam.current = false
 		if mcam != null:
 			mcam.current = true
