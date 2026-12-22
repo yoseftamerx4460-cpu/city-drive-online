@@ -3487,6 +3487,14 @@ func _run_houndsshot() -> void :
 			[d + Vector3(-19.0, 1.5, 6.0), d + Vector3(1.0, 2.4, -2.0), "hd_wide.png"],
 			[d + Vector3(-11.0, 1.5, -6.0), d + Vector3(1.5, 2.2, -5.6), "hd_lift.png"],
 			[d + Vector3(-8.0, 1.5, 3.0), d + Vector3(1.0, 2.2, 4.5), "hd_names.png"]]
+	var rm: Node3D = null
+	if places.rooms.has("hounds"):
+		rm = places.rooms["hounds"] as Node3D
+	if rm != null:
+		var gt: Transform3D = rm.global_transform
+		shots.append([gt * Vector3(-1.0, 1.65, 4.3), gt * Vector3(3.6, 1.20, 2.0), "hd_in_counter.png"])
+		shots.append([gt * Vector3(1.2, 1.65, 4.2), gt * Vector3(4.9, 1.30, -1.4), "hd_in_jukebox.png"])
+		shots.append([gt * Vector3(-4.6, 1.70, 3.6), gt * Vector3(2.0, 1.20, 1.0), "hd_in_wide.png"])
 	for shot in shots:
 		var p2: Vector3 = shot[0] as Vector3
 		var t2: Vector3 = shot[1] as Vector3

@@ -2537,6 +2537,69 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 				_pendant(r, Vector3(px5, ROOM_H - 0.7, 1.0), 2.4)
 			_pendant(r, Vector3(3.6, ROOM_H - 0.7, -3.3), 2.2)
 			_pendant(r, Vector3(-4.4, ROOM_H - 0.7, -4.0), 1.6)
+	if String(id) == "hounds":
+		_dress_hounds_room(r)
+
+## The Hounds' front of house: the café that watches the garage. It is the same
+## room as the workshop for now (there is no upper floor), so the counter, the
+## chairs, the television and the jukebox stand at the door end of the room and
+## the lift and the shelves keep the back.
+func _dress_hounds_room(r: Node3D) -> void :
+	var red: = Color(0.52, 0.10, 0.11)
+	var cream: = Color(0.90, 0.88, 0.82)
+	var dark: = Color(0.09, 0.09, 0.10)
+	var wood: = Color(0.20, 0.14, 0.11)
+	# the counter along the right wall, its working side behind it, and the
+	# cupboard behind that with a red band across the top
+	_tbox(r, Vector3(0.60, 0.94, 3.10), Vector3(3.30, 0.47, 2.10), "shopfront", 0.6, wood)
+	_box(r, Vector3(0.66, 0.07, 3.16), Vector3(3.30, 0.98, 2.10), Color(0.36, 0.37, 0.39), false)
+	_box(r, Vector3(0.10, 0.10, 3.00), Vector3(3.02, 0.78, 2.10), red, false)
+	for cz3 in [1.10, 2.10, 3.10]:
+		_box(r, Vector3(0.05, 0.60, 0.62), Vector3(3.60, 0.48, cz3), wood.darkened(0.25), false)
+	_box(r, Vector3(0.52, 1.90, 2.60), Vector3(4.62, 0.95, 2.10), Color(0.16, 0.12, 0.10), true)
+	_box(r, Vector3(0.56, 0.14, 2.66), Vector3(4.60, 1.92, 2.10), red, false)
+	for dz2 in [1.44, 2.76]:
+		_box(r, Vector3(0.05, 1.60, 1.16), Vector3(4.34, 0.95, dz2), Color(0.22, 0.16, 0.13), false)
+		_box(r, Vector3(0.06, 0.06, 0.16), Vector3(4.30, 0.95, dz2 + 0.44), Color(0.72, 0.62, 0.30), false)
+	# the television on the right wall, on and showing a race, with a shelf under
+	_box(r, Vector3(0.10, 0.80, 1.34), Vector3(5.80, 2.24, 0.10), dark, false)
+	_box(r, Vector3(0.05, 0.66, 1.18), Vector3(5.74, 2.24, 0.10), Color(0.55, 0.72, 0.82), false, 0.55)
+	_box(r, Vector3(0.05, 0.10, 1.18), Vector3(5.72, 2.44, 0.10), Color(0.30, 0.44, 0.52), false, 0.4)
+	_box(r, Vector3(0.30, 0.06, 1.60), Vector3(5.70, 1.76, 0.10), Color(0.30, 0.30, 0.32), false)
+	for bx2 in [-0.45, 0.10, 0.62]:
+		_box(r, Vector3(0.22, 0.26, 0.18), Vector3(5.70, 1.92, 0.10 + bx2), Color(0.42, 0.36, 0.28), false)
+	# the jukebox: red body, a lit arch, a speaker grille, and it is the only thing
+	# in the room that glows other than the television
+	_box(r, Vector3(0.72, 1.26, 0.58), Vector3(4.75, 0.63, -1.55), red, true)
+	_box(r, Vector3(0.62, 0.34, 0.50), Vector3(4.72, 1.06, -1.55), Color(1.0, 0.78, 0.40), false, 0.7)
+	_box(r, Vector3(0.60, 0.44, 0.46), Vector3(4.72, 0.56, -1.55), Color(0.12, 0.11, 0.12), false)
+	for gy in range(4):
+		_box(r, Vector3(0.04, 0.05, 0.42), Vector3(4.44, 0.36 + 0.10 * float(gy), -1.55), Color(0.44, 0.42, 0.40), false)
+	_box(r, Vector3(0.66, 0.08, 0.54), Vector3(4.75, 1.30, -1.55), dark, false)
+	# a table and three chairs, low, mismatched, close to the counter
+	_box(r, Vector3(0.94, 0.06, 0.94), Vector3(1.85, 0.74, 3.30), Color(0.28, 0.22, 0.17), false)
+	_box(r, Vector3(0.10, 0.72, 0.10), Vector3(1.85, 0.36, 3.30), dark, false)
+	_box(r, Vector3(0.60, 0.04, 0.60), Vector3(1.85, 0.05, 3.30), dark, false)
+	for ch in [[Vector3(1.35, 0.0, 2.62), 0.0], [Vector3(2.45, 0.0, 2.62), 0.0], [Vector3(1.85, 0.0, 3.98), 0.0]]:
+		var cp3: Vector3 = ch[0]
+		_box(r, Vector3(0.46, 0.06, 0.46), Vector3(cp3.x, 0.44, cp3.z), Color(0.26, 0.20, 0.16), false)
+		_box(r, Vector3(0.46, 0.52, 0.06), Vector3(cp3.x, 0.70, cp3.z - 0.20), Color(0.26, 0.20, 0.16), false)
+		for lx3 in [-0.18, 0.18]:
+			_box(r, Vector3(0.05, 0.44, 0.05), Vector3(cp3.x + lx3, 0.22, cp3.z - 0.18), dark, false)
+			_box(r, Vector3(0.05, 0.44, 0.05), Vector3(cp3.x + lx3, 0.22, cp3.z + 0.18), dark, false)
+	# the wall of names again, inside, in the same red and cream
+	_box(r, Vector3(0.05, 1.10, 1.70), Vector3(5.84, 2.10, -3.10), dark, false)
+	for i in range(5):
+		_box(r, Vector3(0.04, 0.05, 1.10 - 0.12 * float(i % 3)), Vector3(5.80, 2.44 - 0.18 * float(i), -3.20), cream, false)
+		_box(r, Vector3(0.04, 0.05, 0.16), Vector3(5.80, 2.44 - 0.18 * float(i), -2.44), red, false)
+	_pendant(r, Vector3(3.10, ROOM_H - 0.75, 2.10), 2.2)
+	_pendant(r, Vector3(1.85, ROOM_H - 0.85, 3.30), 1.8)
+	var cl: = OmniLight3D.new()
+	cl.position = Vector3(4.70, 1.35, -1.55)
+	cl.omni_range = 4.0
+	cl.light_energy = 0.8
+	cl.light_color = Color(1.0, 0.72, 0.36)
+	r.add_child(cl)
 
 func _build_yard(c: Vector3, col: Color, key: String, id: String) -> void :
 	# everything the yard builds hangs off one node, so the counting room can put

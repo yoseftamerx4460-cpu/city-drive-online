@@ -39,8 +39,10 @@ Open on it:
 2. The lot faces a street, so it is a corner garage and not the narrow alley
    behind the commercial street the design asks for. Needs a lot behind the row
    whose only frontage is an alley, or a wall built across the street mouth.
-3. The café above the garage (counter, chairs, TV, jukebox) is not built; the
-   interior is the garage room only.
+3. The café is built at the door end of the same room (counter with a red band,
+   cupboard behind it, three chairs and a table, TV on the wall, jukebox, the
+   names board again inside). There is still no upper floor: the room is one
+   storey, so the café sits beside the workshop, not above it.
 4. Door is the generic 1.5 m leaf inside the shutter frame. A real garage-wide
    opening needs the facade hole widened for this place.
 
