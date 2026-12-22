@@ -134,7 +134,9 @@ func _shopfront(st: Array, p: Vector3, mw: float, door: bool) -> void:
 	# left the wall untouched, so the quad was either back facing or buried in the
 	# wall piece. A thin box in the same slot is drawn from either side and cannot
 	# be culled, and the shop windows now read as windows.
-	_slab(st, Vector3(p.x, (yb + yt) * 0.5, z), mw - 0.20, 0.06, yt - yb, 2.0, SLOT_GLASS)
+	# the door bay gets the leaf instead of glass, or the glass covers the door
+	if not door:
+		_slab(st, Vector3(p.x, (yb + yt) * 0.5, z), mw - 0.20, 0.06, yt - yb, 2.0, SLOT_GLASS)
 	# dark backing behind the glass, so the ground floor reads as an interior
 	# instead of a window onto the sky (main, 6 Dec: hollow at street level)
 	_slab(st, Vector3(p.x, (yb + yt) * 0.5, z - 0.10), mw - 0.20, 0.04, yt - yb, 1.0, SLOT_ROOF)
@@ -145,6 +147,10 @@ func _shopfront(st: Array, p: Vector3, mw: float, door: bool) -> void:
 	else:
 		_slab(st, Vector3(p.x - 0.62, (yb + yt) * 0.5, p.z + 0.37), 0.10, 0.16, yt - yb, 1.0, SLOT_TRIM)
 		_slab(st, Vector3(p.x + 0.62, (yb + yt) * 0.5, p.z + 0.37), 0.10, 0.16, yt - yb, 1.0, SLOT_TRIM)
+		# the leaf itself, set back between the jambs: the bay had a hole where a
+		# door should be, and a shop with no door reads as a boarded up unit
+		_slab(st, Vector3(p.x, (yb + yt) * 0.5 - 0.10, p.z + 0.31), 1.14, 0.06, yt - yb - 0.20, 1.0, SLOT_GLASS)
+		_slab(st, Vector3(p.x, yb + 1.02, p.z + 0.34), 0.10, 0.08, 0.10, 1.0, SLOT_TRIM)
 	var deep: float = 1.05 if district != "com" else 1.45
 	_slab(st, Vector3(p.x, p.y + 3.20, p.z + 0.37 + deep * 0.5), mw, deep, 0.12, 1.0, SLOT_TRIM)
 	_slab(st, Vector3(p.x, p.y + 3.42, p.z + 0.41), mw, 0.26, 0.42, 1.0, SLOT_TRIM)
@@ -232,7 +238,9 @@ func _wall(st: Array, centre: Vector3, along: Vector3, length: float, floors: in
 				_emit(st, piece, p, mw, STOREY, yaw)
 				_shopfront(st, p, mw, n >= 3 and i == int(n / 2))
 				continue
-			if f == 0 and front and n >= 3 and i == int(n / 2) and district != "com" and district != "down":
+			# a door on every wall, not only the +z front: the sides are what you walk
+			# past, and they had no way in at all
+			if f == 0 and n >= 3 and i == int(n / 2) and district != "com" and district != "down":
 				piece = "DoorFrame_Wooden"
 			elif roll < (0.80 if front else 0.55):
 				piece = ps["win"]

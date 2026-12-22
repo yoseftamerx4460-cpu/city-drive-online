@@ -3621,10 +3621,17 @@ func _run_facadeshot() -> void :
 	add_child(mc)
 	# a fixed camera, so two builds are compared on the same view no matter what
 	# the geometry does to the building's bounds
-	mc.global_position = Vector3( - 480.0, 1.65, - 292.0)
-	mc.look_at(Vector3( - 480.0, 2.0, - 338.0), Vector3.UP)
+	mc.global_position = Vector3( - 455.0, 1.65, - 300.0)
+	mc.look_at(Vector3( - 483.0, 1.6, - 338.0), Vector3.UP)
 	mc.current = true
 	await _frames(6)
+	# clear the pavement: a bus parked in front of the bay hides the very detail
+	# the frame is meant to show
+	for mm in find_children("*", "MultiMeshInstance3D", true, false):
+		var mi: = mm as MultiMeshInstance3D
+		if mi.global_position.distance_to(mc.global_position) < 90.0:
+			mi.visible = false
+	await _frames(3)
 	mc.current = true
 	await _frames(2)
 	RenderingServer.force_draw(false)

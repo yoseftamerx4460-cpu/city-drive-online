@@ -1,5 +1,24 @@
 # Next pass
 
+## Facades (Dec 22, 03:27)
+
+Pushed: 33db764 (ground floor closed), 39caa4d (shop glass as a box, dark, under a
+canopy), then a door leaf in the door bay and doors on every wall for residential.
+
+**Not yet seen:** the door leaf and the all-walls residential doors. The only
+camera I have puts a bus and a tree in front of the door bay, and hiding the
+vehicles did not work (the bus is not a MultiMeshInstance3D under 90 m). Next run:
+find what the bus actually is, hide it, and look at the door bay before claiming
+it.
+
+**Verified this run:** the shop glass. It was a single quad that never drew - a
+pure red test colour came back pixel-identical - and it is now a thin box, which
+is why the ground floor reads as glazed shopfronts instead of a beige wall.
+
+Still open at street level: window sills, a top cornice, interiors behind the
+glass, and the residential ground floor beyond a door.
+
+
 ## Facades (Dec 22, 03:18)
 
 **Verified and pushed (33db764):** the shopfront bay keeps its wall. Before that,
