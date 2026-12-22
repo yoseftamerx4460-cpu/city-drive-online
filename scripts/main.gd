@@ -456,6 +456,12 @@ func _ready() -> void :
 	elif "--loddist" in args:
 		await _run_loddist()
 		return
+	elif "--facadeshot" in args:
+		await _run_facadeshot()
+		return
+	elif "--whatdraws" in args:
+		await _run_whatdraws()
+		return
 	elif "--streetshot" in args:
 		await _run_streetshot()
 		return
@@ -3553,6 +3559,118 @@ func _run_mapcost() -> void :
 		print("MAPCOST sun_shadow_was=", sun.shadow_enabled)
 		sun.shadow_enabled = false
 	await _mapcost_m("shadow_off", 8)
+	get_tree().quit()
+
+func _run_facadeshot() -> void :
+	get_window().size = Vector2i(1280, 720)
+	_quality = "low"
+	_apply_quality()
+	game_active = true
+	player.frozen = true
+	_control_frame = Engine.get_process_frames()
+	var t: = 0
+	while not _boot_closed and t < 1200:
+		t += 1
+		await _frames(1)
+	DirAccess.make_dir_recursive_absolute("/tmp/facade")
+	if hud != null:
+		hud.visible = false
+	if diag != null:
+		diag.visible = false
+	var anchor: = Vector3( - 480.0, 0.0, - 360.0)
+	# the kit for a block only exists once the player is near it
+	player.global_position = Vector3(anchor.x, 0.3, anchor.z)
+	await _frames(40)
+	var best: Node3D = null
+	var bd: = 1.0e9
+	for n in find_children("*", "Node3D", true, false):
+		var n3: = n as Node3D
+		if not String(n3.name).begins_with("Kit_"):
+			continue
+		var d: float = n3.global_position.distance_to(anchor)
+		if d < bd:
+			bd = d
+			best = n3
+	if best == null:
+		print("FACADE no kit node")
+		get_tree().quit()
+		return
+	for g in city.lod_specs.keys():
+		for sp in city.lod_specs[g]:
+			var c3: Vector3 = sp["c"]
+			if c3.distance_to(anchor) < 70.0:
+				print("FACADE spec grp=", g, " dist=", sp["dist"], " w=", snappedf(sp["w"], 0.1), " d=", snappedf(sp["d"], 0.1), " f=", sp["f"], " c=", c3)
+	var ab: AABB = AABB()
+	var first: = true
+	for c in best.get_children():
+		var mi: = c as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		var b2: AABB = mi.global_transform * mi.get_aabb()
+		ab = b2 if first else ab.merge(b2)
+		first = false
+	var ctr: Vector3 = ab.get_center()
+	print("FACADE kit=", best.name, " ab=", ab, " ctr=", ctr)
+	if cam != null:
+		cam.set_process(false)
+		cam.set_physics_process(false)
+		cam.current = false
+	var mc: = Camera3D.new()
+	mc.fov = 62.0
+	mc.far = 400.0
+	add_child(mc)
+	# a fixed camera, so two builds are compared on the same view no matter what
+	# the geometry does to the building's bounds
+	mc.global_position = Vector3( - 480.0, 1.65, - 292.0)
+	mc.look_at(Vector3( - 480.0, 2.0, - 338.0), Vector3.UP)
+	mc.current = true
+	await _frames(6)
+	mc.current = true
+	await _frames(2)
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/facade/shot.png")
+	var hid: = 0
+	for mn in find_children("*", "MeshInstance3D", true, false):
+		var mi: = mn as MeshInstance3D
+		if String(mi.name).begins_with("M_facade") or String(mi.name).begins_with("M_detail") or String(mi.name).begins_with("M_paint"):
+			mi.visible = false
+			hid += 1
+	await _frames(4)
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("/tmp/facade/noband.png")
+	print("FACADE saved hid=", hid, " shop_calls=", city.kit_src.shop_calls if city != null and city.kit_src != null else -1)
+	get_tree().quit()
+
+func _run_whatdraws() -> void :
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var t: = 0
+	while not _boot_closed and t < 1200:
+		t += 1
+		await _frames(1)
+	player.global_position = Vector3(-480, 0.3, -360)
+	await _frames(30)
+	var cp: Vector3 = player.global_position
+	var rows: Array = []
+	for n in find_children("*", "MeshInstance3D", true, false):
+		var mi: = n as MeshInstance3D
+		if mi.mesh == null or not mi.is_visible_in_tree():
+			continue
+		var ab: AABB = mi.global_transform * mi.get_aabb()
+		var dist: float = ab.get_center().distance_to(cp)
+		if dist > 120.0:
+			continue
+		var tris: = 0
+		for si in range(mi.mesh.get_surface_count()):
+			var arr: = mi.mesh.surface_get_arrays(si)
+			var ix = arr[Mesh.ARRAY_INDEX]
+			if ix != null:
+				tris += int(ix.size() / 3)
+		rows.append([dist, String(mi.name), tris, ab.size, String(mi.get_parent().name)])
+	rows.sort_custom(func(a, b): return a[0] < b[0])
+	print("WHATDRAWS near=", rows.size())
+	for r in rows.slice(0, 18):
+		print("WHATDRAWS d=", snappedf(r[0], 0.1), " name=", r[1], " tris=", r[2], " size=", r[3], " parent=", r[4])
 	get_tree().quit()
 
 func _run_layersplit(args: Array) -> void :

@@ -228,6 +228,10 @@ func _wall(st: Array, centre: Vector3, along: Vector3, length: float, floors: in
 			var piece: String = ps["plain"]
 			var roll: = rng.randf()
 			if f == 0 and front and shop:
+				# the bay still needs its wall behind the shopfront. Skipping it left
+				# the ground floor open: at eye level you could see the next street
+				# straight through the building.
+				_emit(st, piece, p, mw, STOREY, yaw)
 				_shopfront(st, p, mw, n >= 3 and i == int(n / 2))
 				continue
 			if f == 0 and front and n >= 3 and i == int(n / 2) and district != "com" and district != "down":
