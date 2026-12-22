@@ -1372,6 +1372,14 @@ func _process(_d: float) -> void :
 			save_game()
 	if _warm_cam != null and game_active:
 		_warm_step()
+	# Pre-warm the street behind the loading screen: one camera that sees the whole
+	# city draws every material and uploads every texture once, before the player
+	# is looking. The recorder showed single boot frames pulling 15 to 43 MB of
+	# texture and one frame where the whole city is drawn for the first time; that
+	# cost belongs here, not on the first drive.
+	if not _city_warmed and _control_frame >= 0:
+		_city_warmed = true
+		_prewarm_city()
 	if not _boot_closed and _control_frame >= 0 \
 	and Engine.get_process_frames() - _control_frame >= 3:
 		_boot_closed = true
@@ -11247,6 +11255,23 @@ func _warm_begin() -> void :
 	_warm_vp.add_child(_warm_cam)
 	_warm_cam.current = true
 	_warm_t = Time.get_ticks_msec()
+
+var _city_warmed: = false
+
+func _prewarm_city() -> void :
+	var pc: = Camera3D.new()
+	pc.fov = 90.0
+	pc.far = 2200.0
+	pc.near = 1.0
+	add_child(pc)
+	pc.look_at_from_position(Vector3(0, 900, 0), Vector3(0, 0, 0.01), Vector3.FORWARD)
+	pc.current = true
+	var t0: = Time.get_ticks_msec()
+	await _frames(2)
+	print("PREWARM city frames=2 ms=", Time.get_ticks_msec() - t0, " draws=", int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), " prims=", int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)))
+	pc.queue_free()
+	if cam != null:
+		cam.current = true
 
 func _warm_step() -> bool:
 	if _warm_cam == null:
