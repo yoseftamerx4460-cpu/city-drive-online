@@ -1,5 +1,41 @@
 # Next pass
 
+## Frames and loading: what is measured, and how (Dec 22, 02:56)
+
+Read this before touching frames or load again.
+
+**This box lies about timing.** The same build measured 44 ms and 435 ms for the
+same step in different runs. Every load or frame number is a median of at least
+three runs, or it does not get reported.
+
+Solid numbers, spawn view, eight-frame averages:
+
+- 505 draw calls, 1,133,518 primitives, all systems on.
+- map layer 10 calls, HUD 36 calls, sun shadows 80 calls. The UI is not the cost.
+- shadows are already off in the low preset (`shadow_enabled = high`), so that 80
+  is already saved on the phone.
+- 432 visible meshes for ~430 calls: the city is merged one call per mesh.
+- at the Hounds corner: 520 calls, 617,382 prims.
+
+Cold start here (deltas, not cumulative): engine init 860, city build ~900-1000,
+places ~110, properties ~165, cars and people ~80, map ~20, screens ~255.
+
+City build steps: blocks ~260, coarse_far ~360, commit ~65, parked_cars 46,
+west_edge 44, markings 36, city_edge 24, materials 22, streetlights 22.
+
+The far-detail copy was changed to `SurfaceTool.append_from` (b13ca61): simpler,
+frame byte-identical, and **no faster** - the cost is generating the far
+buildings, not copying them. Do not claim it as a win.
+
+Real levers left: cache the block and far-detail generation to the device once,
+then load it. Primitives (~1.1M at spawn) are the frame lever, not draw calls.
+
+Probes: `--perfcheck pos=x,y,z yaw=r [nohud] [nolights] [noshadow]`,
+`--layersplit`, `--mapcost`, `--hudtree`, `--drawsplit` (rings), `--edgeshot`,
+`--shoretest`, `--carshore`. Flags without a `--` separator land in
+get_cmdline_args, so probes must read both arg lists.
+
+
 ## City edge: the sea (Dec 22, 02:28)
 
 He rejected the concrete parapet: the city ends at water on all four sides.
