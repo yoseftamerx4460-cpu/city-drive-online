@@ -432,6 +432,12 @@ func _ready() -> void :
 		await _run_feeltest()
 	elif "--savetest" in args:
 		await _run_savetest()
+	elif "--layersplit" in args:
+		await _run_layersplit(args)
+		return
+	elif "--hudtree" in args:
+		await _run_hudtree()
+		return
 	elif "--perfcheck" in args:
 		await _run_perfcheck()
 	elif "--stallprobe" in args:
@@ -2491,11 +2497,11 @@ func _dc() -> int:
 func _run_drawsplit() -> void :
 	await _job_enter_game()
 	player.frozen = true
-	await _frames(40)
+	await _frames(6)
 	var c: Camera3D = get_viewport().get_camera_3d()
 	var cp: Vector3 = c.global_position if c != null else Vector3.ZERO
 	var base: int = _dc()
-	print("DRAWSPLIT base=", base, " cam=", cp)
+	print("DRAWSPLIT base=", base, " prims=", int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)), " cam=", cp)
 	var meshes: Array = []
 	for n in find_children("*", "MeshInstance3D", true, false):
 		var mi: = n as MeshInstance3D
@@ -2513,9 +2519,10 @@ func _run_drawsplit() -> void :
 			if d >= lo and d < hi and (m[0] as MeshInstance3D).visible:
 				(m[0] as MeshInstance3D).visible = false
 				hid += 1
-		await _frames(12)
+		await _frames(5)
 		var now: = _dc()
-		print("DRAWSPLIT ring ", lo, "..", hi, " hid=", hid, " draws=", now, " cost=", base - now)
+		var nowp: = int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+		print("DRAWSPLIT ring ", lo, "..", hi, " hid=", hid, " draws=", now, " cost=", base - now, " prims=", nowp)
 	get_tree().quit()
 
 ## Two frames of the car job that a person can read: third person, standing back,
@@ -3497,6 +3504,100 @@ func _run_carshore() -> void :
 		if i % 40 == 0:
 			print("CARSHORE t=", i, " z=", snappedf(cb.global_position.z, 0.01), " vz=", snappedf(cb.linear_velocity.z, 0.01))
 	print("CARSHORE rail_z=", rail_z, " start=", rail_z - 14.0, " peak_z=", snappedf(peak, 0.01), " end_z=", snappedf(cb.global_position.z, 0.01), " passed=", peak > rail_z + 0.6)
+	get_tree().quit()
+
+func _layersplit_measure(tag: String) -> void :
+	for i in range(3):
+		await _frames(1)
+	var dc: = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	var pr: = int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+	var ob: = int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME))
+	print("DRAWSPLIT ", tag, " draws=", dc, " prims=", pr, " objs=", ob)
+
+func _run_layersplit(args: Array) -> void :
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var t: = 0
+	while not _boot_closed and t < 1200:
+		t += 1
+		await _frames(1)
+	var posv: = Vector3(0.0, 1.8, 0.0)
+	var yawv: = 0.0
+	for a in args:
+		var a2: = String(a)
+		if a2.begins_with("pos="):
+			var p: = a2.substr(4).split(",")
+			if p.size() >= 3:
+				posv = Vector3(float(p[0]), float(p[1]) + 1.8, float(p[2]))
+		elif a2.begins_with("yaw="):
+			yawv = float(a2.substr(4))
+	if cam != null:
+		cam.set_process(false)
+		cam.set_physics_process(false)
+		cam.current = false
+	var mc: = Camera3D.new()
+	mc.fov = 68.0
+	mc.far = 900.0
+	add_child(mc)
+	mc.global_position = posv
+	mc.rotation.y = yawv
+	mc.current = true
+	await _frames(6)
+	mc.current = true
+	await _layersplit_measure("all_on")
+	var layers: Array = []
+	for cn in find_children("*", "CanvasLayer", true, false):
+		layers.append(cn)
+	for cn in layers:
+		var cl: = cn as CanvasLayer
+		var desc: = "L" + str(cl.layer)
+		for ch in cl.get_children():
+			desc += "|" + String(ch.get_class()) + ":" + String(ch.get_script().resource_path.get_file() if ch.get_script() != null else "-")
+		var keep: bool = cl.visible
+		cl.visible = false
+		await _layersplit_measure("hide_" + desc)
+		cl.visible = keep
+	for cn in layers:
+		(cn as CanvasLayer).visible = false
+	await _layersplit_measure("all_off")
+	for cn in layers:
+		(cn as CanvasLayer).visible = true
+	get_tree().quit()
+
+func _run_hudtree() -> void :
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var t: = 0
+	while not _boot_closed and t < 1200:
+		t += 1
+		await _frames(1)
+	if hud != null:
+		hud.visible = true
+	await _frames(6)
+	var by_class: Dictionary = {}
+	var vis_n: = 0
+	var stack: Array = []
+	if hud != null:
+		for c in hud.get_children():
+			stack.append([c, 0])
+	while not stack.is_empty():
+		var item: Array = stack.pop_back()
+		var n: Node = item[0]
+		var depth: int = item[1]
+		if n is CanvasItem:
+			var ci: = n as CanvasItem
+			var cls: = n.get_class()
+			if ci.visible:
+				vis_n += 1
+				by_class[cls] = int(by_class.get(cls, 0)) + 1
+			print("HUDTREE ", "  ".repeat(depth), cls, " ", n.name, " vis=", ci.visible, " rect=", (ci as Control).size if n is Control else "")
+		for c in n.get_children():
+			stack.append([c, depth + 1])
+	print("HUDTREE visible_canvas_items=", vis_n)
+	var keys: = by_class.keys()
+	keys.sort()
+	for k in keys:
+		print("HUDTREE class ", k, " visible=", by_class[k])
 	get_tree().quit()
 
 func _run_shoretest() -> void :
