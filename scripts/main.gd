@@ -686,6 +686,8 @@ func _ready() -> void :
 		await _run_placeshot()
 	elif "--mapshot" in args:
 		await _run_mapshot()
+	elif "--mapproof" in args:
+		await _run_mapproof()
 	elif "--cityshot" in args:
 		await _run_cityshot()
 	elif "--carstats" in args:
@@ -9665,6 +9667,145 @@ func _run_placeshot() -> void :
 			get_viewport().get_texture().get_image().save_png("/tmp/shots8/%s_leave.png" % who)
 	print("PLACESHOT done ", who)
 	get_tree().quit()
+
+# --- map proof: the map against the world, same coordinates printed for both -----
+# Renders one commercial block and one residential block from straight above at a
+# fixed altitude, captures the minimap at the block centre, and prints the real
+# building rectangles beside the mass runs the baked map texture actually paints
+# along the block's centre lines. One building in the world has to read as one
+# footprint on the map, or the map is still inventing geometry.
+func _run_mapproof() -> void :
+	get_window().size = Vector2i(1280, 720)
+	_quality = "low"
+	_apply_quality()
+	game_active = true
+	player.frozen = true
+	_control_frame = Engine.get_process_frames()
+	var t: = 0
+	while not _boot_closed and t < 1200:
+		t += 1
+		await _frames(1)
+	DirAccess.make_dir_recursive_absolute("/tmp/shots6")
+	if diag != null:
+		diag.visible = false
+	if cam != null:
+		cam.set_process(false)
+		cam.set_physics_process(false)
+	var org: Vector2 = city.map_origin()
+	var tex: = 1024
+	var ppm: float = float(tex) / float(city.map_span())
+	var img: = Image.create(tex, tex, false, Image.FORMAT_RGBA8)
+	city.paint_map(img, tex)
+	print("PROOF org=", org, " span=", city.map_span(), " ppm=", ppm, " tex=", tex)
+	var picks: = {}
+	for i in range(city.GRID):
+		for j in range(city.GRID):
+			var dn: String = city.district_of(i, j)
+			if dn == city.D_COM and not picks.has("com"):
+				picks["com"] = [i, j]
+			elif dn == city.D_RES and not picks.has("res"):
+				picks["res"] = [i, j]
+	for key in ["com", "res"]:
+		var ij: Array = picks[key]
+		var bi: int = ij[0]
+		var bj: int = ij[1]
+		var x0: float = city.road_x(bi) + city.ROAD_W * 0.5
+		var z0: float = city.road_x(bj) + city.ROAD_W * 0.5
+		var cx: float = x0 + city.BLOCK * 0.5
+		var cz: float = z0 + city.BLOCK * 0.5
+		var rects: = []
+		for f in city.map_footprints:
+			var r: Rect2 = f["r"]
+			var cen: = r.get_center()
+			if cen.x >= x0 and cen.x <= x0 + city.BLOCK and cen.y >= z0 and cen.y <= z0 + city.BLOCK:
+				rects.append(r)
+		print("PROOF block=", key, " i=", bi, " j=", bj, " centre=(", snappedf(cx, 0.1), ",", snappedf(cz, 0.1), ") buildings=", rects.size())
+		for r in rects:
+			print("PROOF   rect x0=", snappedf(r.position.x, 0.1), " z0=", snappedf(r.position.y, 0.1), " w=", snappedf(r.size.x, 0.1), " d=", snappedf(r.size.y, 0.1))
+		# what the baked map actually paints along a line through the buildings, against
+		# the rectangles those buildings actually have
+		var mz: float = 0.0
+		var mx: float = 0.0
+		for r in rects:
+			mz += (r as Rect2).get_center().y
+			mx += (r as Rect2).get_center().x
+		mz /= float(maxi(1, rects.size()))
+		mx /= float(maxi(1, rects.size()))
+		for axis in ["x", "z"]:
+			var a0: float = x0 if axis == "x" else z0
+			var line_z: float = mz if axis == "x" else 0.0
+			var line_x: float = mx if axis == "z" else 0.0
+			var want: = []
+			for r in rects:
+				var rr: Rect2 = r
+				if axis == "x":
+					if line_z >= rr.position.y - 0.5 and line_z <= rr.position.y + rr.size.y + 0.5:
+						want.append([rr.position.x - x0, rr.position.x + rr.size.x - x0])
+				else:
+					if line_x >= rr.position.x - 0.5 and line_x <= rr.position.x + rr.size.x + 0.5:
+						want.append([rr.position.y - z0, rr.position.y + rr.size.y - z0])
+			var runs: = []
+			var on: = false
+			var run0: = 0.0
+			var step: = 0.25
+			var v: float = a0
+			while v <= a0 + city.BLOCK:
+				var wx: float = v if axis == "x" else line_x
+				var wz: float = line_z if axis == "x" else v
+				var px: int = int((wx + org.x) * ppm)
+				var pz: int = int((wz + org.y) * ppm)
+				var dark: = false
+				if px >= 0 and px < tex and pz >= 0 and pz < tex:
+					dark = img.get_pixel(px, pz).get_luminance() < 0.55
+				if dark and not on:
+					on = true
+					run0 = v
+				elif not dark and on:
+					on = false
+					runs.append([run0 - a0, v - a0])
+				v += step
+			if on:
+				runs.append([run0 - a0, a0 + city.BLOCK - a0])
+			var wt: = ""
+			for w2 in want:
+				wt += "[%.1f-%.1f] " % [w2[0], w2[1]]
+			var mt: = ""
+			for m2 in runs:
+				mt += "[%.1f-%.1f] " % [m2[0], m2[1]]
+			var verdict: = "MATCH" if runs.size() == want.size() else "MISMATCH(count)"
+			if runs.size() == want.size():
+				for k2 in range(runs.size()):
+					if absf(float(runs[k2][0]) - float(want[k2][0])) > 2.0 or absf(float(runs[k2][1]) - float(want[k2][1])) > 2.0:
+						verdict = "MISMATCH(edge)"
+			print("PROOF   line=", axis, " at ", snappedf(line_z if axis == "x" else line_x, 0.1), " world_rects(m)=", wt, " map_mass(m)=", mt, " -> ", verdict)
+		# the world from straight above, and the minimap, at the same centre
+		player.global_position = Vector3(cx, 0.3, cz)
+		await _frames(45)
+		hud.visible = true
+		map.visible = true
+		await _frames(12)
+		RenderingServer.force_draw(false)
+		get_viewport().get_texture().get_image().save_png("/tmp/shots6/proof_mini_%s.png" % key)
+		hud.visible = false
+		map.visible = false
+		var alt: float = 132.0 if key == "com" else 118.0
+		var mc: = Camera3D.new()
+		mc.fov = 60.0
+		mc.far = 900.0
+		add_child(mc)
+		mc.look_at_from_position(Vector3(cx, alt, cz), Vector3(cx, 0.0, cz - 0.01), Vector3(0, 0, -1))
+		mc.current = true
+		await _frames(14)
+		RenderingServer.force_draw(false)
+		get_viewport().get_texture().get_image().save_png("/tmp/shots6/proof_world_%s.png" % key)
+		print("PROOF shot block=", key, " cam=(", snappedf(cx, 0.1), ",", alt, ",", snappedf(cz, 0.1), ") looking straight down, block spans x ", snappedf(x0, 0.1), "..", snappedf(x0 + city.BLOCK, 0.1), " z ", snappedf(z0, 0.1), "..", snappedf(z0 + city.BLOCK, 0.1))
+		mc.current = false
+		mc.queue_free()
+		hud.visible = true
+		map.visible = true
+	print("PROOF done")
+	get_tree().quit()
+
 
 func _run_mapshot() -> void :
 	DirAccess.make_dir_recursive_absolute("/tmp/shots6")
