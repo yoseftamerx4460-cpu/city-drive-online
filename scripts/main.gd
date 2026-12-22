@@ -688,6 +688,8 @@ func _ready() -> void :
 		await _run_placeshot()
 	elif "--mapshot" in args:
 		await _run_mapshot()
+	elif "--mapproof" in args:
+		await _run_mapproof()
 	elif "--cityshot" in args:
 		await _run_cityshot()
 	elif "--carstats" in args:
@@ -9700,6 +9702,252 @@ func _run_placeshot() -> void :
 			get_viewport().get_texture().get_image().save_png("/tmp/shots8/%s_leave.png" % who)
 	print("PLACESHOT done ", who)
 	get_tree().quit()
+
+# --- map proof: the map against the world, same coordinates printed for both -----
+# Renders one commercial block and one residential block from straight above at a
+# fixed altitude, captures the minimap at the block centre, and prints the real
+# building rectangles beside the mass runs the baked map texture actually paints
+# along the block's centre lines. One building in the world has to read as one
+# footprint on the map, or the map is still inventing geometry.
+# one block: gather its real rectangles, then compare the map's mass runs on a line
+# through the block's building centroid with the rectangles that line crosses.
+# returns [buildings, lines_checked, lines_matched, worst_edge_error_m]
+# sample a block on a 2 m grid and compare what the map paints with what the city
+# built there. returns [buildings, samples, invented, missing]
+func _proof_area(img: Image, org: Vector2, ppm: float, tex: int, bi: int, bj: int) -> Array :
+	var x0: float = city.road_x(bi) + city.ROAD_W * 0.5
+	var z0: float = city.road_x(bj) + city.ROAD_W * 0.5
+	var rects: = []
+	for f in city.map_footprints:
+		var r: Rect2 = f["r"]
+		var cen: = r.get_center()
+		if cen.x >= x0 and cen.x <= x0 + city.BLOCK and cen.y >= z0 and cen.y <= z0 + city.BLOCK:
+			rects.append(r)
+	if rects.size() == 0:
+		return [0, 0, 0, 0]
+	var n: = 0
+	var inv: = 0
+	var mis: = 0
+	var spots: = ""
+	var step: = 2.0
+	var zz: float = z0 + 1.0
+	while zz <= z0 + city.BLOCK - 1.0:
+		var xx: float = x0 + 1.0
+		while xx <= x0 + city.BLOCK - 1.0:
+			# a 2 m band around every edge is skipped: the bake quantises to 1.27 m
+			# pixels and truncates both edges, so a point inside the band says nothing
+			var deep_in: = false
+			var deep_out: = true
+			for r in rects:
+				var rr: Rect2 = r
+				if xx >= rr.position.x + 3.0 and xx <= rr.position.x + rr.size.x - 3.0 and zz >= rr.position.y + 3.0 and zz <= rr.position.y + rr.size.y - 3.0:
+					deep_in = true
+				if xx >= rr.position.x - 3.0 and xx <= rr.position.x + rr.size.x + 3.0 and zz >= rr.position.y - 3.0 and zz <= rr.position.y + rr.size.y + 3.0:
+					deep_out = false
+			if not deep_in and not deep_out:
+				xx += step
+				continue
+			var px: int = int((xx + org.x) * ppm)
+			var pz: int = int((zz + org.y) * ppm)
+			if px >= 0 and px < tex and pz >= 0 and pz < tex:
+				var dark: = img.get_pixel(px, pz).get_luminance() < 0.55
+				n += 1
+				if dark and deep_out:
+					inv += 1
+				elif deep_in and not dark:
+					mis += 1
+					if mis <= 6:
+						spots += "(%.0f,%.0f) " % [xx - x0, zz - z0]
+			xx += step
+		zz += step
+	return [rects.size(), n, inv, mis, spots]
+
+
+func _proof_block(img: Image, org: Vector2, ppm: float, tex: int, bi: int, bj: int, key: String, shots: bool) -> Array :
+	var x0: float = city.road_x(bi) + city.ROAD_W * 0.5
+	var z0: float = city.road_x(bj) + city.ROAD_W * 0.5
+	var cx: float = x0 + city.BLOCK * 0.5
+	var cz: float = z0 + city.BLOCK * 0.5
+	var rects: = []
+	for f in city.map_footprints:
+		var r: Rect2 = f["r"]
+		var cen: = r.get_center()
+		if cen.x >= x0 and cen.x <= x0 + city.BLOCK and cen.y >= z0 and cen.y <= z0 + city.BLOCK:
+			rects.append(r)
+	if rects.size() == 0:
+		return [0, 0, 0, 0.0]
+	if key != "":
+		print("PROOF block=", key, " i=", bi, " j=", bj, " centre=(", snappedf(cx, 0.1), ",", snappedf(cz, 0.1), ") buildings=", rects.size())
+		for r in rects:
+			var rr2: Rect2 = r
+			var pcx: int = int((rr2.get_center().x + org.x) * ppm)
+			var pcz: int = int((rr2.get_center().y + org.y) * ppm)
+			var lum: = img.get_pixel(clampi(pcx, 0, tex - 1), clampi(pcz, 0, tex - 1)).get_luminance()
+			print("PROOF   rect x0=", snappedf(rr2.position.x, 0.1), " z0=", snappedf(rr2.position.y, 0.1), " w=", snappedf(rr2.size.x, 0.1), " d=", snappedf(rr2.size.y, 0.1), " centre_lum=", snappedf(lum, 0.01), " painted=", lum < 0.55)
+	var mz: float = 0.0
+	var mx: float = 0.0
+	for r in rects:
+		mz += (r as Rect2).get_center().y
+		mx += (r as Rect2).get_center().x
+	mz /= float(rects.size())
+	mx /= float(rects.size())
+	var lines: = 0
+	var okc: = 0
+	var worst: = 0.0
+	for axis in ["x", "z"]:
+		var a0: float = x0 if axis == "x" else z0
+		var line_z: float = mz if axis == "x" else 0.0
+		var line_x: float = mx if axis == "z" else 0.0
+		var want: = []
+		for r in rects:
+			var rr: Rect2 = r
+			if axis == "x":
+				if line_z >= rr.position.y - 0.5 and line_z <= rr.position.y + rr.size.y + 0.5:
+					want.append([rr.position.x - x0, rr.position.x + rr.size.x - x0])
+			else:
+				if line_x >= rr.position.x - 0.5 and line_x <= rr.position.x + rr.size.x + 0.5:
+					want.append([rr.position.y - z0, rr.position.y + rr.size.y - z0])
+		if want.size() == 0:
+			continue
+		lines += 1
+		var runs: = []
+		var on: = false
+		var run0: = 0.0
+		var v: float = a0
+		while v <= a0 + city.BLOCK:
+			var wx: float = v if axis == "x" else line_x
+			var wz: float = line_z if axis == "x" else v
+			var px: int = int((wx + org.x) * ppm)
+			var pz: int = int((wz + org.y) * ppm)
+			var dark: = false
+			if px >= 0 and px < tex and pz >= 0 and pz < tex:
+				dark = img.get_pixel(px, pz).get_luminance() < 0.55
+			if dark and not on:
+				on = true
+				run0 = v
+			elif not dark and on:
+				on = false
+				runs.append([run0 - a0, v - a0])
+			v += 0.25
+		if on:
+			runs.append([run0 - a0, a0 + city.BLOCK - a0])
+		var good: = runs.size() == want.size()
+		if good:
+			for k2 in range(runs.size()):
+				var e0: = absf(float(runs[k2][0]) - float(want[k2][0]))
+				var e1: = absf(float(runs[k2][1]) - float(want[k2][1]))
+				worst = maxf(worst, maxf(e0, e1))
+				if e0 > 2.0 or e1 > 2.0:
+					good = false
+		if good:
+			okc += 1
+		if key != "":
+			var wt: = ""
+			for w2 in want:
+				wt += "[%.1f-%.1f] " % [w2[0], w2[1]]
+			var mt: = ""
+			for m2 in runs:
+				mt += "[%.1f-%.1f] " % [m2[0], m2[1]]
+			print("PROOF   line=", axis, " at ", snappedf(line_z if axis == "x" else line_x, 0.1), " world_rects(m)=", wt, " map_mass(m)=", mt, " -> ", "MATCH" if good else "MISMATCH")
+	if shots:
+		player.global_position = Vector3(cx, 0.3, cz)
+		await _frames(45)
+		hud.visible = true
+		map.visible = true
+		await _frames(12)
+		RenderingServer.force_draw(false)
+		get_viewport().get_texture().get_image().save_png("/tmp/shots6/proof_mini_%s.png" % key)
+		hud.visible = false
+		map.visible = false
+		var alt: float = 132.0 if key == "com" else 118.0
+		var mc: = Camera3D.new()
+		mc.fov = 60.0
+		mc.far = 900.0
+		add_child(mc)
+		mc.look_at_from_position(Vector3(cx, alt, cz), Vector3(cx, 0.0, cz - 0.01), Vector3(0, 0, -1))
+		mc.current = true
+		await _frames(14)
+		RenderingServer.force_draw(false)
+		get_viewport().get_texture().get_image().save_png("/tmp/shots6/proof_world_%s.png" % key)
+		print("PROOF shot block=", key, " cam=(", snappedf(cx, 0.1), ",", alt, ",", snappedf(cz, 0.1), ") straight down, block x ", snappedf(x0, 0.1), "..", snappedf(x0 + city.BLOCK, 0.1), " z ", snappedf(z0, 0.1), "..", snappedf(z0 + city.BLOCK, 0.1))
+		mc.current = false
+		mc.queue_free()
+		hud.visible = true
+		map.visible = true
+	return [rects.size(), lines, okc, worst]
+
+
+func _run_mapproof() -> void :
+	get_window().size = Vector2i(1280, 720)
+	_quality = "low"
+	_apply_quality()
+	game_active = true
+	player.frozen = true
+	_control_frame = Engine.get_process_frames()
+	var t: = 0
+	while not _boot_closed and t < 1200:
+		t += 1
+		await _frames(1)
+	DirAccess.make_dir_recursive_absolute("/tmp/shots6")
+	if diag != null:
+		diag.visible = false
+	if cam != null:
+		cam.set_process(false)
+		cam.set_physics_process(false)
+	var org: Vector2 = city.map_origin()
+	var tex: = 1024
+	var ppm: float = float(tex) / float(city.map_span())
+	var img: = Image.create(tex, tex, false, Image.FORMAT_RGBA8)
+	city.paint_map(img, tex)
+	print("PROOF org=", org, " span=", city.map_span(), " ppm=", ppm, " tex=", tex)
+	var picks: = {}
+	for i in range(city.GRID):
+		for j in range(city.GRID):
+			var dn: String = city.district_of(i, j)
+			if dn == city.D_COM and not picks.has("com"):
+				picks["com"] = [i, j]
+			elif dn == city.D_RES and not picks.has("res"):
+				picks["res"] = [i, j]
+	for key in ["com", "res"]:
+		var ij: Array = picks[key]
+		await _proof_block(img, org, ppm, tex, ij[0], ij[1], key, true)
+	for a in OS.get_cmdline_args():
+		if a.begins_with("--proofat="):
+			var parts: PackedStringArray = a.substr(10).split(",")
+			await _proof_block(img, org, ppm, tex, int(parts[0]), int(parts[1]), "at_%s_%s" % [parts[0], parts[1]], true)
+	# every block: does the map paint exactly the ground the buildings cover?
+	# a grid of points across the block is compared with the rectangles that
+	# actually contain them, so both directions are caught - a painted point with
+	# no building under it is invented geometry, a building whose ground is not
+	# painted is a missing one.
+	var blocks: = 0
+	var built: = 0
+	var samples: = 0
+	var invented: = 0
+	var missing: = 0
+	var bad: = ""
+	for i in range(city.GRID):
+		for j in range(city.GRID):
+			var dn2: String = city.district_of(i, j)
+			if dn2 == city.D_PARK or dn2 == city.D_PLAZA or city.is_reserved_lot(i, j):
+				continue
+			blocks += 1
+			var rr: = _proof_area(img, org, ppm, tex, i, j)
+			var nb: int = rr[0]
+			if nb == 0:
+				continue
+			built += 1
+			samples += int(rr[1])
+			invented += int(rr[2])
+			missing += int(rr[3])
+			var okb: bool = int(rr[2]) == 0 and int(rr[3]) == 0
+			print("PROOFBLOCK i=", i, " j=", j, " buildings=", nb, " samples=", rr[1], " invented=", rr[2], " missing=", rr[3], " at ", rr[4], " -> ", "PASS" if okb else "FAIL")
+			if not okb:
+				bad += "(%d,%d) " % [i, j]
+	print("PROOFSWEEP blocks=", blocks, " with_buildings=", built, " samples=", samples, " invented_px=", invented, " missing_px=", missing, " bad=", bad)
+	print("PROOF done")
+	get_tree().quit()
+
 
 func _run_mapshot() -> void :
 	DirAccess.make_dir_recursive_absolute("/tmp/shots6")

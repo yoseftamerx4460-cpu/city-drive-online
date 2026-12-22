@@ -1729,11 +1729,11 @@ func _commit() -> void :
 
 func paint_map(img: Image, tex_size: int) -> void :
 	# light cartographic bake: one land colour everywhere, districts only hinted,
-	# roads with a real hierarchy, and the built mass broken into many small
-	# footprints by alleys and courtyards instead of one tile per block
+	# roads with a real hierarchy, and the real footprint of every building the
+	# city made, at the position and size it actually has
 	var ppm: = float(tex_size) / map_span()
 	var org: = map_origin()
-	var land: = Color("#D8CFBD")
+	var land: = Color("#CBC2AE")
 	# 0.18 sat too close to the land tone and the blocks dissolved at corner
 	# scale; 0.34 keeps the footprints readable without turning into zoning
 	var mass: = land.darkened(0.34)
@@ -1785,27 +1785,13 @@ func paint_map(img: Image, tex_size: int) -> void :
 		img.fill_rect(Rect2i(fx, fz, 1, fh), ec)
 		img.fill_rect(Rect2i(fx + fw - 1, fz, 1, fh), ec)
 
-	# break that mass up: two jittered alleys and a courtyard per block, so a
-	# block reads as a dozen buildings with gaps rather than one square tile
-	var gut: = maxi(2, int(4.0 * ppm))
-	var inset: = int(5.0 * ppm)
-	for i in range(GRID):
-		for j in range(GRID):
-			var dn2: String = district_of(i, j)
-			if dn2 == D_PARK or dn2 == D_PLAZA:
-				continue
-			var bx1: = int((road_x(i) + ROAD_W * 0.5 + org.x) * ppm)
-			var bz1: = int((road_x(j) + ROAD_W * 0.5 + org.y) * ppm)
-			var r: = _block_rng(i, j, 7)
-			for fx2 in [0.34, 0.67]:
-				var ax: = bx1 + int(float(bw) * (fx2 + r.randf_range( - 0.05, 0.05)))
-				img.fill_rect(Rect2i(ax, bz1 + inset, gut, bw - inset * 2), land)
-			var az2: = bz1 + int(float(bw) * (0.46 + r.randf_range( - 0.07, 0.07)))
-			img.fill_rect(Rect2i(bx1 + inset, az2, bw - inset * 2, gut), land)
-			var cwid: = int(float(bw) * r.randf_range(0.13, 0.2))
-			var cx2: = bx1 + int(float(bw) * r.randf_range(0.08, 0.45))
-			var cz2: = bz1 + int(float(bw) * r.randf_range(0.55, 0.78))
-			img.fill_rect(Rect2i(cx2, cz2, cwid, cwid), land)
+	# The map draws the buildings the city actually made and nothing else.
+	# An earlier pass chopped every block with two jittered alleys and a
+	# courtyard so a block would read as a dozen small buildings. Those gaps
+	# were invented: they cut through real buildings and gave a commercial
+	# block holding one 60 m shop the same lattice as an old-town block with
+	# ten. A map that shows a street the player cannot walk down is worse than
+	# a map with fewer details.
 
 	# roads: two avenues and the two outer roads are visibly wider than the rest
 	for k in range(GRID + 1):
