@@ -13,13 +13,16 @@ const SLOT_BRICK: = 0
 const SLOT_TRIM: = 1
 const SLOT_GLASS: = 2
 const SLOT_ROOF: = 3
+# the shop glazing is see-through, so the interior behind it can be seen; the
+# upper windows keep the opaque glass slot because they have wall behind them
+const SLOT_SHOP: = 4
 const STOREY: = 3.4
 const PIECE_W: = {"Metal_Window": 4.0, "Brick_RedWhite_DoubleWindow": 4.0, "Brick_Inset_Window": 4.0}
 
 var mats: Array = []
 var piece_counts: = {}
 var district: = "old"
-var tint: Array = [Color(1, 1, 1), Color(1, 1, 1), Color(1, 1, 1), Color(1, 1, 1)]
+var tint: Array = [Color(1, 1, 1), Color(1, 1, 1), Color(1, 1, 1), Color(1, 1, 1), Color(1, 1, 1)]
 var _pieces: = {}          # name -> Array of 4 slot dicts {v: PackedVector3Array, n: ..., uv: ...}
 var _tex: = {}             # slot -> Texture2D
 
@@ -130,48 +133,75 @@ func _shopfront(st: Array, p: Vector3, mw: float, door: bool) -> void:
 	var z: = p.z + 0.34
 	var yb: = p.y + 0.35
 	var yt: = p.y + 2.80
-	# The glass used to be a single quad, and it never showed: a red test colour
-	# left the wall untouched, so the quad was either back facing or buried in the
-	# wall piece. A thin box in the same slot is drawn from either side and cannot
-	# be culled, and the shop windows now read as windows.
-	# the door bay carries the leaf, and the glass continues either side of it;
-	# skipping the glass across the whole bay left a blank stretch of wall
+	var hgt: = yt - yb
+	var deep: = 1.05 if district != "com" else 1.45
+	# plinth: one line under every bay, door or not, so the run meets the pavement
+	# the same way instead of a lip in one bay and flush in the next
+	_slab(st, Vector3(p.x, p.y + 0.17, p.z + 0.34), mw - 0.24, 0.26, 0.34, 1.0, SLOT_TRIM)
+	# the interior shell, then a floor, a counter and a shelf line in front of it.
+	# The glazing is see-through now, so these are what the window has to look at;
+	# without them the glass is a black hole and the shop reads as boarded up.
+	_slab(st, Vector3(p.x, (yb + yt) * 0.5, z - 0.13), mw - 0.24, 0.04, hgt, 1.0, SLOT_ROOF)
+	_slab(st, Vector3(p.x, yb + 0.03, z - 0.07), mw - 0.32, 0.10, 0.06, 1.0, SLOT_TRIM)
+	var ct: Color = tint[SLOT_TRIM]
+	tint[SLOT_TRIM] = ct * 0.72
+	_slab(st, Vector3(p.x, yb + 0.46, z - 0.06), mw * 0.44, 0.08, 0.86, 1.0, SLOT_TRIM)
+	tint[SLOT_TRIM] = ct * 0.86
+	_slab(st, Vector3(p.x, yb + 1.58, z - 0.06), mw * 0.70, 0.06, 0.08, 1.0, SLOT_TRIM)
+	tint[SLOT_TRIM] = ct
+	# glazing
 	if not door:
-		_slab(st, Vector3(p.x, (yb + yt) * 0.5, z), mw - 0.20, 0.06, yt - yb, 2.0, SLOT_GLASS)
+		_slab(st, Vector3(p.x, (yb + yt) * 0.5, z), mw - 0.30, 0.05, hgt, 2.0, SLOT_SHOP)
 	else:
-		var pane: float = maxf(0.6, (mw - 1.60) * 0.5)
-		_slab(st, Vector3(p.x - 0.70 - pane * 0.5, (yb + yt) * 0.5, z), pane, 0.06, yt - yb, 2.0, SLOT_GLASS)
-		_slab(st, Vector3(p.x + 0.70 + pane * 0.5, (yb + yt) * 0.5, z), pane, 0.06, yt - yb, 2.0, SLOT_GLASS)
-	# mullions and a transom: a shop window is a frame with panes in it, and a
-	# single unbroken sheet of glass the width of the bay reads as a dark hole at
-	# walking distance. Bars every 1.1 m, and one across at door-head height.
-	var bars: int = int(floor((mw - 0.5) / 1.1))
-	for bi in range(bars + 1):
-		var bx: float = p.x - (mw - 0.9) * 0.5 + float(bi) * ((mw - 0.9) / float(maxi(bars, 1)))
-		if door and absf(bx - p.x) < 0.75:
+		var pane: = maxf(0.55, (mw - 1.64) * 0.5)
+		_slab(st, Vector3(p.x - 0.72 - pane * 0.5, (yb + yt) * 0.5, z), pane, 0.05, hgt, 2.0, SLOT_SHOP)
+		_slab(st, Vector3(p.x + 0.72 + pane * 0.5, (yb + yt) * 0.5, z), pane, 0.05, hgt, 2.0, SLOT_SHOP)
+	# mullions on one even module across the bay, so neighbouring bays line up
+	var nb: int = maxi(1, int(round((mw - 0.60) / 1.25)))
+	var step: float = (mw - 0.60) / float(nb)
+	for i in range(nb + 1):
+		var bx: = p.x - (mw - 0.60) * 0.5 + float(i) * step
+		if door and absf(bx - p.x) < 0.80:
 			continue
-		_slab(st, Vector3(bx, (yb + yt) * 0.5, p.z + 0.355), 0.07, 0.10, yt - yb, 1.0, SLOT_TRIM)
-	_slab(st, Vector3(p.x, yb + 2.05, p.z + 0.355), mw - 0.20, 0.10, 0.07, 1.0, SLOT_TRIM)
-	# dark backing behind the glass, so the ground floor reads as an interior
-	# instead of a window onto the sky (main, 6 Dec: hollow at street level)
-	_slab(st, Vector3(p.x, (yb + yt) * 0.5, z - 0.10), mw - 0.20, 0.04, yt - yb, 1.0, SLOT_ROOF)
-	_slab(st, Vector3(p.x, p.y + 0.17, p.z + 0.36), mw, 0.30, 0.34, 1.0, SLOT_TRIM)
-	_slab(st, Vector3(p.x, p.y + 2.95, p.z + 0.37), mw, 0.34, 0.30, 1.0, SLOT_TRIM)
+		_slab(st, Vector3(bx, (yb + yt) * 0.5, z + 0.02), 0.06, 0.10, hgt, 1.0, SLOT_TRIM)
+	# transom at door-head height, running as part of the frame across the bay
+	_slab(st, Vector3(p.x, yb + 2.02, z + 0.02), mw - 0.24, 0.10, 0.06, 1.0, SLOT_TRIM)
 	if not door:
-		_slab(st, Vector3(p.x, (yb + yt) * 0.5, p.z + 0.36), 0.09, 0.14, yt - yb, 1.0, SLOT_TRIM)
+		_slab(st, Vector3(p.x, (yb + yt) * 0.5, p.z + 0.36), 0.09, 0.14, hgt, 1.0, SLOT_TRIM)
 	else:
-		_slab(st, Vector3(p.x - 0.62, (yb + yt) * 0.5, p.z + 0.37), 0.10, 0.16, yt - yb, 1.0, SLOT_TRIM)
-		_slab(st, Vector3(p.x + 0.62, (yb + yt) * 0.5, p.z + 0.37), 0.10, 0.16, yt - yb, 1.0, SLOT_TRIM)
-		# the leaf itself, set back between the jambs: the bay had a hole where a
-		# door should be, and a shop with no door reads as a boarded up unit
-		# the leaf was in the glass slot, so it read as one more pane and the bay
-		# could not be told from the window either side of it. A door is a door:
-		# solid trim colour, set back between the jambs, with a handle.
-		_slab(st, Vector3(p.x, (yb + yt) * 0.5 - 0.10, p.z + 0.31), 1.14, 0.06, yt - yb - 0.20, 1.0, SLOT_TRIM)
-		_slab(st, Vector3(p.x, yb + 1.02, p.z + 0.34), 0.10, 0.08, 0.10, 1.0, SLOT_TRIM)
-	var deep: float = 1.05 if district != "com" else 1.45
-	_slab(st, Vector3(p.x, p.y + 3.20, p.z + 0.37 + deep * 0.5), mw, deep, 0.12, 1.0, SLOT_TRIM)
-	_slab(st, Vector3(p.x, p.y + 3.42, p.z + 0.41), mw, 0.26, 0.42, 1.0, SLOT_TRIM)
+		# a dark reveal behind the leaf, so the doorway is a recess and not a panel
+		# lying flat on the wall
+		_slab(st, Vector3(p.x, (yb + yt) * 0.5, p.z + 0.24), 1.36, 0.04, hgt - 0.06, 1.0, SLOT_ROOF)
+		_slab(st, Vector3(p.x - 0.66, (yb + yt) * 0.5, p.z + 0.37), 0.10, 0.16, hgt, 1.0, SLOT_TRIM)
+		_slab(st, Vector3(p.x + 0.66, (yb + yt) * 0.5, p.z + 0.37), 0.10, 0.16, hgt, 1.0, SLOT_TRIM)
+		# the leaf, darker than the pavement so it separates from it, with a step
+		# under it and a head band that joins the transom to the door head
+		var keep: Color = tint[SLOT_TRIM]
+		# a warm mid brown: darker than the pavement so it separates from it, and
+		# warmer than the glass so the door does not disappear into the window
+		tint[SLOT_TRIM] = Color(0.58, 0.44, 0.33)
+		_slab(st, Vector3(p.x, yb + 1.02, p.z + 0.30), 1.18, 0.05, 2.02, 1.0, SLOT_TRIM)
+		tint[SLOT_TRIM] = keep
+		_slab(st, Vector3(p.x, p.y + 0.22, p.z + 0.44), 1.34, 0.34, 0.16, 1.0, SLOT_TRIM)
+		_slab(st, Vector3(p.x, yb + 2.10, p.z + 0.35), 1.38, 0.12, 0.10, 1.0, SLOT_TRIM)
+		_slab(st, Vector3(p.x + 0.40, yb + 1.02, p.z + 0.34), 0.07, 0.06, 0.34, 1.0, SLOT_ROOF)
+	# canopy: a slab with a dark underside and a fascia at its front edge, so it
+	# reads as an awning with thickness instead of a plank stuck to the wall
+	_slab(st, Vector3(p.x, p.y + 3.00, p.z + 0.37 + deep * 0.5), mw, deep, 0.14, 1.0, SLOT_TRIM)
+	_slab(st, Vector3(p.x, p.y + 2.91, p.z + 0.37 + deep * 0.5), mw - 0.06, deep - 0.04, 0.05, 1.0, SLOT_ROOF)
+	_slab(st, Vector3(p.x, p.y + 2.84, p.z + 0.35), mw, 0.06, 0.10, 1.0, SLOT_ROOF)
+	_slab(st, Vector3(p.x, p.y + 3.22, p.z + 0.37 + deep), mw - 0.16, 0.10, 0.42, 1.0, SLOT_ROOF)
+	# the shop's name board on that fascia: blocks, not lettering, at this size
+	var seed2: int = int(absf(p.x) * 3.0 + absf(p.z) * 7.0) % 3
+	var lit: bool = int(absf(p.x) * 11.0) % 2 == 0
+	var nx: int = 2 + seed2
+	for i2 in range(nx):
+		var w2: float = 0.30 + 0.22 * float((seed2 + i2) % 3)
+		var x2: float = p.x - 0.90 + float(i2) * (1.80 / float(maxi(nx - 1, 1)))
+		var cc2: Color = tint[SLOT_TRIM]
+		tint[SLOT_TRIM] = (Color(1.0, 0.94, 0.80) if lit else cc2 * 0.7)
+		_slab(st, Vector3(x2, p.y + 3.22, p.z + 0.37 + deep + 0.06), w2, 0.04, 0.20, 1.0, SLOT_TRIM)
+		tint[SLOT_TRIM] = cc2
 
 func _make_mats() -> void:
 	if not mats.is_empty():
@@ -193,7 +223,13 @@ func _make_mats() -> void:
 	roof.albedo_texture = _tex.get(SLOT_ROOF, null)
 	roof.vertex_color_use_as_albedo = true
 	roof.roughness = 0.95
-	mats = [brick, trim, glass, roof]
+	var shop: = StandardMaterial3D.new()
+	shop.albedo_color = Color(0.16, 0.19, 0.22, 0.62)
+	shop.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shop.roughness = 0.10
+	shop.metallic = 0.45
+	shop.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mats = [brick, trim, glass, roof, shop]
 
 ## Append one piece, scaled to `mw` wide and `mh` tall, yawed by `yaw` and placed at `pos`.
 func _emit(st: Array, piece: String, pos: Vector3, mw: float, mh: float, yaw: float, dz: float = 1.0) -> void:
@@ -299,7 +335,7 @@ func build_meshes(w: float, d: float, floors: int, seed_v: int, shop: bool = tru
 	var rng: = RandomNumberGenerator.new()
 	rng.seed = seed_v
 	var st: Array = []
-	for s in range(4):
+	for s in range(5):
 		st.append({"v": PackedVector3Array(), "n": PackedVector3Array(), "uv": PackedVector2Array(), "c": PackedColorArray()})
 	var bt: Array = []
 	var tt: Array = []
