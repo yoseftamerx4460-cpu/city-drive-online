@@ -564,6 +564,9 @@ func _ready() -> void :
 	elif "--marchettishot" in args:
 		await _run_marchettishot()
 		return
+	elif "--shoretest" in args:
+		await _run_shoretest()
+		return
 	elif "--edgeshot" in args:
 		await _run_edgeshot()
 		return
@@ -3465,6 +3468,30 @@ func _run_scrapshot() -> void :
 			print("PROJ ", String(sh[2]), " ", pr[0], " ", cam.unproject_position(pr[1]))
 		get_viewport().get_texture().get_image().save_png("/tmp/shots4/" + String(sh[2]))
 	print("SCRAPSHOT done")
+	get_tree().quit()
+
+func _run_shoretest() -> void :
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var t: = 0
+	while not _boot_closed and t < 1200:
+		t += 1
+		await _frames(1)
+	var ex: Vector4 = city.edge_extents()
+	var rail_z: float = ex.w + 10.0
+	var pad: = get_node("/root/Pad")
+	player.global_position = Vector3(0.0, 0.5, rail_z - 9.0)
+	player.rotation.y = PI
+	cam.snap = true
+	await _frames(30)
+	pad.move_vec = Vector2(0, 1)
+	var peak: float = player.global_position.z
+	for i in range(360):
+		await get_tree().physics_frame
+		peak = maxf(peak, player.global_position.z)
+	pad.move_vec = Vector2.ZERO
+	await _frames(20)
+	print("SHORE rail_z=", rail_z, " start=", rail_z - 9.0, " peak_z=", snappedf(peak, 0.01), " end_z=", snappedf(player.global_position.z, 0.01), " passed=", peak > rail_z + 0.4)
 	get_tree().quit()
 
 func _run_edgeshot() -> void :
