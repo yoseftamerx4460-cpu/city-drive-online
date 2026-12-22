@@ -363,6 +363,7 @@ func _ready() -> void :
 	player.wants_street.connect(_on_street_car)
 	hud.save_requested.connect( func() -> void : save_game(true))
 	hud.quality_requested.connect(_toggle_quality)
+	hud.perf_requested.connect(_open_perfpanel)
 	# A stale saved "high" from an earlier session was invisible in the menu (the row
 	# showed no state) and could be the whole reason the phone sat at 8 fps. Reset it
 	# once, to the platform default, and let his later choice stick from then on.
@@ -446,6 +447,9 @@ func _ready() -> void :
 		return
 	elif "--hudtree" in args:
 		await _run_hudtree()
+		return
+	elif "--perfsanity" in args:
+		await _run_perfsanity()
 		return
 	elif "--perfpanel" in args:
 		game_active = true
@@ -5580,6 +5584,46 @@ func _hide_ui_for_shot() -> void :
 		(pad as CanvasLayer).set_process(false)
 		(pad as CanvasLayer).visible = false
 
+
+func _open_perfpanel() -> void :
+	if perfpanel == null:
+		perfpanel = preload("res://scripts/perfpanel.gd").new()
+		perfpanel.main = self
+		add_child(perfpanel)
+	perfpanel.open()
+
+func _run_perfsanity() -> void :
+	get_window().size = Vector2i(640, 360)
+	game_active = true
+	var t: = 0
+	while not _boot_closed and t < 1200:
+		t += 1
+		await _frames(1)
+	if hud != null:
+		hud.visible = false
+	player.global_position = Vector3( - 455.0, 0.3, - 300.0)
+	if perfpanel == null:
+		perfpanel = preload("res://scripts/perfpanel.gd").new()
+		perfpanel.main = self
+		add_child(perfpanel)
+	await _frames(20)
+	var keys: Array = []
+	for r in perfpanel.rows:
+		keys.append(String(r[0]))
+	perfpanel.on.clear()
+	perfpanel.apply()
+	await _frames(4)
+	print("SANITY base prims=", int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)), " draws=", int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
+	for k in keys:
+		perfpanel.on.clear()
+		perfpanel.on[String(k)] = true
+		perfpanel.apply()
+		await _frames(4)
+		print("SANITY ", String(k), " prims=", int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)), " draws=", int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), " scale=", snappedf(get_viewport().scaling_3d_scale, 0.01))
+	perfpanel.on.clear()
+	perfpanel.apply()
+	print("SANITY done")
+	get_tree().quit()
 
 func _run_perfpanel() -> void :
 	var t: = 0

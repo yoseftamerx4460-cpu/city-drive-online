@@ -4,6 +4,7 @@ const PerfClock = preload("res://scripts/perf_clock.gd")
 
 signal save_requested
 signal quality_requested
+signal perf_requested
 signal look_requested
 
 var car: Node
@@ -30,6 +31,7 @@ var _save_btn: Button
 var _quality_btn: Button
 var _look_btn: Button
 var _fps_btn: Button
+var _perf_btn: Button
 var _net_btn: Button
 var _fps_lbl: Label
 var _frame_lbl: Label
@@ -215,6 +217,10 @@ func _ready() -> void :
 		_close_menu())
 	_quality_btn = _menu_button(vb)
 	_quality_btn.pressed.connect( func() -> void : quality_requested.emit())
+	_perf_btn = _menu_button(vb)
+	_perf_btn.pressed.connect( func() -> void :
+		perf_requested.emit()
+		_close_menu())
 	_look_btn = _menu_button(vb)
 	_look_btn.pressed.connect( func() -> void :
 		look_requested.emit()
@@ -344,12 +350,13 @@ func _refresh() -> void :
 	for k in _bars.keys():
 		(_bars[k]["label"] as Label).text = Locale.t("stat_" + String(k))
 	_save_btn.text = Locale.t("save")
+	_perf_btn.text = Locale.t("perf")
 	_quality_btn.text = Locale.t("quality") + ": " + Locale.t("quality_high" if quality_high else "quality_low")
 	_look_btn.text = Locale.t("look")
 	_fps_btn.text = Locale.t("fps_counter") + ": " + (Locale.t("on") if show_fps else Locale.t("off"))
 	_close_btn.text = Locale.t("close")
 	var dir: = Control.TEXT_DIRECTION_RTL if Locale.rtl() else Control.TEXT_DIRECTION_LTR
-	for b in [_lang_btn, _save_btn, _quality_btn, _look_btn, _fps_btn, _close_btn]:
+	for b in [_lang_btn, _save_btn, _quality_btn, _look_btn, _perf_btn, _fps_btn, _close_btn]:
 		(b as Button).text_direction = dir
 	for l in [_unit, _stage, _mode, _prompt, _hint, _obj, _banner, _toast, _money]:
 		(l as Label).text_direction = dir

@@ -11,6 +11,7 @@ var strings: = {
 	"hint_room": {"ar": "حرّك الشخصية بالعصا واتبع الهدف", "en": "Move with the stick and follow the objective"},
 	"lang": {"ar": "EN", "en": "ع"}, 
 	"quality": {"ar": "جودة", "en": "Quality"}, 
+	"perf": {"ar": "أداء", "en": "Performance"}, 
 	"look": {"ar": "شكل", "en": "Look"}, 
 	"look_title": {"ar": "شكل شخصيتك", "en": "Your look"}, 
 	"look_done": {"ar": "تم", "en": "Done"}, 
