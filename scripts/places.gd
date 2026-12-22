@@ -172,6 +172,10 @@ func build(font_in: Font) -> void :
 		# 0.8 toward white made every front the same near white building, whatever
 		# district it stood in; the tint is what carries the district colour
 		var ftint: Color = col.lerp(Color(1, 1, 1), 0.42)
+		# The Hounds are red and black, and a 42% lift toward white turns any red
+		# into mauve: this one front is tinted from its own colour instead.
+		if String(d["id"]) == "hounds":
+			ftint = Color(0.40, 0.08, 0.09)
 		_tbox(ext, Vector3(0.4, 7, 8.0 - dw), Vector3(80.2, 3.5, zc - (8.0 + dw) * 0.5), fac, 0.34, ftint)
 		_tbox(ext, Vector3(0.4, 7, 8.0 - dw), Vector3(80.2, 3.5, zc + (8.0 + dw) * 0.5), fac, 0.34, ftint)
 		_tbox(ext, Vector3(0.4, 7.0 - 2.36, dw * 2.0), Vector3(80.2, 2.36 + (7.0 - 2.36) * 0.5, zc), fac, 0.34, ftint)
@@ -270,6 +274,9 @@ func build(font_in: Font) -> void :
 			_dress_marchetti(ext, zc)
 		if String(d["id"]) == "hounds":
 			_dress_hounds(ext, zc)
+		if String(d["id"]) == "hounds":
+			for side in [-1.0, 1.0]:
+				_box(ext, Vector3(0.14, 0.92, 6.6), Vector3(79.94, 0.46, zc + side * 4.4), Color(0.06, 0.06, 0.07), false)
 		# the room lives inside this building, its front wall right behind the doorway
 		var origin: = Vector3(85.6 + ox, 0.14, zc + oz)
 		places[d["id"]] = {"origin": origin, "label": d["key"], "ext_door": Vector3(78.2 + ox, 0.2, zc + oz)}
@@ -1383,6 +1390,18 @@ func _dress_hounds(ext: Node3D, zc: float) -> void :
 	_box(ext, Vector3(0.10, 0.34, 3.3), Vector3(79.50, 2.50, zc), Color(0.34, 0.36, 0.39), false)
 	for side in [-1.0, 1.0]:
 		_box(ext, Vector3(0.16, 2.9, 0.16), Vector3(79.44, 1.45, zc + side * 1.66), dark, true)
+	# the two shop windows on this frontage are shuttered down: a garage with its
+	# bays closed, and the shutters are what carry the steel down the wall
+	for side in [-1.0, 1.0]:
+		var sz3: float = zc + side * 4.9
+		_box(ext, Vector3(0.12, 2.62, 4.50), Vector3(79.44, 1.86, sz3), Color(0.30, 0.32, 0.35), false)
+		for sy2 in range(7):
+			_box(ext, Vector3(0.14, 0.05, 4.50), Vector3(79.42, 0.66 + 0.36 * float(sy2), sz3), Color(0.20, 0.21, 0.23), false)
+		_box(ext, Vector3(0.16, 0.22, 4.56), Vector3(79.42, 3.22, sz3), dark, false)
+		_box(ext, Vector3(0.14, 0.16, 0.30), Vector3(79.36, 0.10, sz3), Color(0.55, 0.16, 0.12), false)
+	# the band over the doorway was left the pale trim colour, which read as a
+	# pink patch on a red wall: painted out in the same red as the piers
+	_box(ext, Vector3(0.16, 0.62, 3.30), Vector3(79.44, 2.74, zc), Color(0.20, 0.04, 0.05), false)
 	# the red lamp over the mouth: the alley's only colour from the street
 	_box(ext, Vector3(0.12, 0.18, 0.62), Vector3(79.38, 2.78, zc), Color(1.0, 0.22, 0.16), false, 1.8)
 	var rl: = OmniLight3D.new()
@@ -1403,11 +1422,11 @@ func _dress_hounds(ext: Node3D, zc: float) -> void :
 	_box(ext, Vector3(0.14, 0.14, 0.18), Vector3(79.26, 3.94, zc), Color(0.05, 0.05, 0.06), false)
 	# the winners' names: a board on the pier beside the door, six lines and a
 	# number against each, because the wall is the prize here
-	_box(ext, Vector3(0.12, 1.42, 2.30), Vector3(79.48, 1.86, zc + 4.5), Color(0.07, 0.07, 0.08), true)
-	_box(ext, Vector3(0.13, 0.06, 2.34), Vector3(79.46, 2.60, zc + 4.5), red, false)
+	_box(ext, Vector3(0.10, 1.42, 2.30), Vector3(79.30, 1.86, zc + 4.5), Color(0.07, 0.07, 0.08), true)
+	_box(ext, Vector3(0.11, 0.06, 2.34), Vector3(79.28, 2.60, zc + 4.5), red, false)
 	for i in range(6):
-		_box(ext, Vector3(0.10, 0.06, 1.30 - 0.10 * float(i % 3)), Vector3(79.42, 2.34 - 0.22 * float(i), zc + 4.24), cream, false)
-		_box(ext, Vector3(0.10, 0.06, 0.22), Vector3(79.42, 2.34 - 0.22 * float(i), zc + 5.42), red, false)
+		_box(ext, Vector3(0.08, 0.06, 1.30 - 0.10 * float(i % 3)), Vector3(79.24, 2.34 - 0.22 * float(i), zc + 4.24), cream, false)
+		_box(ext, Vector3(0.08, 0.06, 0.22), Vector3(79.24, 2.34 - 0.22 * float(i), zc + 5.42), red, false)
 	# the lift bay out in the alley: two posts, a crossbar, the arms, and a car up
 	# in the air with its wheels hanging
 	var lz: float = zc - 5.6
