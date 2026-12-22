@@ -98,6 +98,11 @@ var lod_enabled: = true
 var kit_src: Node = null
 const LOD_NEAR: = 80.0
 const LOD_FAR: = 95.0
+# Inside the ring the kit used to stay at full detail all the way out to 95 m: one
+# block at 45 m was 142k triangles on its own, a third of the whole street view.
+# Inside this radius the kit is what he walks past; beyond it the coarse version
+# is the same shape with the detail carried in its vertex colours.
+const LOD_KIT_NEAR: = 45.0
 var building_sigs: Array = []
 var building_boxes: Array = []  # {c: Vector3, w: float, d: float, h: float, district: String}
 var district_counts: = {}
@@ -1857,6 +1862,8 @@ func _process(_dt: float) -> void :
 		_update_signals()
 	if lod_player == null or not lod_enabled:
 		return
+	if not _coarse_tasks.is_empty():
+		_pump_coarse()
 	var p: Vector3 = lod_player.global_position
 	for grp in lod_groups.keys():
 		var cen: Vector3 = lod_centres.get(grp, Vector3.ZERO)
@@ -1864,7 +1871,14 @@ func _process(_dt: float) -> void :
 		var shown: bool = lod_shown.get(grp, false)
 		if not shown and d < LOD_NEAR:
 			_kit_request(grp)
-		elif shown and d > LOD_FAR:
+		elif shown:
+			# the mid band: same silhouette, a fraction of the geometry
+			var want_kit: bool = d < LOD_KIT_NEAR
+			if lod_kit.get(grp) != null:
+				(lod_kit[grp] as Node3D).visible = want_kit
+			if lod_coarse.has(grp):
+				(lod_coarse[grp] as Node3D).visible = not want_kit
+		if shown and d > LOD_FAR:
 			lod_shown[grp] = false
 			# the coarse kit version carries the window rows, the shopfronts, the
 			# cornice and the parapet in its vertex colours, so it is what stands in
@@ -1893,36 +1907,63 @@ func build_coarse_far() -> void :
 		kit_src._make_mats()
 		kit_src.prewarm_pieces()
 	var t0: = Time.get_ticks_msec()
+	# The far version of the whole city was 413 ms of the load, all of it geometry,
+	# and none of it was needed before the first frame: the plain far boxes are
+	# already standing. Every group is independent, so the groups go to the worker
+	# pool now and each one is turned into a node as it lands.
 	for grp in lod_groups.keys():
 		var specs: Array = lod_specs.get(grp, [])
 		if specs.is_empty():
 			continue
+		var box: = {}
+		var tid: int = WorkerThreadPool.add_task(_coarse_group_task.bind(specs, box), false, "coarse_far")
+		_coarse_tasks.append({"grp": grp, "tid": tid, "box": box})
+	print("COARSE queued=", _coarse_tasks.size(), " submit_ms=", Time.get_ticks_msec() - t0)
+
+var _coarse_tasks: Array = []
+
+## Turn finished worker geometry into the far node. Called from _process, so the
+## load never waits on it.
+func _pump_coarse() -> void :
+	for t in _coarse_tasks.duplicate():
+		if not WorkerThreadPool.is_task_completed(int(t["tid"])):
+			continue
+		WorkerThreadPool.wait_for_task_completion(int(t["tid"]))
+		_coarse_tasks.erase(t)
+		if _coarse_tasks.is_empty():
+			print("COARSE done n=", lod_coarse.size(), " at_ms=", Time.get_ticks_msec())
+		var grp_done: = String(t["grp"])
 		var cn: = Node3D.new()
-		cn.name = "FarCoarse_" + String(grp)
+		cn.name = "FarCoarse_" + grp_done
 		add_child(cn)
-		# every building in the group merges into one surface, so the far version
-		# costs one draw call per group instead of one per material per building
-		var tool: = SurfaceTool.new()
-		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var built: int = 0
-		for sp in specs:
-			var meshes: Array = kit_src.build_meshes(float(sp["w"]), float(sp["d"]), int(sp["f"]), int(sp["c"].x * 7.0 + sp["c"].z * 13.0), bool(String(sp["dist"]) != "res"), String(sp["dist"]), true)
-			var m: Mesh = meshes[0] if meshes.size() > 0 else null
-			if m == null:
-				continue
-			# append_from copies the surface in engine code; the old per-vertex
-			# loop did the same work in GDScript and cost 372 ms of the load
-			var pos: Vector3 = sp["c"]
-			tool.append_from(m, 0, Transform3D(Basis(), pos))
-			built += 1
-		if built > 0:
+		var mesh: Mesh = (t["box"] as Dictionary).get("mesh", null)
+		if mesh != null:
 			var mi: = MeshInstance3D.new()
-			mi.mesh = tool.commit()
+			mi.mesh = mesh
 			mi.material_override = kit_src.mats[0]
 			cn.add_child(mi)
-		lod_coarse[grp] = cn
-		(lod_groups[grp] as Node3D).visible = false
-	print("COARSE groups=", lod_coarse.size(), " ms=", Time.get_ticks_msec() - t0)
+		lod_coarse[grp_done] = cn
+		if not lod_shown.get(grp_done, false):
+			if lod_groups.has(grp_done):
+				(lod_groups[grp_done] as Node3D).visible = false
+
+## One group's far version: every building in the group merged into one surface,
+## so the far version costs one draw call per group instead of one per material
+## per building. Runs on a worker thread.
+func _coarse_group_task(specs: Array, box: Dictionary) -> void :
+	var tool: = SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var built: int = 0
+	for sp in specs:
+		var meshes: Array = kit_src.build_meshes(float(sp["w"]), float(sp["d"]), int(sp["f"]), int(sp["c"].x * 7.0 + sp["c"].z * 13.0), bool(String(sp["dist"]) != "res"), String(sp["dist"]), true)
+		var m: Mesh = meshes[0] if meshes.size() > 0 else null
+		if m == null:
+			continue
+		var pos: Vector3 = sp["c"]
+		tool.append_from(m, 0, Transform3D(Basis(), pos))
+		built += 1
+	if built > 0:
+		box["mesh"] = tool.commit()
 
 func _kit_request(grp: String) -> void :
 	if lod_queue.has(grp) or lod_shown.get(grp, false):

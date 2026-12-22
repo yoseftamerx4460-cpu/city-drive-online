@@ -459,6 +459,10 @@ func _ready() -> void :
 	elif "--facadeshot" in args:
 		await _run_facadeshot()
 		return
+	elif "--attrib" in args:
+		await _run_attrib()
+	elif "--primrank" in args:
+		await _run_primrank()
 	elif "--whatdraws" in args:
 		await _run_whatdraws()
 		return
@@ -3673,6 +3677,114 @@ func _run_facadeshot() -> void :
 	RenderingServer.force_draw(false)
 	get_viewport().get_texture().get_image().save_png("/tmp/facade/noband.png")
 	print("FACADE saved hid=", hid,)
+	get_tree().quit()
+
+func _attrib_measure() -> Array :
+	await _frames(8)
+	var d: = 0.0
+	var p: = 0.0
+	var o: = 0.0
+	for i in range(8):
+		await _frames(1)
+		d += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+		p += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
+		o += Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)
+	return [int(d / 8.0), int(p / 8.0), int(o / 8.0)]
+
+func _run_attrib() -> void :
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var t: = 0
+	while not _boot_closed and t < 1200:
+		t += 1
+		await _frames(1)
+	player.global_position = Vector3( - 455, 0.3, - 300)
+	await _frames(60)
+	var mc: = Camera3D.new()
+	mc.fov = 70.0
+	mc.far = 700.0
+	add_child(mc)
+	mc.global_position = player.global_position + Vector3(0, 1.6, 0)
+	mc.rotation.y = 0.635
+	mc.current = true
+	await _frames(10)
+	var cats: = {"farcoarse": [], "kit": [], "farmerge": [], "places": [], "multimesh": []}
+	for n in find_children("*", "Node3D", true, false):
+		var nm: = String(n.name)
+		if nm.begins_with("FarCoarse_"):
+			cats["farcoarse"].append(n)
+		elif nm.begins_with("Kit_"):
+			cats["kit"].append(n)
+		elif nm.begins_with("Far_"):
+			cats["farmerge"].append(n)
+	for n2 in find_children("*", "MultiMeshInstance3D", true, false):
+		cats["multimesh"].append(n2)
+	if places != null:
+		cats["places"].append(places)
+	var _m: Array = await _attrib_measure()
+	print("ATTRIB base draws=", _m[0], " prims=", _m[1], " objs=", _m[2])
+	for k in cats.keys():
+		var arr: Array = cats[k]
+		for nn in arr:
+			(nn as Node3D).visible = false
+		var m2: Array = await _attrib_measure()
+		print("ATTRIB hide_", k, " n=", arr.size(), " draws=", m2[0], " prims=", m2[1], " objs=", m2[2])
+		for nn in arr:
+			(nn as Node3D).visible = true
+		await _frames(4)
+	get_tree().quit()
+
+func _run_primrank() -> void :
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var t: = 0
+	while not _boot_closed and t < 1200:
+		t += 1
+		await _frames(1)
+	player.global_position = Vector3( - 455, 0.3, - 300)
+	await _frames(60)
+	var rows: Array = []
+	for n in find_children("*", "MeshInstance3D", true, false):
+		var mi: = n as MeshInstance3D
+		if mi.mesh == null or not mi.is_visible_in_tree():
+			continue
+		var tris: = 0
+		for si in range(mi.mesh.get_surface_count()):
+			var arr: = mi.mesh.surface_get_arrays(si)
+			var ix = arr[Mesh.ARRAY_INDEX]
+			if ix != null:
+				tris += int(ix.size() / 3)
+		var inst: = 1
+		var mmi2: = n as MultiMeshInstance3D
+		if mmi2 != null and mmi2.multimesh != null:
+			inst = mmi2.multimesh.instance_count
+		var pp2: = mi.get_parent()
+		var path2: = String(pp2.get_path()) if pp2 != null else ""
+		var d2: float = (mi.global_transform * mi.get_aabb()).get_center().distance_to(player.global_position)
+		rows.append([tris * inst, String(mi.name), tris, inst, path2.right(-1) if path2.length() < 60 else path2.right(45), snappedf(d2, 1.0)])
+	var mrows: Array = []
+	for n3 in find_children("*", "MultiMeshInstance3D", true, false):
+		var mm3: = n3 as MultiMeshInstance3D
+		if mm3.multimesh == null or mm3.multimesh.mesh == null or not mm3.is_visible_in_tree():
+			continue
+		var per3: = 0
+		for si3 in range(mm3.multimesh.mesh.get_surface_count()):
+			var arr3: = mm3.multimesh.mesh.surface_get_arrays(si3)
+			var ix3 = arr3[Mesh.ARRAY_INDEX]
+			if ix3 != null:
+				per3 += int(ix3.size() / 3)
+		mrows.append([per3 * mm3.multimesh.instance_count, String(n3.name), per3, mm3.multimesh.instance_count, String(mm3.get_parent().name)])
+	mrows.sort_custom(func(a, b): return int(a[0]) > int(b[0]))
+	for r3 in mrows.slice(0, 10):
+		print("MMRANK tris=", r3[0], " name=", r3[1], " per=", r3[2], " inst=", r3[3], " path=", r3[4])
+	rows.sort_custom(func(a, b): return int(a[0]) > int(b[0]))
+	print("PRIMRANK meshes=", rows.size(), " draws=", int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), " prims=", int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)))
+	var tot: = 0
+	for r in rows:
+		tot += int(r[0])
+	print("PRIMRANK total_tris=", tot)
+	for r in rows.slice(0, 20):
+		print("PRIMRANK tris=", r[0], " name=", r[1], " per=", r[2], " inst=", r[3], " d=", r[5], " path=", r[4])
 	get_tree().quit()
 
 func _run_whatdraws() -> void :
