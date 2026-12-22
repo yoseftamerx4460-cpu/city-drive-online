@@ -459,6 +459,8 @@ func _ready() -> void :
 	elif "--facadeshot" in args:
 		await _run_facadeshot()
 		return
+	elif "--lodroundtrip" in args:
+		await _run_lodroundtrip()
 	elif "--attrib" in args:
 		await _run_attrib()
 	elif "--primrank" in args:
@@ -3732,6 +3734,30 @@ func _attrib_measure() -> Array :
 		p += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
 		o += Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)
 	return [int(d / 8.0), int(p / 8.0), int(o / 8.0)]
+
+func _run_lodroundtrip() -> void :
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var t: = 0
+	while not _boot_closed and t < 1200:
+		t += 1
+		await _frames(1)
+	var a: = Vector3( - 480, 0.3, - 310)
+	var far: = Vector3( - 480, 0.3, - 140)
+	player.global_position = a
+	await _frames(45)
+	var id_near: int = (city.lod_kit.values()[0] as Node3D).get_instance_id() if city.lod_kit.size() > 0 else 0
+	print("LODRT near kits=", city.lod_kit.size(), " cache=", city._kit_cache.size(), " shown=", city.lod_shown.values().count(true), " id=", id_near)
+	var t0: = Time.get_ticks_usec()
+	player.global_position = far
+	await _frames(45)
+	print("LODRT away kits=", city.lod_kit.size(), " cache=", city._kit_cache.size(), " shown=", city.lod_shown.values().count(true), " move_us=", Time.get_ticks_usec() - t0)
+	t0 = Time.get_ticks_usec()
+	player.global_position = a
+	await _frames(45)
+	var id_back: int = (city.lod_kit.values()[0] as Node3D).get_instance_id() if city.lod_kit.size() > 0 else 0
+	print("LODRT back kits=", city.lod_kit.size(), " cache=", city._kit_cache.size(), " shown=", city.lod_shown.values().count(true), " back_us=", Time.get_ticks_usec() - t0, " id=", id_back, " reused=", id_back == id_near and id_near != 0)
+	get_tree().quit()
 
 func _run_attrib() -> void :
 	game_active = true

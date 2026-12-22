@@ -87,6 +87,8 @@ var lod_groups: = {}          # grp -> Node3D holding that block's far box meshe
 ## near version with the detail dropped, so the handover changes detail and not
 ## shape. The merged box mesh underneath it is kept only as a fallback.
 var lod_coarse: = {}
+var _kit_cache: Array = []       # recently hidden kits: grp, node
+const KIT_CACHE_MAX: = 10
 var lod_use_coarse: = true
 var lod_specs: = {}           # grp -> Array of {c, w, d, f}
 var lod_centres: = {}         # grp -> Vector3 block centre
@@ -1875,10 +1877,18 @@ func _process(_dt: float) -> void :
 				(lod_coarse[grp] as Node3D).visible = true
 			else:
 				(lod_groups[grp] as Node3D).visible = true
+			# Do not free the kit on the way out: driving back and forth over the
+			# same line rebuilt every block, and a rebuild is a stutter. Hide it and
+			# keep the last few in a cache, so a route driven twice does not pay for
+			# the geometry twice. Bounded, so a long drive does not keep the city.
 			if lod_kit.get(grp) != null:
 				var kn_old: Node3D = lod_kit[grp]
 				lod_kit.erase(grp)
-				kn_old.queue_free()
+				kn_old.visible = false
+				_kit_cache.append([grp, kn_old])
+				while _kit_cache.size() > KIT_CACHE_MAX:
+					var ev: Array = _kit_cache.pop_front()
+					(ev[1] as Node3D).queue_free()
 	_pump_kit()
 
 ## Build the far version of every near-ring block once, at load: the same kit
@@ -1927,6 +1937,19 @@ func build_coarse_far() -> void :
 func _kit_request(grp: String) -> void :
 	if lod_queue.has(grp) or lod_shown.get(grp, false):
 		return
+	# a cached kit for this block can simply come back: no rebuild, no hitch
+	for i in range(_kit_cache.size()):
+		if String(_kit_cache[i][0]) == grp:
+			var kn_c: Node3D = _kit_cache[i][1]
+			_kit_cache.remove_at(i)
+			kn_c.visible = true
+			lod_kit[grp] = kn_c
+			lod_shown[grp] = true
+			if lod_coarse.has(grp):
+				(lod_coarse[grp] as Node3D).visible = false
+			if lod_groups.has(grp):
+				(lod_groups[grp] as Node3D).visible = false
+			return
 	lod_queue[grp] = (lod_specs.get(grp, []) as Array).duplicate()
 	if lod_kit.get(grp) == null:
 		if kit_src == null:
