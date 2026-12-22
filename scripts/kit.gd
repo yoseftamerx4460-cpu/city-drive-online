@@ -135,20 +135,18 @@ func _shopfront(st: Array, p: Vector3, mw: float, door: bool) -> void:
 	var yt: = p.y + 2.80
 	var hgt: = yt - yb
 	var deep: = 1.05 if district != "com" else 1.45
-	# every unit is its own shop: which one is lit, which is dim, which has the
-	# shutter down, and what colour its frame and its name board are, all come from
-	# where it stands, so a row never reads as one flat repeated panel
 	var hv: int = int(absf(p.x) * 7.0 + absf(p.z) * 13.0)
 	var style: int = hv % 4
 	var shutter: bool = style == 2 and not door
 	var warm: bool = style != 3
 	var keep_t: Color = tint[SLOT_TRIM]
 	var keep_r: Color = tint[SLOT_ROOF]
+	var keep_g: Color = tint[SLOT_SHOP]
+	# frames: pale, dark or warm brown per unit, so the row is not one beige value
+	var frame_c: Color = [Color(0.92, 0.90, 0.86), Color(0.40, 0.40, 0.42), Color(0.66, 0.54, 0.42), Color(0.80, 0.82, 0.85)][hv % 4]
 	# plinth: one line under every bay, door or not
 	_slab(st, Vector3(p.x, p.y + 0.17, p.z + 0.34), mw - 0.24, 0.26, 0.34, 1.0, SLOT_TRIM)
 	if shutter:
-		# a roller shutter: the unit is shut, and that is what a row of shops looks
-		# like when half of them are not trading
 		tint[SLOT_TRIM] = Color(0.62, 0.64, 0.66)
 		_slab(st, Vector3(p.x, (yb + yt) * 0.5, z), mw - 0.26, 0.06, hgt - 0.04, 1.0, SLOT_TRIM)
 		tint[SLOT_ROOF] = Color(0.45, 0.47, 0.50)
@@ -159,51 +157,59 @@ func _shopfront(st: Array, p: Vector3, mw: float, door: bool) -> void:
 		tint[SLOT_ROOF] = keep_r
 		tint[SLOT_TRIM] = keep_t
 	else:
-		# the interior shell, then a floor, a counter and a shelf line in front of
-		# it. Depth here comes from light, not from geometry: the back wall is the
-		# brightest surface in the bay and everything else is a silhouette against it
-		# vertex colours are 8-bit, so a tint above 1 clamps and does nothing: the
-		# lit look has to come from a warm tone plus a floor and counter that are
-		# much darker, not from pushing the wall brighter than white
+		# The interior has to read as a room with cues, not as paint: a much darker
+		# floor strip at the bottom of the opening, a back wall that stops short of
+		# the ceiling so a dark band shows above it, shelves behind, and a counter
+		# as a solid mass in front of them, overlapping what is behind it.
 		if warm:
-			tint[SLOT_TRIM] = Color(1.0, 0.88, 0.70)
+			tint[SLOT_TRIM] = Color(1.0, 0.90, 0.74)
 		else:
-			tint[SLOT_TRIM] = Color(0.80, 0.90, 1.0)
+			tint[SLOT_TRIM] = Color(0.82, 0.90, 1.0)
 		if style == 1:
-			tint[SLOT_TRIM] = tint[SLOT_TRIM] * 0.45
-		_slab(st, Vector3(p.x, (yb + yt) * 0.5, z - 0.14), mw - 0.24, 0.04, hgt, 1.0, SLOT_TRIM)
-		# a bright strip along the top of the back wall: the shop's own light, and
-		# the thing the counter and the shelves are silhouettes against
-		tint[SLOT_TRIM] = Color(1.0, 0.99, 0.94)
-		_slab(st, Vector3(p.x, yt - 0.22, z - 0.12), mw - 0.40, 0.03, 0.14, 1.0, SLOT_TRIM)
+			tint[SLOT_TRIM] = tint[SLOT_TRIM] * 0.48
+		_slab(st, Vector3(p.x, (yb + 0.12 + yt - 0.34) * 0.5, z - 0.15), mw - 0.24, 0.04, (yt - 0.34) - (yb + 0.12), 1.0, SLOT_TRIM)
 		tint[SLOT_TRIM] = keep_t
-		tint[SLOT_ROOF] = Color(0.10, 0.10, 0.11)
-		_slab(st, Vector3(p.x, yb + 0.03, z - 0.07), mw - 0.32, 0.12, 0.06, 1.0, SLOT_ROOF)
-		# counter with a pale top, and two shelves with stock on them
-		tint[SLOT_ROOF] = Color(0.16, 0.16, 0.17)
-		_slab(st, Vector3(p.x, yb + 0.50, z - 0.06), mw * 0.52, 0.08, 1.00, 1.0, SLOT_ROOF)
-		tint[SLOT_ROOF] = Color(0.92, 0.90, 0.84)
-		_slab(st, Vector3(p.x, yb + 1.02, z - 0.06), mw * 0.54, 0.09, 0.06, 1.0, SLOT_ROOF)
-		tint[SLOT_ROOF] = Color(0.30, 0.29, 0.28)
+		# dark ceiling band above the back wall, and the floor strip below it
+		tint[SLOT_ROOF] = Color(0.07, 0.07, 0.08)
+		_slab(st, Vector3(p.x, yt - 0.16, z - 0.10), mw - 0.24, 0.10, 0.32, 1.0, SLOT_ROOF)
+		_slab(st, Vector3(p.x, yb + 0.07, z - 0.06), mw - 0.28, 0.16, 0.14, 1.0, SLOT_ROOF)
+		# shelves behind, with stock
+		tint[SLOT_ROOF] = Color(0.26, 0.25, 0.24)
 		for sh in range(2):
-			var sy: float = yb + 1.42 + float(sh) * 0.34
-			_slab(st, Vector3(p.x, sy, z - 0.06), mw * 0.62, 0.07, 0.05, 1.0, SLOT_ROOF)
-			var kx: float = p.x - mw * 0.22
-			for k2 in range(3):
-				var kw: float = 0.10 + 0.05 * float((k2 + sh) % 3)
-				_slab(st, Vector3(kx + float(k2) * 0.22, sy + 0.11, z - 0.06), kw, 0.06, 0.17, 1.0, SLOT_ROOF)
+			var sy: float = yb + 1.30 + float(sh) * 0.42
+			_slab(st, Vector3(p.x, sy, z - 0.11), mw * 0.66, 0.06, 0.05, 1.0, SLOT_ROOF)
+			var kx: float = p.x - mw * 0.26
+			for k2 in range(4):
+				var kw: float = 0.09 + 0.04 * float((k2 + sh + hv) % 3)
+				_slab(st, Vector3(kx + float(k2) * 0.17, sy + 0.10, z - 0.11), kw, 0.05, 0.15, 1.0, SLOT_ROOF)
+		# the counter: a solid mass in front of the shelves, pale top
+		tint[SLOT_ROOF] = Color(0.14, 0.14, 0.15)
+		_slab(st, Vector3(p.x, yb + 0.50, z - 0.02), mw * 0.56, 0.10, 1.00, 1.0, SLOT_ROOF)
+		tint[SLOT_ROOF] = Color(0.95, 0.93, 0.86)
+		_slab(st, Vector3(p.x, yb + 1.02, z - 0.02), mw * 0.58, 0.11, 0.06, 1.0, SLOT_ROOF)
 		tint[SLOT_ROOF] = keep_r
-		# glazing
-		if not door:
-			_slab(st, Vector3(p.x, (yb + yt) * 0.5, z), mw - 0.30, 0.05, hgt, 2.0, SLOT_SHOP)
-		else:
+		# glazing: three stacked bands of slightly different tint, which reads as a
+		# pane catching light instead of a hole in the wall
+		var bands: Array = [Color(0.92, 0.95, 1.0), Color(1.0, 1.0, 1.0), Color(1.06, 1.08, 1.12)]
+		var bh: float = hgt / 3.0
+		var gw: float = mw - 0.30
+		var gx: float = p.x
+		if door:
 			var pane: = maxf(0.55, (mw - 1.64) * 0.5)
 			_slab(st, Vector3(p.x - 0.72 - pane * 0.5, (yb + yt) * 0.5, z), pane, 0.05, hgt, 2.0, SLOT_SHOP)
 			_slab(st, Vector3(p.x + 0.72 + pane * 0.5, (yb + yt) * 0.5, z), pane, 0.05, hgt, 2.0, SLOT_SHOP)
-	# mullions on one even module across the bay, so neighbouring bays line up.
-	# Some units get a dark frame, some a pale one: neighbouring shops do not match
-	if style == 1 or style == 2:
-		tint[SLOT_TRIM] = Color(0.42, 0.42, 0.44)
+			_slab(st, Vector3(p.x - 0.72 - pane * 0.5, yt - 0.02, z + 0.01), pane, 0.07, 0.05, 1.0, SLOT_TRIM)
+			_slab(st, Vector3(p.x + 0.72 + pane * 0.5, yt - 0.02, z + 0.01), pane, 0.07, 0.05, 1.0, SLOT_TRIM)
+		else:
+			for bi2 in range(3):
+				tint[SLOT_SHOP] = keep_g * bands[bi2]
+				_slab(st, Vector3(gx, yb + bh * (float(bi2) + 0.5), z), gw, 0.05, bh + 0.01, 2.0, SLOT_SHOP)
+			tint[SLOT_SHOP] = keep_g
+			# edge thickness where the pane meets the frame
+			_slab(st, Vector3(gx, yt - 0.02, z + 0.01), gw, 0.07, 0.05, 1.0, SLOT_TRIM)
+			_slab(st, Vector3(gx, yb + 0.02, z + 0.01), gw, 0.07, 0.05, 1.0, SLOT_TRIM)
+	# mullions on one even module across the bay, so neighbouring bays line up
+	tint[SLOT_TRIM] = frame_c
 	var nb: int = maxi(1, int(round((mw - 0.60) / 1.25)))
 	var step: float = (mw - 0.60) / float(nb)
 	for i in range(nb + 1):
@@ -216,13 +222,10 @@ func _shopfront(st: Array, p: Vector3, mw: float, door: bool) -> void:
 	if not door:
 		_slab(st, Vector3(p.x, (yb + yt) * 0.5, p.z + 0.36), 0.09, 0.14, hgt, 1.0, SLOT_TRIM)
 	else:
-		# a dark reveal behind the leaf, so the doorway is a recess and not a panel
-		# lying flat on the wall
 		_slab(st, Vector3(p.x, (yb + yt) * 0.5, p.z + 0.24), 1.36, 0.04, hgt - 0.06, 1.0, SLOT_ROOF)
+		tint[SLOT_TRIM] = frame_c
 		_slab(st, Vector3(p.x - 0.66, (yb + yt) * 0.5, p.z + 0.37), 0.10, 0.16, hgt, 1.0, SLOT_TRIM)
 		_slab(st, Vector3(p.x + 0.66, (yb + yt) * 0.5, p.z + 0.37), 0.10, 0.16, hgt, 1.0, SLOT_TRIM)
-		# the leaf, darker than the pavement so it separates from it, with a step
-		# under it and a head band that joins the transom to the door head
 		tint[SLOT_TRIM] = Color(0.58, 0.44, 0.33)
 		_slab(st, Vector3(p.x, yb + 1.02, p.z + 0.30), 1.18, 0.05, 2.02, 1.0, SLOT_TRIM)
 		tint[SLOT_TRIM] = keep_t
@@ -231,35 +234,67 @@ func _shopfront(st: Array, p: Vector3, mw: float, door: bool) -> void:
 		tint[SLOT_ROOF] = Color(0.35, 0.33, 0.30)
 		_slab(st, Vector3(p.x + 0.40, yb + 1.02, p.z + 0.34), 0.07, 0.06, 0.34, 1.0, SLOT_ROOF)
 		tint[SLOT_ROOF] = keep_r
-	# canopy: a slab with a dark underside and a fascia at its front edge, so it
-	# reads as an awning with thickness instead of a plank stuck to the wall
+	# canopy: slab, a recessed soffit that is lighter than its border, a fascia line
+	# at the front edge, and a spill of light under it from a lit unit
 	_slab(st, Vector3(p.x, p.y + 3.00, p.z + 0.37 + deep * 0.5), mw, deep, 0.14, 1.0, SLOT_TRIM)
-	_slab(st, Vector3(p.x, p.y + 2.91, p.z + 0.37 + deep * 0.5), mw - 0.06, deep - 0.04, 0.05, 1.0, SLOT_ROOF)
-	_slab(st, Vector3(p.x, p.y + 2.84, p.z + 0.35), mw, 0.06, 0.10, 1.0, SLOT_ROOF)
-	# the name board: a framed panel on the fascia with an even run of blocks on a
-	# common baseline. The ground and the blocks both vary per unit, warm or cool,
-	# so neighbouring shops never look like the same sign twice.
+	tint[SLOT_ROOF] = Color(0.16, 0.16, 0.18)
+	_slab(st, Vector3(p.x, p.y + 2.90, p.z + 0.37 + deep * 0.5), mw - 0.06, deep - 0.04, 0.06, 1.0, SLOT_ROOF)
+	tint[SLOT_ROOF] = Color(0.34, 0.33, 0.32)
+	_slab(st, Vector3(p.x, p.y + 2.90, p.z + 0.37 + deep * 0.5), mw - 0.42, deep - 0.34, 0.04, 1.0, SLOT_ROOF)
+	if not style == 1:
+		tint[SLOT_ROOF] = (Color(0.95, 0.82, 0.62) if warm else Color(0.72, 0.80, 0.92))
+		_slab(st, Vector3(p.x, p.y + 2.88, p.z + 0.37 + deep * 0.55), mw - 0.70, deep - 0.50, 0.03, 1.0, SLOT_ROOF)
+	tint[SLOT_ROOF] = keep_r
+	_slab(st, Vector3(p.x, p.y + 2.82, p.z + 0.35), mw, 0.06, 0.08, 1.0, SLOT_TRIM)
+	# the name board: framed panel, ground varies per unit, blocks grouped into
+	# words with a wider gap between groups and uneven widths, and one unit gets a
+	# taller block as a logo mark
 	var ground_a: Array = [Color(0.34, 0.12, 0.11), Color(0.12, 0.28, 0.20), Color(0.42, 0.32, 0.12), Color(0.16, 0.26, 0.34)]
-	var block_a: Array = [Color(1.55, 1.48, 1.30), Color(1.30, 1.45, 1.55), Color(1.50, 1.35, 1.05)]
+	var block_a: Array = [Color(1.0, 0.96, 0.86), Color(0.86, 0.93, 1.0), Color(0.98, 0.90, 0.70)]
 	var gi: int = hv % 4
 	var bi: int = int(hv / 4) % 3
-	tint[SLOT_TRIM] = Color(0.86, 0.84, 0.80)
+	var logo: bool = hv % 5 == 0
+	tint[SLOT_TRIM] = frame_c
 	_slab(st, Vector3(p.x, p.y + 3.22, p.z + 0.37 + deep), mw - 0.14, 0.09, 0.48, 1.0, SLOT_TRIM)
 	tint[SLOT_TRIM] = keep_t
 	tint[SLOT_ROOF] = ground_a[gi]
 	_slab(st, Vector3(p.x, p.y + 3.22, p.z + 0.37 + deep + 0.03), mw - 0.30, 0.06, 0.34, 1.0, SLOT_ROOF)
 	tint[SLOT_ROOF] = keep_r
-	var nblk: int = 3 + int(hv / 12) % 3
-	var bw: float = 0.26 + 0.10 * float(hv % 3)
-	var gap: float = 0.16
-	var run_w: float = float(nblk) * bw + float(nblk - 1) * gap
+	# lay out word groups inside the board
+	var words: int = 1 + hv % 3
+	var widths: Array = []
+	var total: float = 0.0
+	for w3 in range(words):
+		var nblk: int = 2 + int((hv + w3 * 3) / 2) % 3
+		var gw3: float = 0.0
+		for b3 in range(nblk):
+			var bw3: float = [0.09, 0.13, 0.17, 0.22][(hv + w3 + b3) % 4]
+			widths.append(bw3)
+			gw3 += bw3 + 0.055
+		gw3 -= 0.055
+		widths.append(-1.0)
+		widths.append(gw3)
+		total += gw3 + 0.20
+	total -= 0.20
+	var x0: float = p.x - total * 0.5
+	var cursor: float = x0
+	var tall_done: bool = false
 	tint[SLOT_TRIM] = block_a[bi]
-	for b2 in range(nblk):
-		var bxx: float = p.x - run_w * 0.5 + bw * 0.5 + float(b2) * (bw + gap)
-		_slab(st, Vector3(bxx, p.y + 3.22, p.z + 0.37 + deep + 0.07), bw, 0.04, 0.19, 1.0, SLOT_TRIM)
+	for it in widths:
+		if it is float and float(it) < 0.0:
+			continue
+		if it is float and float(it) > 0.30:
+			cursor += 0.20
+			continue
+		var bw4: float = float(it)
+		var th4: float = 0.19
+		if logo and not tall_done:
+			th4 = 0.27
+			tall_done = true
+		_slab(st, Vector3(cursor + bw4 * 0.5, p.y + 3.22, p.z + 0.37 + deep + 0.07), bw4, 0.04, th4, 1.0, SLOT_TRIM)
+		cursor += bw4 + 0.055
 	tint[SLOT_TRIM] = keep_t
-	# the wall band above the canopy: the strip between the awning and the first
-	# floor sill was a bare beige panel, and it made every block look unfinished
+	# the wall band above the canopy
 	tint[SLOT_TRIM] = ground_a[(gi + 1) % 4] * 1.25
 	_slab(st, Vector3(p.x, p.y + 3.62, p.z + 0.36), mw - 0.24, 0.06, 0.30, 1.0, SLOT_TRIM)
 	tint[SLOT_TRIM] = block_a[bi] * 0.9
