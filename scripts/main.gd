@@ -564,6 +564,9 @@ func _ready() -> void :
 	elif "--marchettishot" in args:
 		await _run_marchettishot()
 		return
+	elif "--carshore" in args:
+		await _run_carshore()
+		return
 	elif "--shoretest" in args:
 		await _run_shoretest()
 		return
@@ -3468,6 +3471,32 @@ func _run_scrapshot() -> void :
 			print("PROJ ", String(sh[2]), " ", pr[0], " ", cam.unproject_position(pr[1]))
 		get_viewport().get_texture().get_image().save_png("/tmp/shots4/" + String(sh[2]))
 	print("SCRAPSHOT done")
+	get_tree().quit()
+
+func _run_carshore() -> void :
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var t: = 0
+	while not _boot_closed and t < 1200:
+		t += 1
+		await _frames(1)
+	var ex: Vector4 = city.edge_extents()
+	var rail_z: float = ex.w + 10.0
+	var cb: VehicleBody3D = car
+	cb.global_position = Vector3(0.0, 0.8, rail_z - 14.0)
+	cb.rotation.y = PI
+	cb.sleeping = false
+	await _frames(10)
+	cb.linear_velocity = Vector3(0.0, 0.0, 20.0)
+	var peak: float = cb.global_position.z
+	var frames: = 0
+	for i in range(240):
+		await get_tree().physics_frame
+		frames += 1
+		peak = maxf(peak, cb.global_position.z)
+		if i % 40 == 0:
+			print("CARSHORE t=", i, " z=", snappedf(cb.global_position.z, 0.01), " vz=", snappedf(cb.linear_velocity.z, 0.01))
+	print("CARSHORE rail_z=", rail_z, " start=", rail_z - 14.0, " peak_z=", snappedf(peak, 0.01), " end_z=", snappedf(cb.global_position.z, 0.01), " passed=", peak > rail_z + 0.6)
 	get_tree().quit()
 
 func _run_shoretest() -> void :
