@@ -147,8 +147,15 @@ func _shopfront(st: Array, p: Vector3, mw: float, door: bool) -> void:
 	# plinth: one line under every bay, door or not
 	_slab(st, Vector3(p.x, p.y + 0.17, p.z + 0.34), mw - 0.24, 0.26, 0.34, 1.0, SLOT_TRIM)
 	if shutter:
-		tint[SLOT_TRIM] = Color(0.62, 0.64, 0.66)
+		# a shut unit is still metal catching the street, not a hole: a higher value
+		# than before, with vertical breaks so the corrugation reads
+		tint[SLOT_TRIM] = Color(0.80, 0.82, 0.84)
 		_slab(st, Vector3(p.x, (yb + yt) * 0.5, z), mw - 0.26, 0.06, hgt - 0.04, 1.0, SLOT_TRIM)
+		for vb in range(4):
+			var vx: float = p.x - (mw - 0.60) * 0.5 + float(vb) * ((mw - 0.60) / 3.0)
+			tint[SLOT_TRIM] = Color(0.62, 0.64, 0.66) if vb % 2 == 0 else Color(0.92, 0.94, 0.96)
+			_slab(st, Vector3(vx, (yb + yt) * 0.5, z + 0.035), 0.07, 0.03, hgt - 0.06, 1.0, SLOT_TRIM)
+		tint[SLOT_TRIM] = keep_t
 		# A roller shutter reads by its bottom rail and a few deep grooves, not by an
 		# even ladder of thin lines: at 20 m the even ribs turned into stripes.
 		tint[SLOT_ROOF] = Color(0.52, 0.54, 0.57)
