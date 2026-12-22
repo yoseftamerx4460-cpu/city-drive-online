@@ -149,11 +149,18 @@ func _shopfront(st: Array, p: Vector3, mw: float, door: bool) -> void:
 	if shutter:
 		tint[SLOT_TRIM] = Color(0.62, 0.64, 0.66)
 		_slab(st, Vector3(p.x, (yb + yt) * 0.5, z), mw - 0.26, 0.06, hgt - 0.04, 1.0, SLOT_TRIM)
-		tint[SLOT_ROOF] = Color(0.45, 0.47, 0.50)
-		var ribs: int = maxi(3, int(hgt / 0.22))
+		# A roller shutter reads by its bottom rail and a few deep grooves, not by an
+		# even ladder of thin lines: at 20 m the even ribs turned into stripes.
+		tint[SLOT_ROOF] = Color(0.52, 0.54, 0.57)
+		var ribs: int = 5
 		for r in range(ribs):
-			var ry: float = yb + 0.11 + float(r) * ((hgt - 0.22) / float(maxi(ribs - 1, 1)))
-			_slab(st, Vector3(p.x, ry, z + 0.035), mw - 0.30, 0.03, 0.035, 1.0, SLOT_ROOF)
+			var ry: float = yb + 0.30 + float(r) * ((hgt - 0.70) / float(ribs - 1))
+			tint[SLOT_ROOF] = Color(0.36, 0.38, 0.41) if r % 2 == 0 else Color(0.44, 0.46, 0.49)
+			_slab(st, Vector3(p.x, ry, z + 0.04), mw - 0.30, 0.035, 0.06, 1.0, SLOT_ROOF)
+		tint[SLOT_ROOF] = Color(0.30, 0.31, 0.33)
+		_slab(st, Vector3(p.x, yb + 0.12, z + 0.045), mw - 0.28, 0.045, 0.16, 1.0, SLOT_ROOF)
+		tint[SLOT_ROOF] = Color(0.22, 0.23, 0.25)
+		_slab(st, Vector3(p.x, yt - 0.12, z + 0.045), mw - 0.30, 0.05, 0.24, 1.0, SLOT_ROOF)
 		tint[SLOT_ROOF] = keep_r
 		tint[SLOT_TRIM] = keep_t
 	else:
@@ -261,15 +268,16 @@ func _shopfront(st: Array, p: Vector3, mw: float, door: bool) -> void:
 	_slab(st, Vector3(p.x, p.y + 2.90, p.z + 0.37 + deep * 0.5), mw - 0.06, deep - 0.04, 0.06, 1.0, SLOT_ROOF)
 	tint[SLOT_ROOF] = Color(0.34, 0.33, 0.32)
 	_slab(st, Vector3(p.x, p.y + 2.90, p.z + 0.37 + deep * 0.5), mw - 0.42, deep - 0.34, 0.04, 1.0, SLOT_ROOF)
-	# the light under the canopy: broken into uneven segments that fall away from
-	# the middle instead of one bright tube running the full width of every unit
+	# the light under the canopy: three nested patches, each narrower and warmer than
+	# the one around it, so it falls away toward the frames instead of ending on a
+	# hard edge the way a single bright band did
 	if not style == 1:
-		tint[SLOT_ROOF] = (Color(0.58, 0.50, 0.38) if warm else Color(0.42, 0.47, 0.55))
-		var segs: int = 2 + hv % 2
-		for sg in range(segs):
-			var sw: float = (mw - 0.90) * [0.34, 0.22, 0.16][(hv + sg) % 3]
-			var sx2: float = p.x - (mw - 0.90) * 0.5 + 0.15 + float(sg) * ((mw - 1.20) / float(maxi(segs - 1, 1)))
-			_slab(st, Vector3(sx2, p.y + 2.88, p.z + 0.37 + deep * 0.55), sw, deep - 0.50, 0.03, 1.0, SLOT_ROOF)
+		var spill: Array = ([Color(0.50, 0.44, 0.34), Color(0.66, 0.58, 0.44), Color(0.80, 0.72, 0.56)] if warm else [Color(0.36, 0.40, 0.46), Color(0.46, 0.51, 0.58), Color(0.56, 0.62, 0.70)])
+		for sg2 in range(3):
+			tint[SLOT_ROOF] = spill[sg2]
+			var sw2: float = (mw - 0.70) * (1.0 - 0.22 * float(sg2))
+			var sz2: float = (deep - 0.46) * (1.0 - 0.18 * float(sg2))
+			_slab(st, Vector3(p.x + (0.05 if sg2 == 1 else 0.0), p.y + 2.88 + 0.002 * float(sg2), p.z + 0.37 + deep * 0.52), sw2, sz2, 0.02, 1.0, SLOT_ROOF)
 	tint[SLOT_ROOF] = keep_r
 	_slab(st, Vector3(p.x, p.y + 2.82, p.z + 0.35), mw, 0.06, 0.08, 1.0, SLOT_TRIM)
 	# the name board: framed panel, ground varies per unit, blocks grouped into
