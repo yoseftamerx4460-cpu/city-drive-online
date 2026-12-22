@@ -154,7 +154,10 @@ func _shopfront(st: Array, p: Vector3, mw: float, door: bool) -> void:
 		_slab(st, Vector3(p.x + 0.62, (yb + yt) * 0.5, p.z + 0.37), 0.10, 0.16, yt - yb, 1.0, SLOT_TRIM)
 		# the leaf itself, set back between the jambs: the bay had a hole where a
 		# door should be, and a shop with no door reads as a boarded up unit
-		_slab(st, Vector3(p.x, (yb + yt) * 0.5 - 0.10, p.z + 0.31), 1.14, 0.06, yt - yb - 0.20, 1.0, SLOT_GLASS)
+		# the leaf was in the glass slot, so it read as one more pane and the bay
+		# could not be told from the window either side of it. A door is a door:
+		# solid trim colour, set back between the jambs, with a handle.
+		_slab(st, Vector3(p.x, (yb + yt) * 0.5 - 0.10, p.z + 0.31), 1.14, 0.06, yt - yb - 0.20, 1.0, SLOT_TRIM)
 		_slab(st, Vector3(p.x, yb + 1.02, p.z + 0.34), 0.10, 0.08, 0.10, 1.0, SLOT_TRIM)
 	var deep: float = 1.05 if district != "com" else 1.45
 	_slab(st, Vector3(p.x, p.y + 3.20, p.z + 0.37 + deep * 0.5), mw, deep, 0.12, 1.0, SLOT_TRIM)

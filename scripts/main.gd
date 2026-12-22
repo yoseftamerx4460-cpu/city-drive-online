@@ -3582,6 +3582,11 @@ func _run_facadeshot() -> void :
 	if diag != null:
 		diag.visible = false
 	var anchor: = Vector3( - 480.0, 0.0, - 360.0)
+	for a0 in OS.get_cmdline_args():
+		if a0.begins_with("--px="):
+			anchor.x = float(a0.substr(5))
+		elif a0.begins_with("--pz="):
+			anchor.z = float(a0.substr(5))
 	# the kit for a block only exists once the player is near it
 	player.global_position = Vector3(anchor.x, 0.3, anchor.z)
 	await _frames(40)
@@ -3627,14 +3632,53 @@ func _run_facadeshot() -> void :
 	# the geometry does to the building's bounds
 	var cy: float = 1.65
 	var ty: float = 1.6
+	var cx: float = - 455.0
+	var cz: float = - 300.0
+	var tx: float = - 483.0
+	var tz: float = - 338.0
 	for a in OS.get_cmdline_args():
 		if a.begins_with("--camy="):
 			cy = float(a.substr(7))
 		elif a.begins_with("--tgty="):
 			ty = float(a.substr(7))
-	mc.global_position = Vector3( - 455.0, cy, - 300.0)
-	mc.look_at(Vector3( - 483.0, ty, - 338.0), Vector3.UP)
+		elif a.begins_with("--camx="):
+			cx = float(a.substr(7))
+		elif a.begins_with("--camz="):
+			cz = float(a.substr(7))
+		elif a.begins_with("--tgx="):
+			tx = float(a.substr(6))
+		elif a.begins_with("--tgz="):
+			tz = float(a.substr(6))
+	# look_at on a node that was just added reads the transform from before the
+	# move, so every shot was framed from the world origin instead of the camera
+	# position. look_at_from_position does both in one call.
+	mc.look_at_from_position(Vector3(cx, cy, cz), Vector3(tx, ty, tz), Vector3.UP)
 	mc.current = true
+	print("FACADECAM at=", mc.global_position, " tgt=", Vector3(tx, ty, tz), " fwd=", - mc.global_transform.basis.z)
+
+	# paint every kit slot a flat loud colour: which colour the wall comes back as
+	# names the slot that actually draws it, and a slot that shows nowhere is a
+	# slot that is not in the frame at all
+	if "--slotpaint" in OS.get_cmdline_args() and city != null and city.kit_src != null:
+		var loud: Array = [Color(1, 0, 0), Color(0, 1, 0), Color(0, 0, 1), Color(1, 1, 0)]
+		for i in range(4):
+			var m5: StandardMaterial3D = city.kit_src.mats[i]
+			m5.albedo_texture = null
+			m5.vertex_color_use_as_albedo = false
+			m5.albedo_color = loud[i]
+			m5.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			m5.emission_enabled = false
+		for we in find_children("*", "WorldEnvironment", true, false):
+			var w5: = we as WorldEnvironment
+			if w5.environment != null:
+				w5.environment.fog_enabled = false
+				w5.environment.glow_enabled = false
+		if city.coarse_mat != null:
+			city.coarse_mat.albedo_texture = null
+			city.coarse_mat.vertex_color_use_as_albedo = false
+			city.coarse_mat.albedo_color = Color(1, 0, 1)
+			city.coarse_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		print("SLOTPAINT brick=red trim=green glass=blue roof=yellow coarse=magenta")
 	await _frames(6)
 	# clear the pavement: a bus parked in front of the bay hides the very detail
 	# the frame is meant to show
