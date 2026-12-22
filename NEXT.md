@@ -1,31 +1,48 @@
-# Next pass (Marchetti)
+# Next pass
 
-Open, in order:
+## Marchetti: closed (Dec 22, 02:00)
 
-1. Office frame: the office behind the curtain (big table, neighbourhood map on
-   the wall, safe at local (-5.5, 0.39, -4.5)) has no honest frame yet. Cameras
-   keep landing on the neighbouring block. Fix: print the place origin and the
-   room node's global transform at runtime, then convert local office
-   coordinates with to_global() instead of guessing world positions.
-2. Side-street face: the side elevation (green/gold band, lit window, service
-   door) is built on both z faces of the shell. Same camera problem.
-3. Door frame: mar_door is not square to the frontage, the building sits at the
-   left edge.
-4. Build: no Marchetti-only APK. One build carrying the dressed den and
-   Marchetti, then checks (orientation / gl_compatibility / both ABIs /
-   versionCode) and upload. Held Vipers build: https://gofile.io/d/DIYhN0Ym
+The two items that stood open were the shot rig, not the building:
 
-Done and committed (do not redo): boards floor laid as geometry above the tile
-(the floor texture falls back to grey tile in the --lowq gl_compatibility render
-path, and a slab a few mm above the floor plane never draws), cloth tables with
-skirts/hem/plates, chairs with legs and a pull-out, seated leader with hands to
-the table, standing man's arms down, brown hair and skin on the gang rig, shirt
-placket instead of the white chest patch, gold MARCHETTI board, banded window
-light with silhouettes, aged mirror, wine rack, photographs, chalkboard, dark
-ceiling, no shared yellow interior sign, floating kerb slab deleted.
+- The first frame of every capture run was one render behind, so it saved the
+  boot view; and several cameras stood *inside* the shell (the block runs
+  x 299..332, the door is at x 310). `--marchettishot` now derives every camera
+  from `places.places["marchetti"]["ext_door"]` and throws away a warm-up frame.
+- Real defect fixed: the door glass was built twice at the same coordinates and
+  the two panels fought in the depth buffer, combing the top edge of the glass.
+  Duplicate removed, glass toned to a pale lit panel (was a glowing slab).
+- Side elevation is built on both z faces as designed, but both faces are party
+  walls against the neighbouring buildings in the same block, so they never show
+  from the street. Left in place; nothing to fix.
 
-Shot rig: `--marchettishot` writes /tmp/shots4/mar_*.png; the camera pose is
-re-asserted before each capture because the player can drift after a teleport.
+## The Hounds: first pass built (Dec 22, 02:03)
+
+New gang place, id `hounds`, reserved lot (i 3, j 2), red/black, exterior done:
+
+- garage mouth: rolled-up shutter drum over the doorway, guides down both sides,
+  red lamp over it with a red omni light
+- the sign: dark board with a dog's head (ears, muzzle, two eyes) in cream, red
+  rule under it, and the Arabic name on the generic board above
+- winners' names board on the pier beside the door: six cream lines with red
+  numbers, because the wall is the prize
+- the lift bay out in the alley: two posts, crossbar, arms, a canopy, and a car
+  up in the air with its wheels hanging (the one thing nowhere else has)
+- two low modified cars at the kerb, tyres stacked, a barrel with a fire in it
+  and an orange light, one of them on the pavement watching the street
+- interior reuses the garage room set (lift, shelves, bench, tyres) for now
+
+Open on it:
+
+1. Front wall still reads mauve-pink, not red and black: the place colour tints
+   the facade texture and even a very dark red comes out mauve. Needs either a
+   darker facade set for this place or painted panels over the piers.
+2. The lot faces a street, so it is a corner garage and not the narrow alley
+   behind the commercial street the design asks for. Needs a lot behind the row
+   whose only frontage is an alley, or a wall built across the street mouth.
+3. The café above the garage (counter, chairs, TV, jukebox) is not built; the
+   interior is the garage room only.
+4. Door is the generic 1.5 m leaf inside the shutter frame. A real garage-wide
+   opening needs the facade hole widened for this place.
 
 ## Merge pass notes (Dec 7, night)
 

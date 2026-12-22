@@ -112,6 +112,7 @@ func build(font_in: Font) -> void :
 		{"id": "cafe", "z": -325.0, "col": Color(0.3, 0.5, 0.45), "key": "place_cafe", "fac": "facade_old1", "lot": "cafe"}, 
 		{"id": "vipers", "z": -296.0, "col": Color(0.42, 0.16, 0.55), "key": "place_vipers", "gang": true, "fac": "facade_old1", "lot": "vipers"}, 
 		{"id": "marchetti", "z": -320.0, "col": Color(0.16, 0.34, 0.2), "key": "place_marchetti", "gang": true, "fac": "facade_old1", "lot": "marchetti"}, 
+		{"id": "hounds", "z": -296.0, "col": Color(0.10, 0.015, 0.02), "key": "place_hounds", "gang": true, "fac": "facade_com1", "lot": "hounds"}, 
 		{"id": "scrap", "z": -320.0, "col": Color(0.80, 0.56, 0.12), "key": "place_scrap", "gang": true, "fac": "facade_com1", "lot": "scrap", "yard": true}, 
 	]
 	var idx: = 0
@@ -267,6 +268,8 @@ func build(font_in: Font) -> void :
 			_dress_vipers(ext, zc)
 		if String(d["id"]) == "marchetti":
 			_dress_marchetti(ext, zc)
+		if String(d["id"]) == "hounds":
+			_dress_hounds(ext, zc)
 		# the room lives inside this building, its front wall right behind the doorway
 		var origin: = Vector3(85.6 + ox, 0.14, zc + oz)
 		places[d["id"]] = {"origin": origin, "label": d["key"], "ext_door": Vector3(78.2 + ox, 0.2, zc + oz)}
@@ -1353,6 +1356,109 @@ func _dress_marchetti(ext: Node3D, zc: float) -> void :
 		wl.light_color = Color(1.0, 0.78, 0.5)
 		ext.add_child(wl)
 
+## The Hounds: a narrow alley behind the commercial street, red and black, and a
+## car standing in the air on a two-post lift. Nothing else in the city has a car
+## off the ground, and that is what makes the alley read from the street mouth
+## before anything else in it does.
+func _wheel_at(parent: Node3D, pos: Vector3, radius: float, width: float, col: Color) -> void :
+	var w: = CylinderMesh.new()
+	w.top_radius = radius
+	w.bottom_radius = radius
+	w.height = width
+	var wm: = MeshInstance3D.new()
+	wm.mesh = w
+	wm.material_override = _m(col)
+	wm.position = pos
+	wm.rotation.z = PI * 0.5
+	parent.add_child(wm)
+
+func _dress_hounds(ext: Node3D, zc: float) -> void :
+	var red: = Color(0.60, 0.09, 0.10)
+	var dark: = Color(0.10, 0.10, 0.11)
+	var steel: = Color(0.40, 0.42, 0.45)
+	var cream: = Color(0.88, 0.86, 0.80)
+	# the mouth: a roller shutter rolled up over the doorway with its guides down
+	# both sides, so it reads as a garage door and not as another shop door
+	_box(ext, Vector3(0.34, 0.62, 3.5), Vector3(79.58, 2.98, zc), steel, true)
+	_box(ext, Vector3(0.10, 0.34, 3.3), Vector3(79.50, 2.50, zc), Color(0.34, 0.36, 0.39), false)
+	for side in [-1.0, 1.0]:
+		_box(ext, Vector3(0.16, 2.9, 0.16), Vector3(79.44, 1.45, zc + side * 1.66), dark, true)
+	# the red lamp over the mouth: the alley's only colour from the street
+	_box(ext, Vector3(0.12, 0.18, 0.62), Vector3(79.38, 2.78, zc), Color(1.0, 0.22, 0.16), false, 1.8)
+	var rl: = OmniLight3D.new()
+	rl.position = Vector3(78.5, 2.6, zc)
+	rl.omni_range = 9.0
+	rl.light_energy = 1.1
+	rl.light_color = Color(1.0, 0.24, 0.18)
+	ext.add_child(rl)
+	# the sign: a dark board with a dog's head on it, ears and muzzle and two eyes,
+	# and under it the names of the ones who won
+	_box(ext, Vector3(0.14, 1.36, 4.8), Vector3(79.50, 4.06, zc), Color(0.07, 0.07, 0.08), true)
+	_box(ext, Vector3(0.12, 0.10, 4.84), Vector3(79.46, 4.74, zc), red, false)
+	_box(ext, Vector3(0.10, 0.90, 0.92), Vector3(79.40, 4.10, zc), cream, false)
+	for side in [-1.0, 1.0]:
+		_box(ext, Vector3(0.10, 0.46, 0.22), Vector3(79.40, 4.66, zc + side * 0.40), cream, false)
+		_box(ext, Vector3(0.12, 0.13, 0.15), Vector3(79.33, 4.18, zc + side * 0.24), Color(0.05, 0.05, 0.06), false)
+	_box(ext, Vector3(0.12, 0.40, 0.48), Vector3(79.33, 3.86, zc), cream, false)
+	_box(ext, Vector3(0.14, 0.14, 0.18), Vector3(79.26, 3.94, zc), Color(0.05, 0.05, 0.06), false)
+	# the winners' names: a board on the pier beside the door, six lines and a
+	# number against each, because the wall is the prize here
+	_box(ext, Vector3(0.12, 1.42, 2.30), Vector3(79.48, 1.86, zc + 4.5), Color(0.07, 0.07, 0.08), true)
+	_box(ext, Vector3(0.13, 0.06, 2.34), Vector3(79.46, 2.60, zc + 4.5), red, false)
+	for i in range(6):
+		_box(ext, Vector3(0.10, 0.06, 1.30 - 0.10 * float(i % 3)), Vector3(79.42, 2.34 - 0.22 * float(i), zc + 4.24), cream, false)
+		_box(ext, Vector3(0.10, 0.06, 0.22), Vector3(79.42, 2.34 - 0.22 * float(i), zc + 5.42), red, false)
+	# the lift bay out in the alley: two posts, a crossbar, the arms, and a car up
+	# in the air with its wheels hanging
+	var lz: float = zc - 5.6
+	for side in [-1.0, 1.0]:
+		_box(ext, Vector3(0.24, 3.30, 0.24), Vector3(77.0, 1.65, lz + side * 1.95), steel, true)
+		_box(ext, Vector3(0.40, 0.16, 0.40), Vector3(77.0, 0.08, lz + side * 1.95), dark, false)
+	_box(ext, Vector3(0.28, 0.24, 4.30), Vector3(77.0, 3.34, lz), steel, false)
+	_box(ext, Vector3(2.10, 0.14, 3.90), Vector3(77.45, 1.58, lz), steel, false)
+	for side in [-1.0, 1.0]:
+		_box(ext, Vector3(1.30, 0.10, 0.26), Vector3(77.60, 1.50, lz + side * 1.10), steel, false)
+	# the car on the lift: low, wide, dark red with a black bonnet
+	_box(ext, Vector3(1.88, 0.50, 4.10), Vector3(77.45, 2.02, lz), Color(0.34, 0.07, 0.08), true)
+	_box(ext, Vector3(1.80, 0.10, 1.50), Vector3(77.45, 2.30, lz - 1.20), Color(0.08, 0.08, 0.09), false)
+	_box(ext, Vector3(1.70, 0.42, 1.90), Vector3(77.45, 2.48, lz + 0.30), Color(0.10, 0.09, 0.10), false)
+	_box(ext, Vector3(1.62, 0.34, 1.40), Vector3(77.45, 2.52, lz + 0.34), Color(0.16, 0.18, 0.22), false)
+	_box(ext, Vector3(1.74, 0.07, 0.34), Vector3(77.45, 2.36, lz + 2.06), Color(0.09, 0.09, 0.10), false)
+	for wz in [lz - 1.35, lz + 1.35]:
+		for wx in [76.62, 78.28]:
+			_wheel_at(ext, Vector3(wx, 1.82, wz), 0.34, 0.24, Color(0.07, 0.07, 0.08))
+	# the canopy over the bay, so the car is not standing in the open sky
+	_box(ext, Vector3(4.60, 0.14, 5.40), Vector3(77.4, 3.90, lz), Color(0.30, 0.31, 0.34), true)
+	for side in [-1.0, 1.0]:
+		_box(ext, Vector3(0.16, 3.90, 0.16), Vector3(75.3, 1.95, lz + side * 2.60), dark, true)
+	# two of their cars at the kerb: low, wide, modified, all of them sitting on
+	# the ground with no daylight under the sills
+	for spec in [[zc + 2.6, Color(0.13, 0.13, 0.15)], [zc + 6.9, Color(0.30, 0.08, 0.09)]]:
+		var cz2: float = float(spec[0])
+		var cc: Color = spec[1] as Color
+		_box(ext, Vector3(1.98, 0.42, 4.30), Vector3(76.5, 0.34, cz2), cc, true)
+		_box(ext, Vector3(1.88, 0.09, 1.40), Vector3(76.5, 0.58, cz2 - 1.10), Color(0.08, 0.08, 0.09), false)
+		_box(ext, Vector3(1.74, 0.34, 1.90), Vector3(76.5, 0.72, cz2 + 0.30), cc.darkened(0.25), false)
+		_box(ext, Vector3(1.66, 0.28, 1.40), Vector3(76.5, 0.76, cz2 + 0.34), Color(0.14, 0.15, 0.18), false)
+		_box(ext, Vector3(1.80, 0.08, 0.36), Vector3(76.5, 0.62, cz2 + 2.10), Color(0.09, 0.09, 0.10), false)
+		for wz in [cz2 - 1.40, cz2 + 1.40]:
+			for wx in [75.68, 77.32]:
+				_wheel_at(ext, Vector3(wx, 0.32, wz), 0.31, 0.22, Color(0.06, 0.06, 0.07))
+	# the barrel with a fire in it, for the nights, and tyres against the pier
+	_disc(ext, 0.34, 0.86, Vector3(76.4, 0.43, zc + 8.6), Color(0.24, 0.22, 0.20))
+	_box(ext, Vector3(0.30, 0.16, 0.30), Vector3(76.4, 0.92, zc + 8.6), Color(1.0, 0.45, 0.12), false, 1.7)
+	var fl: = OmniLight3D.new()
+	fl.position = Vector3(76.4, 1.35, zc + 8.6)
+	fl.omni_range = 6.5
+	fl.light_energy = 1.3
+	fl.light_color = Color(1.0, 0.48, 0.16)
+	ext.add_child(fl)
+	for i in range(3):
+		_disc(ext, 0.36, 0.24, Vector3(78.9, 0.12 + 0.24 * float(i), zc + 2.9), Color(0.09, 0.09, 0.10))
+	_box(ext, Vector3(0.5, 0.34, 0.42), Vector3(78.8, 0.17, zc + 3.7), Color(0.20, 0.19, 0.17), false)
+	# one of them on the pavement by the mouth, arms down, watching the street
+	_gang_member(ext, Vector3(77.9, 0.0, zc + 2.0), - PI * 0.5 + 0.35, Color(0.20, 0.10, 0.11))
+
 var rooms: = {}
 var yard_roots: = {}
 
@@ -1380,7 +1486,7 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			floor_tint = Color(0.60, 0.53, 0.45)
 			wall_tint = Color(0.80, 0.74, 0.65)
 			wains = "mg:Trim"
-		"garage":
+		"garage", "hounds":
 			floor_tex = "mg:Concrete_Asphalt"
 			floor_uv = 0.3
 			floor_tint = Color(0.36, 0.35, 0.34)
@@ -1639,7 +1745,7 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 				_box(r, Vector3(0.75, 0.55, 0.10), Vector3(vx2, 2.55, fz2), Color(0.22, 0.23, 0.24), false)
 			_box(r, Vector3(0.12, ROOM_H, 0.12), Vector3(5.4, ROOM_H * 0.5, fz2 + 0.02), Color(0.30, 0.30, 0.28), false)
 			_tbox(r, Vector3(ROOM_X + 1.0, 0.20, ROOM_Z + 1.0), Vector3(0, ROOM_H + 0.42, 0), "mg:Concrete", 0.4, Color(0.44, 0.43, 0.41), false)
-		"garage":
+		"garage", "hounds":
 			_tbox(r, Vector3(3.4, 0.06, 0.9), Vector3(-2.6, 0.94, -4.3), "metal", 1.2, Color(0.8, 0.82, 0.85), false)
 			_box(r, Vector3(3.4, 0.9, 0.85), Vector3(-2.6, 0.45, -4.3), Color(0.3, 0.3, 0.33))
 			_box(r, Vector3(3.4, 0.06, 0.9), Vector3(-2.6, 0.02, -4.3), Color(0.22, 0.22, 0.24), false)

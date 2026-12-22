@@ -564,6 +564,9 @@ func _ready() -> void :
 	elif "--marchettishot" in args:
 		await _run_marchettishot()
 		return
+	elif "--houndsshot" in args:
+		await _run_houndsshot()
+		return
 	elif "--marpos" in args:
 		await _run_marpos()
 		return
@@ -3459,6 +3462,43 @@ func _run_scrapshot() -> void :
 			print("PROJ ", String(sh[2]), " ", pr[0], " ", cam.unproject_position(pr[1]))
 		get_viewport().get_texture().get_image().save_png("/tmp/shots4/" + String(sh[2]))
 	print("SCRAPSHOT done")
+	get_tree().quit()
+
+func _run_houndsshot() -> void :
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var t: = 0
+	while not _boot_closed and t < 1200:
+		t += 1
+		await _frames(1)
+	player.frozen = true
+	player.visible = false
+	var pl: Dictionary = places.places.get("hounds", {})
+	print("HOUNDS place=", pl)
+	var d: Vector3 = pl.get("ext_door", Vector3.ZERO)
+	var sc: Camera3D = Camera3D.new()
+	sc.fov = 70.0
+	sc.far = 900.0
+	add_child(sc)
+	if cam != null:
+		cam.current = false
+	var shots: = [[d + Vector3(-12.0, 1.4, 0.0), d + Vector3(0.0, 2.6, 0.0), "warm.png"],
+			[d + Vector3(-12.0, 1.4, 0.0), d + Vector3(0.0, 2.6, 0.0), "hd_mouth.png"],
+			[d + Vector3(-19.0, 1.5, 6.0), d + Vector3(1.0, 2.4, -2.0), "hd_wide.png"],
+			[d + Vector3(-11.0, 1.5, -6.0), d + Vector3(1.5, 2.2, -5.6), "hd_lift.png"],
+			[d + Vector3(-8.0, 1.5, 3.0), d + Vector3(1.0, 2.2, 4.5), "hd_names.png"]]
+	for shot in shots:
+		var p2: Vector3 = shot[0] as Vector3
+		var t2: Vector3 = shot[1] as Vector3
+		var dir2: Vector3 = t2 - p2
+		sc.global_position = p2
+		sc.rotation = Vector3(atan2(dir2.y, Vector2(dir2.x, dir2.z).length()), atan2( - dir2.x, - dir2.z), 0.0)
+		sc.current = true
+		await _frames(6)
+		sc.current = true
+		await _frames(2)
+		RenderingServer.force_draw(false)
+		get_viewport().get_texture().get_image().save_png("/tmp/shots7/" + str(shot[2]))
 	get_tree().quit()
 
 func _run_marpos() -> void :
