@@ -1,5 +1,45 @@
 # Next pass
 
+## Facades and frames (Dec 22, 15:15)
+
+**Shipped as 0.36** (gofile MOoOUppi, 147,676,578 bytes, md5 c963cf4f...). Verified:
+
+- The shopfront door. It was in the glass slot, so it read as one more pane and
+  no frame ever showed a door. It is a solid panel now. Frame: /tmp/facade/
+  zoom_door_final.png - glazing either side, two jambs, the leaf between them,
+  canopy above, shot from the pavement 10 m out.
+- Window sills under every window, and a cornice along the roofline. Before/after
+  on the street frame, /tmp/facade/sills_pair.png and zoom_corn2.png.
+- Ground floor closed (33db764) and shop glass as a dark box (39caa4d) from the
+  previous run.
+
+**Retracted: the LOD ring.** A mid-distance ring measured from the block CENTRE
+put the kit outside the ring for the whole block - a block is 104 m across, so its
+centre is 52 m from its own wall - and 0.35 shipped with the coarse stand-in
+everywhere. Reverted in 0.36. The "prims 458,009 -> 315,749" figure came from that
+bug and is withdrawn; re-measured with the ring reverted, prims 458,009 -> 458,009,
+draws 137.9 -> 139.4, far-city load step 413 -> 440 ms (medians of three). No frame
+or load win that night.
+
+**Two instrument bugs found and fixed, both mine:**
+- The facadeshot camera framed every shot from the world origin: `look_at` ran on a
+  node whose position had not been applied yet. Use `look_at_from_position`.
+- `substr(7)` on `--tgx=` / `--tgz=` (six-character prefixes) dropped the minus
+  sign, so every target with a negative coordinate landed on the wrong side.
+  Earlier facade pairs were therefore shot from a different viewpoint than
+  described; each pair is still a valid A/B because both sides were wrong the same
+  way.
+
+**Instrument now:** `--facadeshot --px= --pz= --camx= --camz= --tgx= --tgz= --camy=
+--tgty=` and `--slotpaint`, which paints each kit slot a flat colour (brick red,
+trim green, glass blue, roof yellow) and the coarse stand-in magenta, with fog and
+glow off. That colour test is what named the wall in one frame; use it first on any
+"which mesh is this" question.
+
+Still open at street level: interiors behind the shop glass, the residential
+ground floor beyond a door, and the door leaf on the all-wall residential doors
+(unverified - only the com shopfront bay has been seen).
+
 ## Facades (Dec 22, 03:27)
 
 Pushed: 33db764 (ground floor closed), 39caa4d (shop glass as a box, dark, under a
