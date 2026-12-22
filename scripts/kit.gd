@@ -134,9 +134,14 @@ func _shopfront(st: Array, p: Vector3, mw: float, door: bool) -> void:
 	# left the wall untouched, so the quad was either back facing or buried in the
 	# wall piece. A thin box in the same slot is drawn from either side and cannot
 	# be culled, and the shop windows now read as windows.
-	# the door bay gets the leaf instead of glass, or the glass covers the door
+	# the door bay carries the leaf, and the glass continues either side of it;
+	# skipping the glass across the whole bay left a blank stretch of wall
 	if not door:
 		_slab(st, Vector3(p.x, (yb + yt) * 0.5, z), mw - 0.20, 0.06, yt - yb, 2.0, SLOT_GLASS)
+	else:
+		var pane: float = maxf(0.6, (mw - 1.60) * 0.5)
+		_slab(st, Vector3(p.x - 0.70 - pane * 0.5, (yb + yt) * 0.5, z), pane, 0.06, yt - yb, 2.0, SLOT_GLASS)
+		_slab(st, Vector3(p.x + 0.70 + pane * 0.5, (yb + yt) * 0.5, z), pane, 0.06, yt - yb, 2.0, SLOT_GLASS)
 	# dark backing behind the glass, so the ground floor reads as an interior
 	# instead of a window onto the sky (main, 6 Dec: hollow at street level)
 	_slab(st, Vector3(p.x, (yb + yt) * 0.5, z - 0.10), mw - 0.20, 0.04, yt - yb, 1.0, SLOT_ROOF)
