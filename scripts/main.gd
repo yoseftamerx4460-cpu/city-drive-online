@@ -432,6 +432,9 @@ func _ready() -> void :
 		await _run_feeltest()
 	elif "--savetest" in args:
 		await _run_savetest()
+	elif "--mapcost" in args:
+		await _run_mapcost()
+		return
 	elif "--layersplit" in args:
 		await _run_layersplit(args)
 		return
@@ -3513,6 +3516,44 @@ func _layersplit_measure(tag: String) -> void :
 	var pr: = int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 	var ob: = int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME))
 	print("DRAWSPLIT ", tag, " draws=", dc, " prims=", pr, " objs=", ob)
+
+func _mapcost_m(tag: String, n: int) -> void :
+	var dsum: = 0
+	var psum: = 0
+	for i in range(n):
+		await _frames(1)
+		dsum += int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+		psum += int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+	print("MAPCOST ", tag, " draws_avg=", float(dsum) / float(n), " prims_avg=", float(psum) / float(n))
+
+func _run_mapcost() -> void :
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var t: = 0
+	while not _boot_closed and t < 1200:
+		t += 1
+		await _frames(1)
+	await _frames(10)
+	await _mapcost_m("all_on", 8)
+	if map != null:
+		map.visible = false
+	await _mapcost_m("map_off", 8)
+	if map != null:
+		map.visible = true
+	if hud != null:
+		hud.visible = false
+	await _mapcost_m("hud_off", 8)
+	if hud != null:
+		hud.visible = true
+	var sun: DirectionalLight3D = null
+	for dl in find_children("*", "DirectionalLight3D", true, false):
+		sun = dl as DirectionalLight3D
+		break
+	if sun != null:
+		print("MAPCOST sun_shadow_was=", sun.shadow_enabled)
+		sun.shadow_enabled = false
+	await _mapcost_m("shadow_off", 8)
+	get_tree().quit()
 
 func _run_layersplit(args: Array) -> void :
 	game_active = true
