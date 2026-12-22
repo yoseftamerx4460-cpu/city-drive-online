@@ -182,11 +182,31 @@ func _shopfront(st: Array, p: Vector3, mw: float, door: bool) -> void:
 			for k2 in range(4):
 				var kw: float = 0.09 + 0.04 * float((k2 + sh + hv) % 3)
 				_slab(st, Vector3(kx + float(k2) * 0.17, sy + 0.10, z - 0.11), kw, 0.05, 0.15, 1.0, SLOT_ROOF)
-		# the counter: a solid mass in front of the shelves, pale top
-		tint[SLOT_ROOF] = Color(0.14, 0.14, 0.15)
-		_slab(st, Vector3(p.x, yb + 0.50, z - 0.02), mw * 0.56, 0.10, 1.00, 1.0, SLOT_ROOF)
-		tint[SLOT_ROOF] = Color(0.95, 0.93, 0.86)
-		_slab(st, Vector3(p.x, yb + 1.02, z - 0.02), mw * 0.58, 0.11, 0.06, 1.0, SLOT_ROOF)
+		# What sits at the base of the opening is the strongest repeating shape on
+		# the whole facade, so it is not the same block in every unit: a lit counter
+		# face, a low display plinth, or nothing but the floor, at four widths and
+		# off-centre, so no two neighbours match.
+		var base_kind: int = int(hv / 3) % 4
+		var base_w: float = mw * [0.40, 0.52, 0.62, 0.34][base_kind]
+		var base_x: float = p.x + ([-0.14, 0.10, -0.06, 0.16][base_kind]) * mw
+		if base_kind == 0:
+			tint[SLOT_ROOF] = (Color(0.72, 0.62, 0.46) if warm else Color(0.50, 0.58, 0.70))
+			_slab(st, Vector3(base_x, yb + 0.50, z - 0.02), base_w, 0.10, 1.00, 1.0, SLOT_ROOF)
+			tint[SLOT_ROOF] = Color(0.92, 0.90, 0.82)
+			_slab(st, Vector3(base_x, yb + 1.02, z - 0.02), base_w + 0.03, 0.11, 0.06, 1.0, SLOT_ROOF)
+		elif base_kind == 1:
+			tint[SLOT_ROOF] = Color(0.22, 0.21, 0.20)
+			_slab(st, Vector3(base_x, yb + 0.30, z - 0.02), base_w, 0.14, 0.60, 1.0, SLOT_ROOF)
+			tint[SLOT_ROOF] = Color(0.80, 0.78, 0.72)
+			_slab(st, Vector3(base_x, yb + 0.62, z - 0.02), base_w + 0.02, 0.15, 0.05, 1.0, SLOT_ROOF)
+			tint[SLOT_ROOF] = Color(0.30, 0.29, 0.28)
+			for pb in range(3):
+				_slab(st, Vector3(base_x - base_w * 0.30 + float(pb) * base_w * 0.30, yb + 0.80, z - 0.02), 0.10, 0.06, 0.22, 1.0, SLOT_ROOF)
+		elif base_kind == 2:
+			tint[SLOT_ROOF] = Color(0.16, 0.16, 0.17)
+			_slab(st, Vector3(base_x, yb + 0.46, z - 0.02), base_w, 0.10, 0.92, 1.0, SLOT_ROOF)
+			tint[SLOT_ROOF] = Color(0.62, 0.60, 0.55)
+			_slab(st, Vector3(base_x, yb + 0.94, z - 0.02), base_w + 0.02, 0.11, 0.05, 1.0, SLOT_ROOF)
 		tint[SLOT_ROOF] = keep_r
 		# glazing: three stacked bands of slightly different tint, which reads as a
 		# pane catching light instead of a hole in the wall
@@ -241,9 +261,15 @@ func _shopfront(st: Array, p: Vector3, mw: float, door: bool) -> void:
 	_slab(st, Vector3(p.x, p.y + 2.90, p.z + 0.37 + deep * 0.5), mw - 0.06, deep - 0.04, 0.06, 1.0, SLOT_ROOF)
 	tint[SLOT_ROOF] = Color(0.34, 0.33, 0.32)
 	_slab(st, Vector3(p.x, p.y + 2.90, p.z + 0.37 + deep * 0.5), mw - 0.42, deep - 0.34, 0.04, 1.0, SLOT_ROOF)
+	# the light under the canopy: broken into uneven segments that fall away from
+	# the middle instead of one bright tube running the full width of every unit
 	if not style == 1:
-		tint[SLOT_ROOF] = (Color(0.95, 0.82, 0.62) if warm else Color(0.72, 0.80, 0.92))
-		_slab(st, Vector3(p.x, p.y + 2.88, p.z + 0.37 + deep * 0.55), mw - 0.70, deep - 0.50, 0.03, 1.0, SLOT_ROOF)
+		tint[SLOT_ROOF] = (Color(0.58, 0.50, 0.38) if warm else Color(0.42, 0.47, 0.55))
+		var segs: int = 2 + hv % 2
+		for sg in range(segs):
+			var sw: float = (mw - 0.90) * [0.34, 0.22, 0.16][(hv + sg) % 3]
+			var sx2: float = p.x - (mw - 0.90) * 0.5 + 0.15 + float(sg) * ((mw - 1.20) / float(maxi(segs - 1, 1)))
+			_slab(st, Vector3(sx2, p.y + 2.88, p.z + 0.37 + deep * 0.55), sw, deep - 0.50, 0.03, 1.0, SLOT_ROOF)
 	tint[SLOT_ROOF] = keep_r
 	_slab(st, Vector3(p.x, p.y + 2.82, p.z + 0.35), mw, 0.06, 0.08, 1.0, SLOT_TRIM)
 	# the name board: framed panel, ground varies per unit, blocks grouped into
