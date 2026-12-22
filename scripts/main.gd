@@ -3511,6 +3511,14 @@ func _run_marpos() -> void :
 	var pl: Dictionary = places.places["marchetti"]
 	var d: Vector3 = pl.get("ext_door", Vector3(310.0, 0.2, 360.0))
 	print("MARPOS door=", d)
+	for dd in places.doors:
+		if String(dd.get("place", "")) == "hounds":
+			print("HCHECK door=", dd.get("inside"), " pos=", dd.get("pos"), " dest=", dd.get("dest"), " leaf=", dd.get("leaf") != null)
+	if places.rooms.has("hounds"):
+		var rm: Node3D = places.rooms["hounds"] as Node3D
+		print("HCHECK room=", rm.global_position, " children=", rm.get_child_count(), " visible=", rm.is_visible_in_tree())
+	else:
+		print("HCHECK room MISSING")
 	var vis: int = 0
 	var hid: int = 0
 	var roots: = {}
