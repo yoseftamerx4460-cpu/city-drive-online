@@ -3638,7 +3638,7 @@ func _run_facadeshot() -> void :
 	await _frames(4)
 	RenderingServer.force_draw(false)
 	get_viewport().get_texture().get_image().save_png("/tmp/facade/noband.png")
-	print("FACADE saved hid=", hid, " shop_calls=", city.kit_src.shop_calls if city != null and city.kit_src != null else -1)
+	print("FACADE saved hid=", hid,)
 	get_tree().quit()
 
 func _run_whatdraws() -> void :

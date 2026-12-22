@@ -127,29 +127,27 @@ func _q(dst: Dictionary, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vect
 ## a mullion, a projecting awning and a signage band above it. Front wall only, so
 ## everything here is axis aligned with the facade at +z.
 func _shopfront(st: Array, p: Vector3, mw: float, door: bool) -> void:
-	var x0: = p.x - mw * 0.5 + 0.10
-	var x1: = p.x + mw * 0.5 - 0.10
-	var z: = p.z + 0.03
+	var z: = p.z + 0.34
 	var yb: = p.y + 0.35
 	var yt: = p.y + 2.80
-	var g: Dictionary = st[SLOT_GLASS]
-	var col: Color = tint[SLOT_GLASS]
-	_q(g, Vector3(x0, yb, z), Vector3(x1, yb, z), Vector3(x1, yt, z), Vector3(x0, yt, z), Vector3(0, 0, 1), 2.0, true, col)
-	# dark backing 0.4 m behind the glass, so the ground floor reads as an interior
+	# The glass used to be a single quad, and it never showed: a red test colour
+	# left the wall untouched, so the quad was either back facing or buried in the
+	# wall piece. A thin box in the same slot is drawn from either side and cannot
+	# be culled, and the shop windows now read as windows.
+	_slab(st, Vector3(p.x, (yb + yt) * 0.5, z), mw - 0.20, 0.06, yt - yb, 2.0, SLOT_GLASS)
+	# dark backing behind the glass, so the ground floor reads as an interior
 	# instead of a window onto the sky (main, 6 Dec: hollow at street level)
-	var zb: float = z - 0.40
-	var bk: Dictionary = st[SLOT_ROOF]
-	_q(bk, Vector3(x0, yb, zb), Vector3(x1, yb, zb), Vector3(x1, yt, zb), Vector3(x0, yt, zb), Vector3(0, 0, 1), 1.0, true, tint[SLOT_ROOF])
-	_slab(st, Vector3(p.x, p.y + 0.17, p.z + 0.05), mw, 0.30, 0.34, 1.0, SLOT_TRIM)
-	_slab(st, Vector3(p.x, p.y + 2.95, p.z + 0.06), mw, 0.34, 0.30, 1.0, SLOT_TRIM)
+	_slab(st, Vector3(p.x, (yb + yt) * 0.5, z - 0.10), mw - 0.20, 0.04, yt - yb, 1.0, SLOT_ROOF)
+	_slab(st, Vector3(p.x, p.y + 0.17, p.z + 0.36), mw, 0.30, 0.34, 1.0, SLOT_TRIM)
+	_slab(st, Vector3(p.x, p.y + 2.95, p.z + 0.37), mw, 0.34, 0.30, 1.0, SLOT_TRIM)
 	if not door:
-		_slab(st, Vector3(p.x, (yb + yt) * 0.5, p.z + 0.05), 0.09, 0.14, yt - yb, 1.0, SLOT_TRIM)
+		_slab(st, Vector3(p.x, (yb + yt) * 0.5, p.z + 0.36), 0.09, 0.14, yt - yb, 1.0, SLOT_TRIM)
 	else:
-		_slab(st, Vector3(p.x - 0.62, (yb + yt) * 0.5, p.z + 0.06), 0.10, 0.16, yt - yb, 1.0, SLOT_TRIM)
-		_slab(st, Vector3(p.x + 0.62, (yb + yt) * 0.5, p.z + 0.06), 0.10, 0.16, yt - yb, 1.0, SLOT_TRIM)
+		_slab(st, Vector3(p.x - 0.62, (yb + yt) * 0.5, p.z + 0.37), 0.10, 0.16, yt - yb, 1.0, SLOT_TRIM)
+		_slab(st, Vector3(p.x + 0.62, (yb + yt) * 0.5, p.z + 0.37), 0.10, 0.16, yt - yb, 1.0, SLOT_TRIM)
 	var deep: float = 1.05 if district != "com" else 1.45
-	_slab(st, Vector3(p.x, p.y + 3.20, p.z + deep * 0.5), mw, deep, 0.12, 1.0, SLOT_TRIM)
-	_slab(st, Vector3(p.x, p.y + 3.42, p.z + 0.10), mw, 0.26, 0.42, 1.0, SLOT_TRIM)
+	_slab(st, Vector3(p.x, p.y + 3.20, p.z + 0.37 + deep * 0.5), mw, deep, 0.12, 1.0, SLOT_TRIM)
+	_slab(st, Vector3(p.x, p.y + 3.42, p.z + 0.41), mw, 0.26, 0.42, 1.0, SLOT_TRIM)
 
 func _make_mats() -> void:
 	if not mats.is_empty():
