@@ -114,6 +114,7 @@ func build(seed_value: int) -> void :
 	add_child(coll)
 	_step("ground", _ground)
 	_step("west_edge", _west_edge)
+	_step("city_edge", _city_edge)
 	_step("roads", _roads)
 	_step("markings", _markings)
 	_step("medians", _medians)
@@ -449,6 +450,72 @@ func _west_edge() -> void :
 	var wall_x: = rx - ROAD_W * 0.5 - 8.0 - 60.0
 	add_box("metal", Vector3(wall_x, 6.0, 0), Vector3(1.0, 12.0, total + 40.0), 1.0, true, Color(0.52, 0.54, 0.58))
 	_add_collision(Vector3(wall_x, 6.0, 0), Vector3(1.0, 12.0, total + 40.0))
+
+## The city used to just stop: the ground slab ran on for another 450 m past the
+## last road and ended in the sky, and only the west side had a wall. This gives
+## all four sides the edge a city actually has: a parapet along the last road
+## carrying the collision, scrub and a treeline beyond it, and a ridge on the
+## horizon, so the limit is something you can see instead of an invisible wall.
+func _city_edge() -> void :
+	# the west column of blocks stands out past the grid, so the ring follows it
+	# instead of cutting through it
+	var west: = road_x( - 1) - ROAD_W * 0.5 - 8.0 - 60.0
+	var xs: = west - 1.0
+	var xe: = half + 9.0
+	var zs: = - xe
+	var ze: = xe
+	var scrub: = Color(0.50, 0.46, 0.33)
+	var bar: = Color(0.52, 0.52, 0.54)
+	var rail: = Color(0.66, 0.66, 0.68)
+	var cap: = Color(0.74, 0.73, 0.70)
+	var lines: = [[Vector3(0.0, 0.0, ze), xe - xs, false], [Vector3(0.0, 0.0, zs), xe - xs, false], 
+		[Vector3(xe, 0.0, 0.0), ze - zs, true], [Vector3(xs, 0.0, 0.0), ze - zs, true]]
+	for ln in lines:
+		var c: Vector3 = ln[0]
+		var len2: float = float(ln[1])
+		var ns: bool = bool(ln[2])
+		var sz: Vector3 = Vector3(0.60, 1.00, len2) if ns else Vector3(len2, 1.00, 0.60)
+		add_box("metal", c + Vector3(0, 0.50, 0), sz, 1.0, true, bar)
+		_add_collision(c + Vector3(0, 0.50, 0), sz)
+		add_box("metal", c + Vector3(0, 1.06, 0), Vector3(sz.x + 0.18, 0.14, sz.z + 0.18), 1.0, true, cap)
+		add_box("metal", c + Vector3(0, 1.30, 0), Vector3(0.18, 0.18, len2) if ns else Vector3(len2, 0.18, 0.18), 1.0, true, rail)
+		var t2: = - len2 * 0.5
+		while t2 <= len2 * 0.5:
+			var pp: Vector3 = Vector3(c.x + t2, 1.00, c.z) if ns else Vector3(c.x, 1.00, c.z + t2)
+			add_box("metal", pp, Vector3(0.22, 0.80, 0.22), 1.0, true, rail)
+			t2 += 24.0
+		var vs: Vector3 = Vector3(7.6, 0.05, len2) if ns else Vector3(len2, 0.05, 7.6)
+		var inward: float = - 4.0 if (c.x > 0.0 or c.z > 0.0) else 4.0
+		var vc: Vector3 = Vector3(c.x + inward, 0.045, c.z) if ns else Vector3(c.x, 0.045, c.z + inward)
+		add_box("sidewalk", vc, vs, 2.0, true, Color(0.58, 0.55, 0.48))
+	# beyond the parapet: scrub instead of city asphalt, out to the horizon
+	var far2: = 900.0
+	add_box("grass", Vector3(xe + far2 * 0.5, 0.012, 0), Vector3(far2, 0.04, 2.0 * (xe + far2)), 7.0, true, scrub)
+	add_box("grass", Vector3(xs - far2 * 0.5, 0.018, 0), Vector3(far2, 0.04, 2.0 * (xe + far2)), 7.0, true, scrub)
+	add_box("grass", Vector3((xs + xe) * 0.5, 0.024, ze + far2 * 0.5), Vector3(xe - xs + 2.0 * far2, 0.04, far2), 7.0, true, scrub)
+	add_box("grass", Vector3((xs + xe) * 0.5, 0.030, zs - far2 * 0.5), Vector3(xe - xs + 2.0 * far2, 0.04, far2), 7.0, true, scrub)
+	# a treeline just past the parapet, so the city is surrounded by something
+	var spots: Array = []
+	var walk: = xs
+	while walk <= xe:
+		spots.append(Vector3(walk + rng.randf_range( - 3.0, 3.0), 0.12, ze + rng.randf_range(6.0, 34.0)))
+		spots.append(Vector3(walk + rng.randf_range( - 3.0, 3.0), 0.12, zs - rng.randf_range(6.0, 34.0)))
+		walk += 11.0
+	walk = zs
+	while walk <= ze:
+		spots.append(Vector3(xe + rng.randf_range(6.0, 34.0), 0.12, walk + rng.randf_range( - 3.0, 3.0)))
+		spots.append(Vector3(xs - rng.randf_range(6.0, 34.0), 0.12, walk + rng.randf_range( - 3.0, 3.0)))
+		walk += 11.0
+	_tree_multimesh(_gen_tree(6.6, 3.3, Color(0.14, 0.30, 0.11), Color(0.19, 0.37, 0.14)), spots, 1.0)
+	# the horizon: low ridges far out, so the edge of the world has a shape on it
+	var cxm: = (xs + xe) * 0.5
+	var czm: = 0.0
+	for k in range(12):
+		var ang: = TAU * float(k) / 12.0
+		var r: = 1120.0 + 140.0 * float(k % 3)
+		var hgt: = 78.0 + 30.0 * float(k % 4)
+		var p: = Vector3(cxm + cos(ang) * r, 0.0, czm + sin(ang) * r)
+		add_box("grass", p + Vector3(0, hgt * 0.5, 0), Vector3(620.0, hgt, 480.0), 60.0, true, Color(0.24, 0.29, 0.25))
 
 func _roads() -> void :
 	for k in range(GRID + 1):

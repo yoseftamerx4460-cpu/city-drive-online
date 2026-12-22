@@ -1,5 +1,29 @@
 # Next pass
 
+## City edge (Dec 22, 02:20)
+
+The city used to stop dead: the ground slab ran on 450 m past the last road and
+ended in the sky, and only the west side had a wall. `_city_edge()` now gives all
+four sides the edge a city has:
+
+- a parapet along the last road on every side (concrete face, pale cap, metal
+  rail on posts), with the collision on the parapet, so the limit is a thing you
+  can see and hit rather than an invisible wall
+- a gravel verge between the last road and the parapet
+- scrub ground beyond the parapet out to 900 m, and a treeline planted just past
+  it on all four sides, so the city is surrounded by something
+- low ridges 1.1-1.4 km out for a horizon (fog softens them; in low quality they
+  are mostly fog, which is fine)
+- the west ring follows the west column of blocks (-736) instead of cutting
+  through them
+
+Shot flag `--edgeshot`, frames in /tmp/shots8/.
+
+Still open: the ring is a hard stop. Nothing yet tells the player they are
+leaving the city (no sign, no "turn back"), and there is no way out to a highway.
+
+# Next pass
+
 ## Marchetti: closed (Dec 22, 02:00)
 
 The two items that stood open were the shot rig, not the building:
