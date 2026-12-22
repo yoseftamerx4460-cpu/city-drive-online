@@ -34,6 +34,7 @@ var _net_btn: Button
 var _fps_lbl: Label
 var _frame_lbl: Label
 var show_fps: = false
+var quality_high: = false
 ## capture mode: the speed readout and the mode line come off the screen, so a
 ## clip or a still never carries a number nobody asked for
 var clean_capture: = false
@@ -343,7 +344,7 @@ func _refresh() -> void :
 	for k in _bars.keys():
 		(_bars[k]["label"] as Label).text = Locale.t("stat_" + String(k))
 	_save_btn.text = Locale.t("save")
-	_quality_btn.text = Locale.t("quality")
+	_quality_btn.text = Locale.t("quality") + ": " + Locale.t("quality_high" if quality_high else "quality_low")
 	_look_btn.text = Locale.t("look")
 	_fps_btn.text = Locale.t("fps_counter") + ": " + (Locale.t("on") if show_fps else Locale.t("off"))
 	_close_btn.text = Locale.t("close")
@@ -448,7 +449,12 @@ func _process(delta: float) -> void :
 		_fps_n += 1
 		if _fps_acc >= 0.25:
 			var avg: float = _fps_acc / maxf(float(_fps_n), 1.0)
-			_fps_lbl.text = "%d fps  %.1f ms" % [int(Engine.get_frames_per_second()), avg * 1000.0]
+			# one measurement, one number: the frame rate is derived from the same
+			# average frame time printed beside it, so the line can never show two
+			# figures that disagree. The engine counter is a one-second average and
+			# this is a quarter-second one; printing both read as a contradiction.
+			var ms: float = avg * 1000.0
+			_fps_lbl.text = "%d fps  %.1f ms" % [int(round(1000.0 / maxf(ms, 0.1))), ms]
 			if _frame_lbl != null:
 				var frame_ms: = avg * 1000.0
 				var script_ms: = float(PerfClock.script_us) / 1000.0

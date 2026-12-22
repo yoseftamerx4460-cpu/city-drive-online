@@ -53,9 +53,19 @@ var st: = {}
 
 
 const REGION_N: = 3
-const VIS_SMALL: = 170.0
-const VIS_TREE: = 260.0
-const VIS_PARKED: = 300.0
+const VIS_SMALL: = 100.0
+const VIS_TREE: = 120.0
+const VIS_PARKED: = 140.0
+
+## Fine region: a MultiMesh cannot cull an individual instance - it picks one LOD
+## for the whole batch from the AABB point nearest the camera. At the coarse region
+## size every tree in a 430 m square drew at full detail whenever any part of that
+## square was in view.
+func _region_of_n(p: Vector3, n: int) -> int :
+	var rs: float = total / float(n)
+	var rx: int = clampi(int(floor((p.x + half) / rs)), 0, n - 1)
+	var rz: int = clampi(int(floor((p.z + half) / rs)), 0, n - 1)
+	return rz * n + rx
 
 func _region_of(p: Vector3) -> int:
 	var rs: float = total / float(REGION_N)
@@ -1218,7 +1228,7 @@ func _tree_multimesh(mesh: Mesh, spots: Array, base_scale: float) -> void :
 
 	var by_region: = {}
 	for p in spots:
-		var r: int = _region_of(p)
+		var r: int = _region_of_n(p, 10)
 		if not by_region.has(r):
 			by_region[r] = []
 		by_region[r].append(p)

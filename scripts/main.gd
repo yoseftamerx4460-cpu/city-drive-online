@@ -363,6 +363,12 @@ func _ready() -> void :
 	player.wants_street.connect(_on_street_car)
 	hud.save_requested.connect( func() -> void : save_game(true))
 	hud.quality_requested.connect(_toggle_quality)
+	# A stale saved "high" from an earlier session was invisible in the menu (the row
+	# showed no state) and could be the whole reason the phone sat at 8 fps. Reset it
+	# once, to the platform default, and let his later choice stick from then on.
+	if OS.get_name() == "Android" and str(Story.saved.get("quality", "low")) == "high" and not bool(Story.saved.get("quality_reset_039", false)):
+		Story.saved["quality"] = "low"
+		Story.saved["quality_reset_039"] = true
 	_quality = str(Story.saved.get("quality", "low" if OS.get_name() == "Android" else "high"))
 	_apply_quality()
 	if "--lowq" in args:
@@ -4207,6 +4213,8 @@ var _quality: = "high"
 var _look_ui: CanvasLayer
 
 func _apply_quality() -> void :
+	if hud != null:
+		hud.quality_high = (_quality == "high")
 	var high: = _quality == "high"
 	get_viewport().msaa_3d = Viewport.MSAA_2X if high else Viewport.MSAA_DISABLED
 	get_viewport().scaling_3d_scale = 1.0 if high else 0.8
@@ -5582,6 +5590,12 @@ func _run_perfcheck() -> void :
 	for a0 in OS.get_cmdline_args():
 		if not (a0.begins_with("--") or a0.begins_with("-")):
 			args2.append(a0)
+	for a1 in args2:
+		if a1.begins_with("phys="):
+			Engine.physics_ticks_per_second = int(a1.substr(5))
+			Engine.max_physics_steps_per_frame = 4
+		if a1.begins_with("scale="):
+			get_viewport().scaling_3d_scale = float(a1.substr(6))
 	if "noaa" in args2:
 		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 	if "noshadow" in args2:
@@ -5762,10 +5776,17 @@ func _run_perfcheck() -> void :
 	await _frames(24)
 	var ft_sum: = 0.0
 	var dc_sum: = 0.0
+	var phys0: int = Engine.get_physics_frames()
+	var draw0: int = Engine.get_frames_drawn()
 	for _i in range(40):
 		await _frames(1)
 		ft_sum += Performance.get_monitor(Performance.TIME_PROCESS)
 		dc_sum += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+	# at 8 fps a 60 Hz physics clock can run 7-8 steps inside one rendered frame,
+	# and every one of them walks the traffic and the crowd
+	var phys_n: int = Engine.get_physics_frames() - phys0
+	var draw_n: int = Engine.get_frames_drawn() - draw0
+	print("PERF physics_ticks=", phys_n, " rendered_frames=", draw_n, " ticks_per_frame=", snappedf(float(phys_n) / float(maxi(draw_n, 1)), 0.01), " physics_hz=", Engine.physics_ticks_per_second, " max_fps=", Engine.max_fps)
 	var _c: Camera3D = get_viewport().get_camera_3d()
 	print("PERF2 avg_frame_ms=", snappedf(ft_sum / 40.0 * 1000.0, 0.01), " avg_draw_calls=", snappedf(dc_sum / 40.0, 0.1), " at=", player.global_position, " cam=", _c.global_position if _c != null else Vector3.ZERO)
 	print("PERF draw_calls=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
