@@ -1974,6 +1974,7 @@ var _kit_pending: = {}          # grp -> specs still building
 ## Time the main-thread part only: with the geometry on a worker this should be
 ## microseconds, where a serial build spent 20-165 ms per building.
 var kit_pump_us_max: = 0
+var kit_adds_skipped: = 0
 
 func _pump_kit() -> void :
 	var t_pump: = Time.get_ticks_usec()
@@ -1984,10 +1985,18 @@ func _pump_kit() -> void :
 		if OS.has_environment("KIT_TIME") and used > 2000:
 			print("KITPUMPMAIN us=", used)
 
+## How long the main thread may spend turning finished worker geometry into nodes
+## in one frame. Each block costs node creation and add_child, and doing every
+## finished task in a single frame is a stutter when several land together.
+var add_budget_us: int = 3000
+
 func _pump_kit_inner() -> void :
+	var t_budget: = Time.get_ticks_usec()
 	for t in _kit_tasks.duplicate():
 		if not WorkerThreadPool.is_task_completed(int(t["tid"])):
 			continue
+		if add_budget_us > 0 and Time.get_ticks_usec() - t_budget > add_budget_us:
+			break
 		WorkerThreadPool.wait_for_task_completion(int(t["tid"]))
 		_kit_tasks.erase(t)
 		var grp_done: = String(t["grp"])

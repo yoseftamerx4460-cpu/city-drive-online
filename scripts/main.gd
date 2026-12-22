@@ -3622,6 +3622,7 @@ func _run_facadeshot() -> void :
 		first = false
 	var ctr: Vector3 = ab.get_center()
 	print("FACADE kit=", best.name, " ab=", ab, " ctr=", ctr)
+	print("KITPUMPMAX us=", city.kit_pump_us_max, " budget=", city.add_budget_us)
 	if cam != null:
 		cam.set_process(false)
 		cam.set_physics_process(false)
