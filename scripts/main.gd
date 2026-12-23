@@ -1,5 +1,6 @@
 extends Node3D
 const PerfClock = preload("res://scripts/perf_clock.gd")
+const FS = preload("res://scripts/framesplit.gd")
 
 const CarReg = preload("res://scripts/car_registry.gd")
 
@@ -365,6 +366,7 @@ func _ready() -> void :
 	hud.save_requested.connect( func() -> void : save_game(true))
 	hud.quality_requested.connect(_toggle_quality)
 	hud.perf_requested.connect(_open_perfpanel)
+	_install_framesplit()
 	# A stale saved "high" from an earlier session was invisible in the menu (the row
 	# showed no state) and could be the whole reason the phone sat at 8 fps. Reset it
 	# once, to the platform default, and let his later choice stick from then on.
@@ -5592,6 +5594,13 @@ func _hide_ui_for_shot() -> void :
 		(pad as CanvasLayer).visible = false
 
 
+func _install_framesplit() -> void :
+	if get_node_or_null("/root/FrameSplit") != null:
+		return
+	var fs: Node = preload("res://scripts/framesplit.gd").new()
+	fs.name = "FrameSplit"
+	add_child(fs)
+
 func _open_perfpanel() -> void :
 	if perfpanel == null:
 		perfpanel = preload("res://scripts/perfpanel.gd").new()
@@ -5893,6 +5902,7 @@ func _run_perfcheck() -> void :
 	# and every one of them walks the traffic and the crowd
 	var phys_n: int = Engine.get_physics_frames() - phys0
 	var draw_n: int = Engine.get_frames_drawn() - draw0
+	print("FRAMESPLIT phys_ms=", snappedf(FS.phys_ms, 0.1), " proc_ms=", snappedf(FS.proc_ms, 0.1), " pre_ms=", snappedf(FS.pre_ms, 0.1), " draw_ms=", snappedf(FS.draw_ms, 0.1), " steps=", FS.steps, " total=", snappedf(FS.phys_ms + FS.proc_ms + FS.pre_ms + FS.draw_ms, 0.1))
 	print("PERF physics_ticks=", phys_n, " rendered_frames=", draw_n, " ticks_per_frame=", snappedf(float(phys_n) / float(maxi(draw_n, 1)), 0.01), " physics_hz=", Engine.physics_ticks_per_second, " max_fps=", Engine.max_fps)
 	var _c: Camera3D = get_viewport().get_camera_3d()
 	print("PERF2 avg_frame_ms=", snappedf(ft_sum / 40.0 * 1000.0, 0.01), " avg_draw_calls=", snappedf(dc_sum / 40.0, 0.1), " at=", player.global_position, " cam=", _c.global_position if _c != null else Vector3.ZERO)

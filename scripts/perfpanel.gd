@@ -196,10 +196,15 @@ var _auto_log: Array = []
 var _auto_lbl: Label = null
 
 func _sample(frames: int) -> Array :
+	# delta is clamped by the physics step cap, so a slow frame cannot be measured
+	# with it. Stamp the wall clock instead.
 	var xs: Array = []
+	var prev: int = Time.get_ticks_usec()
 	for i in range(frames):
 		await get_tree().process_frame
-		xs.append(get_process_delta_time() * 1000.0)
+		var now: int = Time.get_ticks_usec()
+		xs.append(float(now - prev) / 1000.0)
+		prev = now
 	xs.sort()
 	return xs
 

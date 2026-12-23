@@ -1,4 +1,5 @@
 extends CanvasLayer
+const FS = preload("res://scripts/framesplit.gd")
 
 const PerfClock = preload("res://scripts/perf_clock.gd")
 
@@ -471,7 +472,7 @@ func _process(delta: float) -> void :
 				var frame_ms: = avg * 1000.0
 				var script_ms: = float(PerfClock.script_us) / 1000.0
 				PerfClock.script_us = 0
-				_frame_lbl.text = "frame %.0f ms   script %.1f   rest %.0f   steps %d   phys %.1f" % [frame_ms, script_ms, maxf(0.0, frame_ms - script_ms), _steps, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0]
+				_frame_lbl.text = "frame %.0f ms  |  phys %.0f  proc %.0f  pre %.0f  draw %.0f  |  steps %d  script %.1f" % [frame_ms, FS.phys_ms, FS.proc_ms, FS.pre_ms, FS.draw_ms, FS.steps, script_ms]
 			_fps_acc = 0.0
 			_fps_n = 0
 	if clean_capture:
