@@ -19,6 +19,7 @@ var rows: Array = [
 	["unshaded", "unshaded"],
 	["lights", "lights off"],
 	["sky", "solid sky"],
+	["phys1", "physics steps 1"],
 ]
 var _saved_mats: Dictionary = {}
 var _sky_env: Environment = null
@@ -109,6 +110,10 @@ func apply() -> void :
 			for si in range(keep2.size()):
 				(mi as MeshInstance3D).set_surface_override_material(si, keep2[si])
 		_saved_mats.clear()
+	if bool(on.get("phys1", false)):
+		Engine.max_physics_steps_per_frame = 1
+	else:
+		Engine.max_physics_steps_per_frame = 8
 	var lights_on: bool = not bool(on.get("lights", false))
 	for ln in main.find_children("*", "Light3D", true, false):
 		(ln as Light3D).visible = lights_on

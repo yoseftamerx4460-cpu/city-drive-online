@@ -41,6 +41,8 @@ var quality_high: = false
 ## clip or a still never carries a number nobody asked for
 var clean_capture: = false
 var _fps_acc: = 0.0
+var _phys_prev: = 0
+var _steps: = 0
 var _fps_n: = 0
 var _toast: Label
 var _banner: Label
@@ -445,6 +447,9 @@ func _apply_safe_area() -> void :
 	_root.offset_bottom = -maxf(float(scr.y - safe.position.y - safe.size.y) * sy, 0.0)
 
 func _process(delta: float) -> void :
+	var pf: int = Engine.get_physics_frames()
+	_steps = pf - _phys_prev
+	_phys_prev = pf
 	var _hud_t0: = Time.get_ticks_usec()
 	if _left_col != null:
 		var sig: String = _speed.text + "|" + _unit.text + "|" + _mode.text + "|" + _stage.text + "|" + _money.text + "|" + _hint.text + "|" + _obj.text + "|" + str(_pad_left) + "|" + str(_left_col.size)
@@ -466,7 +471,7 @@ func _process(delta: float) -> void :
 				var frame_ms: = avg * 1000.0
 				var script_ms: = float(PerfClock.script_us) / 1000.0
 				PerfClock.script_us = 0
-				_frame_lbl.text = "frame %.0f ms   script %.1f   rest %.0f" % [frame_ms, script_ms, maxf(0.0, frame_ms - script_ms)]
+				_frame_lbl.text = "frame %.0f ms   script %.1f   rest %.0f   steps %d   phys %.1f" % [frame_ms, script_ms, maxf(0.0, frame_ms - script_ms), _steps, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0]
 			_fps_acc = 0.0
 			_fps_n = 0
 	if clean_capture:

@@ -1,4 +1,5 @@
 extends Node3D
+const PerfClock = preload("res://scripts/perf_clock.gd")
 
 const CarReg = preload("res://scripts/car_registry.gd")
 
@@ -1361,6 +1362,7 @@ func _notification(what: int) -> void :
 		save_game(false)
 
 func _process(_d: float) -> void :
+	var _pcX: int = PerfClock.begin()
 	if Engine.get_process_frames() % 30 == 0 and places != null and places.has_method("cull_lights"):
 		var _cc: Camera3D = get_viewport().get_camera_3d()
 		places.cull_lights(_cc.global_position if _cc != null else player.global_position)
@@ -1467,12 +1469,14 @@ func _process(_d: float) -> void :
 		var pad: = get_node_or_null("/root/Pad")
 		if Input.is_action_just_pressed("interact") or (pad != null and pad.consume_interact()):
 			player.exit_car()
+	PerfClock.add("main", _pcX)
 
 
 var _life: Node3D = null
 var _npc_near: int = - 1
 var _npc_met: Dictionary = {}
 var _npc_cool: Dictionary = {}
+
 
 func _life_node() -> Node3D:
 	if _life != null and is_instance_valid(_life):

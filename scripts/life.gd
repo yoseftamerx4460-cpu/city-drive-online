@@ -525,6 +525,7 @@ func collider_count() -> int:
 ## Bodies only exist for the traffic near the car he is driving, and the pool is
 ## the whole budget: fourteen boxes, however much traffic the city draws.
 func _physics_process(_dt: float) -> void :
+	var _pcX: int = PerfClock.begin()
 	# the switch the before/after frames are taken with: same drive, same
 	# camera, only the traffic bodies off
 	if "--nocarcollide" in OS.get_cmdline_user_args():
@@ -571,6 +572,8 @@ func _physics_process(_dt: float) -> void :
 		if not wanted.has(i):
 			_park_body(_body_of[i])
 			_body_of.erase(i)
+	PerfClock.add("life_phys", _pcX)
+
 
 func _ref_pos() -> Vector3:
 	if player != null:
@@ -580,6 +583,7 @@ func _ref_pos() -> Vector3:
 	return Vector3.ZERO
 
 func _process(dt: float) -> void :
+	var _pcX: int = PerfClock.begin()
 	var _pc_t0: = Time.get_ticks_usec()
 	_t += dt
 	var ref: = _ref_pos()
@@ -700,3 +704,5 @@ func _process(dt: float) -> void :
 		far_mm.visible_instance_count = _far_n
 
 	PerfClock.add("life", _pc_t0)
+	PerfClock.add("life_proc", _pcX)
+

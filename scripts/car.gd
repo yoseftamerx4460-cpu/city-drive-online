@@ -1,4 +1,5 @@
 extends VehicleBody3D
+const PerfClock = preload("res://scripts/perf_clock.gd")
 
 const Blob = preload("res://scripts/blob.gd")
 
@@ -359,6 +360,7 @@ func drive_force(speed: float) -> float:
 	return Spec.CAR_PEAK_DRIVE_FORCE * max(0.0, 1.0 - pow(ratio, 6.0))
 
 func _physics_process(delta: float) -> void :
+	var _pcX: int = PerfClock.begin()
 	_vendor_wheel_tick(delta)
 	var pad: = get_node_or_null("/root/Pad")
 	var steer_in: = Input.get_axis("steer_left", "steer_right")
@@ -435,10 +437,12 @@ func _physics_process(delta: float) -> void :
 	distance_driven += speed * delta
 	if has_driver and stats != null:
 		stats.add_xp("driving", 0.06 * speed * delta)
+	PerfClock.add("car_phys", _pcX)
 
 
 ## Swap the visual body for a vendor car and take over its own wheel nodes.
 ## The physics stays exactly as it is: same four VehicleWheel3D, same Spec values.
+
 func use_registry_car(id: String) -> void :
 	var c: Dictionary = CarReg.get_car(id)
 	if c.is_empty():

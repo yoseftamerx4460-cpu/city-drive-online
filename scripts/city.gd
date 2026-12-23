@@ -1,4 +1,5 @@
 extends Node3D
+const PerfClock = preload("res://scripts/perf_clock.gd")
 
 const Signals = preload("res://scripts/signals.gd")
 const MeshFlat = preload("res://scripts/meshflat.gd")
@@ -1848,12 +1849,14 @@ func paint_map(img: Image, tex_size: int) -> void :
 
 # --- near-ring LOD: kit buildings inside LOD_NEAR, the box version outside ---------
 func _process(_dt: float) -> void :
+	var _pc0: int = PerfClock.begin()
 	# the signals run on their own clock whether or not the LOD work is active
 	var tick: int = int(Signals.now() * 2.0)
 	if tick != _signal_tick:
 		_signal_tick = tick
 		_update_signals()
 	if lod_player == null or not lod_enabled:
+		PerfClock.add("city", _pc0)
 		return
 	var p: Vector3 = lod_player.global_position
 	for grp in lod_groups.keys():
@@ -1886,6 +1889,7 @@ func _process(_dt: float) -> void :
 					var ev: Array = _kit_cache.pop_front()
 					(ev[1] as Node3D).queue_free()
 	_pump_kit()
+	PerfClock.add("city", _pc0)
 
 ## Build the far version of every near-ring block once, at load: the same kit
 ## buildings with their windows, cornice and parapet dropped, so what stands in

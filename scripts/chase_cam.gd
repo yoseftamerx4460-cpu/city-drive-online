@@ -1,4 +1,5 @@
 extends Camera3D
+const PerfClock = preload("res://scripts/perf_clock.gd")
 
 var target: Node3D
 var is_foot: = false
@@ -111,6 +112,7 @@ func snap_now() -> void :
 	_physics_process(0.0)
 
 func _physics_process(delta: float) -> void :
+	var _pcX: int = PerfClock.begin()
 	if target == null or not is_instance_valid(target):
 		return
 	if _pad == null or not is_instance_valid(_pad):
@@ -172,3 +174,5 @@ func _physics_process(delta: float) -> void :
 		global_position = global_position.lerp(desired, clamp(delta * rate, 0.0, 1.0))
 	if global_position.distance_to(look) > 0.3:
 		look_at(look, Vector3.UP)
+	PerfClock.add("cam_phys", _pcX)
+
