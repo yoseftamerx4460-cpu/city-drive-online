@@ -448,6 +448,9 @@ func _ready() -> void :
 	elif "--hudtree" in args:
 		await _run_hudtree()
 		return
+	elif "--physcheck" in args:
+		await _run_physcheck()
+		return
 	elif "--perfsanity" in args:
 		await _run_perfsanity()
 		return
@@ -5591,6 +5594,34 @@ func _open_perfpanel() -> void :
 		perfpanel.main = self
 		add_child(perfpanel)
 	perfpanel.open()
+
+func _run_physcheck() -> void :
+	get_window().size = Vector2i(640, 360)
+	game_active = true
+	var t: = 0
+	while not _boot_closed and t < 1200:
+		t += 1
+		await _frames(1)
+	print("PHYS settings physics_hz=", Engine.physics_ticks_per_second, " max_steps=", Engine.max_physics_steps_per_frame, " max_fps=", Engine.max_fps, " time_scale=", Engine.time_scale, " interp=", ProjectSettings.get_setting("physics/common/physics_interpolation", false))
+	player.global_position = Vector3( - 455.0, 0.3, - 300.0)
+	await _frames(10)
+	var p0: int = Engine.get_physics_frames()
+	var f0: int = Engine.get_frames_drawn()
+	var t0: int = Time.get_ticks_usec()
+	var proc: float = 0.0
+	var phys: float = 0.0
+	var n: int = 0
+	for i in range(30):
+		await _frames(1)
+		proc += Performance.get_monitor(Performance.TIME_PROCESS)
+		phys += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)
+		n += 1
+	var dt: float = float(Time.get_ticks_usec() - t0) / 1000000.0
+	var pf: int = Engine.get_physics_frames() - p0
+	var ff: int = Engine.get_frames_drawn() - f0
+	print("PHYS wall_s=", snappedf(dt, 0.01), " process_frames=", n, " drawn=", ff, " physics_steps=", pf, " steps_per_process_frame=", snappedf(float(pf) / float(maxi(n, 1)), 0.01), " world_seconds_advanced=", snappedf(float(pf) / float(maxi(Engine.physics_ticks_per_second, 1)), 0.01), " realtime_ratio=", snappedf((float(pf) / float(maxi(Engine.physics_ticks_per_second, 1))) / maxf(dt, 0.001), 0.02))
+	print("PHYS time_process_ms_avg=", snappedf(proc / float(maxi(n, 1)) * 1000.0, 0.01), " time_physics_ms_avg=", snappedf(phys / float(maxi(n, 1)) * 1000.0, 0.01), " active_objects=", Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS), " collision_pairs=", Performance.get_monitor(Performance.PHYSICS_3D_COLLISION_PAIRS))
+	get_tree().quit()
 
 func _run_perfsanity() -> void :
 	get_window().size = Vector2i(640, 360)
