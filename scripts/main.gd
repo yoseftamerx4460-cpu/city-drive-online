@@ -6303,12 +6303,19 @@ func _run_physsplit() -> void :
 		hud.visible = false
 	if diag != null:
 		diag.visible = false
+		diag.set_process(false)
 	var life: Node = _life_node()
 	if life == null:
 		print("PHYSSPLIT no life")
 		get_tree().quit()
 		return
-	await _frames(30)
+	await _frames(20)
+	if car != null:
+		car.global_position = Vector3( - 455.0, 0.3, - 300.0)
+	player.global_position = Vector3( - 455.0, 0.3, - 300.0)
+	player.enter_car()
+	await _frames(20)
+	print("PHYSSPLIT driving bodies=", life.collider_count(), " collide_r=", float(life.get("COLLIDE_R")) if life.get("COLLIDE_R") != null else -1.0)
 	get_tree().physics_frame.connect(_pb_tick)
 	var names: = ["base", "life_phys_off", "car_phys_off", "city_phys_off", "all_phys_off"]
 	for k in range(names.size()):
@@ -6317,6 +6324,7 @@ func _run_physsplit() -> void :
 			car.set_physics_process(true)
 		if city != null:
 			city.set_physics_process(true)
+		set_physics_process(true)
 		match names[k]:
 			"life_phys_off":
 				life.set_physics_process(false)
@@ -6335,14 +6343,20 @@ func _run_physsplit() -> void :
 				set_physics_process(false)
 		_pb_ticks = []
 		_pb_last = 0
-		for i in range(40):
+		for i in range(30):
 			await RenderingServer.frame_post_draw
-		var a: = _pb_ticks.duplicate()
+		var a: = []
+		for v in _pb_ticks:
+			if int(v) < 3000:
+				a.append(int(v))
 		a.sort()
-		if a.size() > 6:
-			print("PHYSSPLIT ", names[k], " steps=", a.size(), " med_us=", a[a.size() / 2], " p90_us=", a[int(a.size() * 0.9)], " min_us=", a[0])
+		if a.size() > 8:
+			var sum: int = 0
+			for v in a:
+				sum += v
+			print("PHYSSPLIT ", names[k], " steps=", a.size(), " med_us=", a[a.size() / 2], " mean_us=", sum / a.size(), " p90_us=", a[int(a.size() * 0.9)], " active_objs=", int(Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS)), " pairs=", int(Performance.get_monitor(Performance.PHYSICS_3D_COLLISION_PAIRS)), " islands=", int(Performance.get_monitor(Performance.PHYSICS_3D_ISLAND_COUNT)), " bodies=", life.collider_count())
 		else:
-			print("PHYSSPLIT ", names[k], " steps=", a.size(), " too few")
+			print("PHYSSPLIT ", names[k], " too few ", a.size())
 	print("PHYSSPLIT done")
 	get_tree().quit()
 

@@ -176,6 +176,15 @@ func open() -> void :
 	ab.custom_minimum_size = Vector2(120, 44)
 	ab.pressed.connect( func() -> void : auto())
 	_box.add_child(ab)
+	# One tap answers "how much of the frame is the traffic": measures the pre-draw
+	# segment with the traffic running, then with its per-frame work switched off,
+	# and shows both numbers. The traffic stands still for about three seconds at
+	# ten frames a second while it does it.
+	var fb: Button = Button.new()
+	fb.text = "PRE"
+	fb.custom_minimum_size = Vector2(120, 44)
+	fb.pressed.connect( func() -> void : pre_test())
+	_box.add_child(fb)
 	apply()
 
 
@@ -185,6 +194,35 @@ func open() -> void :
 var _auto_busy: bool = false
 var _auto_log: Array = []
 var _auto_lbl: Label = null
+
+func pre_test() -> void :
+	if _auto_busy:
+		return
+	_auto_busy = true
+	var life: Node = main.call("_life_node")
+	var fs: Node = main.get_node_or_null("FrameSplit")
+	if life == null or fs == null:
+		_auto_busy = false
+		return
+	var a: Array = []
+	for i in range(40):
+		await get_tree().process_frame
+		a.append(float(fs.pre_ms))
+	a.sort()
+	var on_med: float = float(a[a.size() / 2])
+	life.set_process(false)
+	var b: Array = []
+	for i in range(40):
+		await get_tree().process_frame
+		b.append(float(fs.pre_ms))
+	b.sort()
+	var off_med: float = float(b[b.size() / 2])
+	life.set_process(true)
+	_auto_busy = false
+	var msg: String = "pre %.1f ms   traffic off %.1f ms" % [on_med, off_med]
+	_auto_log.append(msg)
+	if _lbl != null:
+		_lbl.text = msg
 
 func _sample(frames: int) -> Array :
 	# delta is clamped by the physics step cap, so a slow frame cannot be measured

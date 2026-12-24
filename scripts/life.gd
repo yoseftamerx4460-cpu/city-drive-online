@@ -259,6 +259,8 @@ var _car_flips: int = 0
 var _flip_t: float = 0.0
 var _far_n: = 0                # far instances written this frame
 var _sim_i: int = 0            # frame counter for the distance-band stagger
+var _pool_i: int = 0           # physics steps since the body pool was re-scanned
+var _pool_at: Vector3 = Vector3(1.0e9, 0.0, 0.0)
 
 func _fm_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3, col: Color) -> void :
 	st.set_normal(n)
@@ -570,6 +572,29 @@ func _physics_process(_dt: float) -> void :
 	if ref == null:
 		return
 	var rp: Vector3 = ref.global_position
+	# the scan over every car is the expensive half of this step, and it only needs
+	# to run when the car has moved far enough to change which traffic is in range,
+	# or now and then so a car driving into range is picked up. Between scans the
+	# bodies that already exist are still moved with their car every step, which is
+	# two to fourteen entries, not two hundred.
+	_pool_i += 1
+	if _pool_at.distance_squared_to(rp) < 4.0 and _pool_i % 10 != 0:
+		for i in _body_of.keys():
+			var cb: Dictionary = cars[i]
+			var bx: float
+			var bz: float
+			if int(cb["axis"]) == 0:
+				bx = float(cb["pos"])
+				bz = float(cb["line"]) + float(cb["lane"])
+			else:
+				bx = float(cb["line"]) + float(cb["lane"])
+				bz = float(cb["pos"])
+			var bb: AnimatableBody3D = _body_of[i]
+			var hh: Vector3 = cb["half"]
+			bb.global_transform = Transform3D(Basis(Vector3.UP, _car_yaw(cb) + PI), Vector3(bx, hh.y, bz))
+		PerfClock.add("life_phys", _pcX)
+		return
+	_pool_at = rp
 	var wanted: Dictionary = {}
 	for i in range(cars.size()):
 		var c: Dictionary = cars[i]
