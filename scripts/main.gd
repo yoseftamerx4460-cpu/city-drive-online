@@ -454,6 +454,9 @@ func _ready() -> void :
 	elif "--hudtree" in args:
 		await _run_hudtree()
 		return
+	elif "--physsplit" in args:
+		await _run_physsplit()
+		return
 	elif "--presys" in args:
 		await _run_presys()
 		return
@@ -6268,6 +6271,72 @@ func _run_presys() -> void :
 		ps.sort()
 		print("PRESYS ", names[k], " pre_med=", snappedf(ps[5], 0.01), " pre_min=", snappedf(ps[0], 0.01), " proc_med=", snappedf(float(fs.proc_ms), 0.01))
 	print("PRESYS done")
+	get_tree().quit()
+
+var _pb_ticks: Array = []
+var _pb_last: int = 0
+
+func _pb_tick() -> void :
+	var now: int = Time.get_ticks_usec()
+	if _pb_last > 0:
+		_pb_ticks.append(now - _pb_last)
+	_pb_last = now
+
+func _run_physsplit() -> void :
+	get_window().size = Vector2i(640, 360)
+	game_active = true
+	player.frozen = true
+	_control_frame = Engine.get_process_frames()
+	var t: = 0
+	while not _boot_closed and t < 1500:
+		t += 1
+		await _frames(1)
+	player.global_position = Vector3( - 455.0, 0.3, - 300.0)
+	if hud != null:
+		hud.visible = false
+	if diag != null:
+		diag.visible = false
+	var life: Node = _life_node()
+	if life == null:
+		print("PHYSSPLIT no life")
+		get_tree().quit()
+		return
+	await _frames(30)
+	get_tree().physics_frame.connect(_pb_tick)
+	var names: = ["base", "life_phys_off", "car_phys_off", "city_phys_off", "all_phys_off"]
+	for k in range(names.size()):
+		life.set_physics_process(true)
+		if car != null:
+			car.set_physics_process(true)
+		if city != null:
+			city.set_physics_process(true)
+		match names[k]:
+			"life_phys_off":
+				life.set_physics_process(false)
+			"car_phys_off":
+				if car != null:
+					car.set_physics_process(false)
+			"city_phys_off":
+				if city != null:
+					city.set_physics_process(false)
+			"all_phys_off":
+				life.set_physics_process(false)
+				if car != null:
+					car.set_physics_process(false)
+				if city != null:
+					city.set_physics_process(false)
+				set_physics_process(false)
+		_pb_ticks = []
+		_pb_last = 0
+		for i in range(40):
+			await RenderingServer.frame_post_draw
+		var a: = _pb_ticks.duplicate()
+		a.sort()
+		if a.size() > 6:
+			print("PHYSSPLIT ", names[k], " steps=", a.size(), " med_us=", a[a.size() / 2], " p90_us=", a[int(a.size() * 0.9)], " min_us=", a[0])
+		else:
+			print("PHYSSPLIT ", names[k], " steps=", a.size(), " too few")
+	print("PHYSSPLIT done")
 	get_tree().quit()
 
 func _run_physcheck() -> void :
