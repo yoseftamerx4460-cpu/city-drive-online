@@ -454,6 +454,9 @@ func _ready() -> void :
 	elif "--hudtree" in args:
 		await _run_hudtree()
 		return
+	elif "--prebreak" in args:
+		await _run_prebreak()
+		return
 	elif "--carseq" in args:
 		await _run_carseq()
 		return
@@ -5899,62 +5902,137 @@ func _run_carseq() -> void :
 		cam.set_process(false)
 		cam.set_physics_process(false)
 		cam.current = false
+	var cars: Array = life.cars
+	if cars.is_empty():
+		print("CARSEQ no cars")
+		get_tree().quit()
+		return
+	# pick a car with room to drive, then stand the camera 40 m behind it on its own
+	# lane, so the handover happens in the running game and not in a posed frame
+	var pick: int = 0
+	var c0: Dictionary = cars[0]
+	var axis: int = int(c0["axis"])
+	var dirn: float = float(c0["dir"])
+	var lane: float = float(c0["line"]) + float(c0["lane"])
+	var start: float = float(c0["pos"])
+	c0["speed"] = 8.0
+	var cp: Vector3
+	var tg: Vector3
+	if axis == 0:
+		cp = Vector3(start - 34.0 * dirn, 2.2, lane)
+		tg = Vector3(start, 1.0, lane)
+	else:
+		cp = Vector3(lane, 2.2, start - 34.0 * dirn)
+		tg = Vector3(lane, 1.0, start)
+	# the LOD test is measured from the player, not from the camera, so the player
+	# has to stand where the camera does or every car reads as far
+	player.global_position = Vector3(cp.x, 0.3, cp.z)
 	var mc: = Camera3D.new()
 	mc.fov = 45.0
 	mc.far = 500.0
 	add_child(mc)
-	mc.look_at_from_position(Vector3( - 455.0, 2.2, - 300.0), Vector3( - 455.0 + 40.0, 1.0, - 300.0), Vector3.UP)
+	mc.look_at_from_position(cp, tg, Vector3.UP)
 	mc.current = true
 	DirAccess.make_dir_recursive_absolute("/tmp/shots6")
-	var cars: Array = life.cars
-	# a car on the line the camera looks down, driving away from it
-	var pick: int = - 1
-	var best_d: float = 1.0e9
-	for i in range(cars.size()):
-		var c: Dictionary = cars[i]
-		if int(c["axis"]) != 0:
-			continue
-		if absf(float(c["line"]) - ( - 300.0)) > 3.0:
-			continue
-		if float(c["dir"]) < 0.0:
-			continue
-		var dd: float = float(c["pos"]) + 455.0
-		if dd < 36.0 or dd > 90.0:
-			continue
-		if dd < best_d:
-			best_d = dd
-			pick = i
-	if pick < 0:
-		for i in range(cars.size()):
-			var c2: Dictionary = cars[i]
-			if int(c2["axis"]) != 0:
-				continue
-			if absf(float(c2["line"]) - ( - 300.0)) > 3.0:
-				continue
-			pick = i
-			cars[i]["pos"] = - 455.0 + 30.0
-			cars[i]["speed"] = 8.0
-			cars[i]["dir"] = 1.0
-			print("CARSEQ driving car ", i, " from 30 m")
-			break
-	if pick < 0:
-		print("CARSEQ no car on that line")
-		get_tree().quit()
-		return
-	print("CARSEQ car=", pick, " model=", String(cars[pick]["model"]))
+	print("CARSEQ car model=", String(c0["model"]), " axis=", axis, " dir=", dirn, " cam=", cp)
 	var marks: = [38.5, 40.1, 42.5]
 	var mi: = 0
 	var f: = 0
-	while f < 260 and mi < marks.size():
+	while f < 200 and mi < marks.size():
 		f += 1
 		await _frames(1)
 		var c: Dictionary = cars[pick]
-		var d: float = absf(float(c["pos"]) - ( - 455.0))
+		var d: float
+		if axis == 0:
+			d = absf(float(c["pos"]) - cp.x)
+		else:
+			d = absf(float(c["pos"]) - cp.z)
 		if d >= float(marks[mi]):
 			print("CARSEQ mark=", marks[mi], " d=", snappedf(d, 0.01), " near=", bool(c.get("vis", false)), " frame=", f)
 			await _shot("/tmp/shots6", "seq_" + str(mi))
 			mi += 1
 	print("CARSEQ done frames=", f)
+	get_tree().quit()
+
+func _run_prebreak() -> void :
+	get_window().size = Vector2i(640, 360)
+	game_active = true
+	player.frozen = true
+	_control_frame = Engine.get_process_frames()
+	var t: = 0
+	while not _boot_closed and t < 1500:
+		t += 1
+		await _frames(1)
+	player.global_position = Vector3( - 455.0, 0.3, - 300.0)
+	if hud != null:
+		hud.visible = false
+	if diag != null:
+		diag.visible = false
+	if cam != null:
+		cam.set_process(false)
+		cam.set_physics_process(false)
+		cam.current = false
+	var mc: = Camera3D.new()
+	mc.fov = 62.0
+	mc.far = 900.0
+	add_child(mc)
+	mc.look_at_from_position(Vector3( - 455.0, 2.2, - 300.0), Vector3( - 415.0, 1.0, - 300.0), Vector3.UP)
+	mc.current = true
+	var life: Node = _life_node()
+	var sh: Node = null
+	for n in find_children("*", "Node", true, false):
+		if String(n.name) == "Shadows":
+			sh = n
+	var fs: Node = get_node_or_null("FrameSplit")
+	if fs == null:
+		fs = get_node_or_null("/root/FrameSplit")
+	if fs == null or life == null:
+		print("PREBREAK missing fs=", fs == null, " life=", life == null)
+		get_tree().quit()
+		return
+	print("PREBREAK setup has_shadows=", sh != null, " setup_api=", ClassDB.class_has_method("RenderingServer", "get_frame_setup_time_cpu"))
+	await _frames(40)
+	var names: = ["base", "traffic_frozen", "base2", "shadows_frozen", "shadows_hidden", "traffic_hidden", "all_off"]
+	for k in range(names.size()):
+		life.visible = true
+		life.set_process(true)
+		if sh != null:
+			sh.visible = true
+		city.visible = true
+		if sh != null:
+			sh.set_process(true)
+		match k:
+			1:
+				life.set_process(false)
+			3:
+				if sh != null:
+					sh.set_process(false)
+			4:
+				if sh != null:
+					sh.visible = false
+			5:
+				life.visible = false
+				life.set_process(false)
+			6:
+				life.visible = false
+				life.set_process(false)
+				city.visible = false
+				if sh != null:
+					sh.visible = false
+		await _frames(3)
+		var ps: = []
+		var ds: = []
+		var prs: = []
+		for i in range(25):
+			await _frames(1)
+			ps.append(float(fs.pre_ms))
+			ds.append(float(fs.draw_ms))
+			prs.append(float(fs.proc_ms))
+		ps.sort()
+		ds.sort()
+		prs.sort()
+		print("PREBREAK ", names[k], " pre_med=", snappedf(ps[12], 0.01), " pre_p90=", snappedf(ps[22], 0.01), " draw_med=", snappedf(ds[12], 0.01), " proc_med=", snappedf(prs[12], 0.01), " objs=", int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)), " prims=", int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)), " draws=", int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
+	print("PREBREAK done")
 	get_tree().quit()
 
 func _run_physcheck() -> void :
