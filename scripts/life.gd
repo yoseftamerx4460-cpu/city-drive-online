@@ -302,32 +302,47 @@ func _fm_wheel(st: SurfaceTool, c: Vector3, r: float, w: float, sides: int, col:
 func _far_car_mesh() -> ArrayMesh :
 	var st: = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_fm_box(st, Vector3(0.0, 0.62, 0.0), Vector3(4.30, 0.78, 1.84), Color(0.88, 0.88, 0.92))
-	_fm_box(st, Vector3(-0.10, 1.22, 0.0), Vector3(2.20, 0.62, 1.66), Color(0.70, 0.73, 0.80))
-	for sx in [ - 1.34, 1.34]:
-		for sz in [ - 0.82, 0.82]:
+	# length along Z, because the far instance uses the same facing basis as the
+	# model: built along X it stood broadside at 40 m and the car seemed to turn
+	# 90 degrees and turn grey the frame it crossed LOD_CAR.
+	_fm_box(st, Vector3(0.0, 0.62, 0.0), Vector3(1.84, 0.78, 4.30), Color(0.88, 0.88, 0.92))
+	_fm_box(st, Vector3(0.0, 1.22, -0.10), Vector3(1.66, 0.62, 2.20), Color(0.70, 0.73, 0.80))
+	for sz in [ - 1.34, 1.34]:
+		for sx in [ - 0.82, 0.82]:
 			_fm_wheel(st, Vector3(sx, 0.36, sz), 0.36, 0.24, 8, Color(0.10, 0.10, 0.11))
 	st.index()
 	return st.commit()
 
+## The colour the far box is drawn in, per model. These are not guesses: each one
+## is the albedo that makes the box render at the mean colour of that model's own
+## painted mesh, measured from a render of both at the same distance under the
+## same sun. A flat grey box at 40 m next to a dark blue sedan was the visible
+## half of the flicker: the car turned pale the frame it crossed LOD_CAR.
+## The colour the far box is drawn in, per model. Not guesses: each albedo is the
+## value that makes the box render at the mean colour of that model's own painted
+## mesh, found by rendering the box through ten albedos at the LOD distance and
+## inverting that response per channel. A flat grey box beside a dark blue sedan
+## was half of the flicker: the car turned pale the frame it crossed LOD_CAR.
 func _far_colour(model: String) -> Color :
 	match model:
 		"city-taxi":
-			return Color(0.95, 0.78, 0.15)
+			return Color(0.243, 0.267, 0.290)
 		"police-car_v1":
-			return Color(0.90, 0.92, 0.95)
+			return Color(0.319, 0.329, 0.335)
 		"ambulance":
-			return Color(0.94, 0.94, 0.94)
+			return Color(0.556, 0.552, 0.410)
 		"city-bus":
-			return Color(0.80, 0.82, 0.72)
+			return Color(0.167, 0.418, 0.420)
 		"delivery-van":
-			return Color(0.85, 0.86, 0.88)
+			return Color(0.575, 0.572, 0.533)
 		"estate-car":
-			return Color(0.55, 0.60, 0.66)
+			return Color(0.239, 0.288, 0.341)
 		"family-minivan":
-			return Color(0.70, 0.62, 0.55)
+			return Color(0.348, 0.367, 0.381)
+		"family-sedan":
+			return Color(0.040, 0.094, 0.205)
 		_:
-			return Color(0.62, 0.66, 0.72)
+			return Color(0.25, 0.28, 0.33)
 
 func _build_traffic(car_meshes: Dictionary) -> void :
 	var models: = ["family-sedan", "city-taxi", "family-minivan", "estate-car", "delivery-van", "police-car_v1", "city-bus", "ambulance"]

@@ -454,6 +454,18 @@ func _ready() -> void :
 	elif "--hudtree" in args:
 		await _run_hudtree()
 		return
+	elif "--carsweep" in args:
+		await _run_carsweep()
+		return
+	elif "--carcol" in args:
+		await _run_carcol()
+		return
+	elif "--carab" in args:
+		await _run_carab()
+		return
+	elif "--carpop" in args:
+		await _run_carpop()
+		return
 	elif "--physcheck" in args:
 		await _run_physcheck()
 		return
@@ -5610,6 +5622,256 @@ func _open_perfpanel() -> void :
 		perfpanel.main = self
 		add_child(perfpanel)
 	perfpanel.open()
+
+func _run_carpop() -> void :
+	get_window().size = Vector2i(1280, 720)
+	game_active = true
+	var t: = 0
+	while _life_node() == null and t < 120:
+		t += 1
+		await _frames(1)
+	print("CARTEST boot_frames=", t, " life=", _life_node() != null)
+	if hud != null:
+		hud.visible = false
+	player.global_position = Vector3( - 455.0, 0.3, - 300.0)
+	await _frames(4)
+	var life: Node = _life_node()
+	if life == null:
+		print("CARTEST no life node")
+		get_tree().quit()
+		return
+	var cars: Array = life.cars
+	if cars.is_empty():
+		print("CARTEST no cars")
+		get_tree().quit()
+		return
+	var ci: int = 0
+	var c: Dictionary = cars[ci]
+	c["speed"] = 0.0
+	c["axis"] = 0
+	c["line"] = - 300.0
+	c["lane"] = 0.0
+	c["dir"] = 1.0
+	var mc: Camera3D = Camera3D.new()
+	mc.fov = 45.0
+	mc.far = 500.0
+	add_child(mc)
+	mc.look_at_from_position(Vector3( - 455.0, 2.2, - 300.0), Vector3( - 455.0 + 40.0, 1.0, - 300.0), Vector3.UP)
+	mc.current = true
+	DirAccess.make_dir_recursive_absolute("/tmp/shots6")
+	print("CARTEST model=", String(c["model"]), " hyst=", float(life.get("_car_hyst")))
+	for d in [39.9, 40.1]:
+		c["vis"] = false
+		c["pos"] = - 455.0 + float(d)
+		await _frames(3)
+		print("CARTEST d=", d, " near=", bool(c.get("vis", false)), " far_flag=", bool(c.get("far", false)))
+		RenderingServer.force_draw(false)
+		get_viewport().get_texture().get_image().save_png("/tmp/shots6/car_%s.png" % String(str(d)).replace(".", "_"))
+	print("CARTEST done")
+	get_tree().quit()
+
+func _run_carab() -> void :
+	get_window().size = Vector2i(1280, 720)
+	game_active = true
+	player.frozen = true
+	_control_frame = Engine.get_process_frames()
+	var t: = 0
+	while not _boot_closed and t < 1500:
+		t += 1
+		if t % 200 == 0:
+			print("CARAB boot_wait=", t)
+		await _frames(1)
+	print("CARAB boot_frames=", t, " closed=", _boot_closed)
+	await _frames(3)
+	var life: Node = _life_node()
+	if life == null:
+		print("CARAB no life")
+		get_tree().quit()
+		return
+	if hud != null:
+		hud.visible = false
+	player.frozen = true
+	player.global_position = Vector3( - 455.0, 0.3, - 300.0)
+	if cam != null:
+		cam.set_process(false)
+		cam.set_physics_process(false)
+		cam.current = false
+	life.set_process(false)
+	var near_mesh: Mesh = ((life.get("_car_mm") as Dictionary)["family-sedan"] as MultiMesh).mesh
+	var far_mm: MultiMesh = life.get("far_mm") as MultiMesh
+	var far_mesh: Mesh = far_mm.mesh
+	var gy: float = float(((life.get("_car_mm") as Dictionary)["family-sedan"] as MultiMesh).get_meta("ground_y"))
+	var col: Color = life.call("_far_colour", "family-sedan")
+	life.visible = false
+	var nm: = MultiMesh.new()
+	nm.transform_format = MultiMesh.TRANSFORM_3D
+	nm.mesh = near_mesh
+	nm.instance_count = 1
+	var nmi: = MultiMeshInstance3D.new()
+	nmi.multimesh = nm
+	nmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(nmi)
+	var fm: = MultiMesh.new()
+	fm.transform_format = MultiMesh.TRANSFORM_3D
+	fm.use_colors = true
+	fm.mesh = far_mesh
+	fm.instance_count = 1
+	fm.set_instance_color(0, col)
+	var fmat: = StandardMaterial3D.new()
+	fmat.vertex_color_use_as_albedo = true
+	fmat.roughness = 0.85
+	fmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var fmi: = MultiMeshInstance3D.new()
+	fmi.multimesh = fm
+	fmi.material_override = fmat
+	fmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(fmi)
+	var mc: = Camera3D.new()
+	mc.fov = 45.0
+	mc.far = 500.0
+	add_child(mc)
+	mc.look_at_from_position(Vector3( - 455.0, 2.2, - 300.0), Vector3( - 455.0 + 40.0, 1.0, - 300.0), Vector3.UP)
+	mc.current = true
+	var b: = Basis(Vector3.UP, PI * 0.5)
+	DirAccess.make_dir_recursive_absolute("/tmp/shots6")
+	await _shot("/tmp/shots6", "ab_bg")
+	nm.set_instance_transform(0, Transform3D(b, Vector3( - 455.0 + 39.9, gy, - 300.0)))
+	fm.set_instance_transform(0, Transform3D(Basis(), Vector3.ZERO))
+	await _shot("/tmp/shots6", "ab_near399")
+	print("CARAB near399 tris=", near_mesh.get_faces().size() / 3, " aabb=", near_mesh.get_aabb())
+	fm.set_instance_transform(0, Transform3D(b, Vector3( - 455.0 + 40.1, 0.02, - 300.0)))
+	nm.set_instance_transform(0, Transform3D(Basis(), Vector3.ZERO))
+	await _shot("/tmp/shots6", "ab_far401")
+	print("CARAB far401 tris=", far_mesh.get_faces().size() / 3, " aabb=", far_mesh.get_aabb(), " colour=", col)
+	print("CARAB done")
+	get_tree().quit()
+
+func _run_carcol() -> void :
+	get_window().size = Vector2i(1280, 720)
+	game_active = true
+	player.frozen = true
+	_control_frame = Engine.get_process_frames()
+	var t: = 0
+	while not _boot_closed and t < 1500:
+		t += 1
+		await _frames(1)
+	var life: Node = _life_node()
+	if life == null:
+		print("CARCOL no life")
+		get_tree().quit()
+		return
+	if hud != null:
+		hud.visible = false
+	if diag != null:
+		diag.visible = false
+	player.global_position = Vector3( - 455.0, 0.3, - 300.0)
+	if cam != null:
+		cam.set_process(false)
+		cam.set_physics_process(false)
+		cam.current = false
+	life.set_process(false)
+	life.visible = false
+	var cms: Dictionary = life.get("_car_mm")
+	var far_mm: MultiMesh = life.get("far_mm") as MultiMesh
+	var nm: = MultiMesh.new()
+	nm.transform_format = MultiMesh.TRANSFORM_3D
+	nm.instance_count = 1
+	var nmi: = MultiMeshInstance3D.new()
+	nmi.multimesh = nm
+	nmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(nmi)
+	var fm: = MultiMesh.new()
+	fm.transform_format = MultiMesh.TRANSFORM_3D
+	fm.use_colors = true
+	fm.mesh = far_mm.mesh
+	fm.instance_count = 1
+	fm.set_instance_color(0, Color(1, 1, 1))
+	var fmat: = StandardMaterial3D.new()
+	fmat.vertex_color_use_as_albedo = true
+	fmat.roughness = 0.85
+	fmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var fmi: = MultiMeshInstance3D.new()
+	fmi.multimesh = fm
+	fmi.material_override = fmat
+	fmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(fmi)
+	var mc: = Camera3D.new()
+	mc.fov = 45.0
+	mc.far = 500.0
+	add_child(mc)
+	mc.look_at_from_position(Vector3( - 455.0, 2.2, - 300.0), Vector3( - 455.0 + 40.0, 1.0, - 300.0), Vector3.UP)
+	mc.current = true
+	var b: = Basis(Vector3.UP, PI * 0.5)
+	DirAccess.make_dir_recursive_absolute("/tmp/shots6")
+	nm.set_instance_transform(0, Transform3D(Basis(), Vector3.ZERO))
+	fm.set_instance_transform(0, Transform3D(Basis(), Vector3.ZERO))
+	await _shot("/tmp/shots6", "col_bg")
+	for m in cms.keys():
+		var mm: MultiMesh = cms[m]
+		var gy: float = float(mm.get_meta("ground_y"))
+		nm.mesh = mm.mesh
+		nm.set_instance_transform(0, Transform3D(b, Vector3( - 455.0 + 30.0, gy, - 300.0)))
+		await _shot("/tmp/shots6", "col_near_" + String(m))
+		nm.set_instance_transform(0, Transform3D(Basis(), Vector3.ZERO))
+	fm.set_instance_transform(0, Transform3D(b, Vector3( - 455.0 + 30.0, 0.02, - 300.0)))
+	await _shot("/tmp/shots6", "col_far_white")
+	print("CARCOL done models=", cms.keys())
+	get_tree().quit()
+
+func _run_carsweep() -> void :
+	get_window().size = Vector2i(1280, 720)
+	game_active = true
+	player.frozen = true
+	_control_frame = Engine.get_process_frames()
+	var t: = 0
+	while not _boot_closed and t < 1500:
+		t += 1
+		await _frames(1)
+	var life: Node = _life_node()
+	if life == null:
+		print("CARSWEEP no life")
+		get_tree().quit()
+		return
+	if hud != null:
+		hud.visible = false
+	if diag != null:
+		diag.visible = false
+	player.global_position = Vector3( - 455.0, 0.3, - 300.0)
+	if cam != null:
+		cam.set_process(false)
+		cam.set_physics_process(false)
+		cam.current = false
+	life.set_process(false)
+	life.visible = false
+	var far_mm: MultiMesh = life.get("far_mm") as MultiMesh
+	var fm: = MultiMesh.new()
+	fm.transform_format = MultiMesh.TRANSFORM_3D
+	fm.use_colors = true
+	fm.mesh = far_mm.mesh
+	fm.instance_count = 1
+	var fmat: = StandardMaterial3D.new()
+	fmat.vertex_color_use_as_albedo = true
+	fmat.roughness = 0.85
+	fmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var fmi: = MultiMeshInstance3D.new()
+	fmi.multimesh = fm
+	fmi.material_override = fmat
+	fmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(fmi)
+	var mc: = Camera3D.new()
+	mc.fov = 45.0
+	mc.far = 500.0
+	add_child(mc)
+	mc.look_at_from_position(Vector3( - 455.0, 2.2, - 300.0), Vector3( - 455.0 + 40.0, 1.0, - 300.0), Vector3.UP)
+	mc.current = true
+	var b: = Basis(Vector3.UP, PI * 0.5)
+	DirAccess.make_dir_recursive_absolute("/tmp/shots6")
+	fm.set_instance_transform(0, Transform3D(b, Vector3( - 455.0 + 40.1, 0.02, - 300.0)))
+	for v in [0.04, 0.08, 0.12, 0.16, 0.20, 0.25, 0.32, 0.45, 0.65, 0.90]:
+		fm.set_instance_color(0, Color(v, v, v))
+		await _shot("/tmp/shots6", "col_s_" + String(str(v)).replace(".", "_"))
+	print("CARSWEEP done")
+	get_tree().quit()
 
 func _run_physcheck() -> void :
 	get_window().size = Vector2i(640, 360)
