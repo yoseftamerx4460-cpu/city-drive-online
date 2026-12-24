@@ -454,6 +454,9 @@ func _ready() -> void :
 	elif "--hudtree" in args:
 		await _run_hudtree()
 		return
+	elif "--carseq" in args:
+		await _run_carseq()
+		return
 	elif "--carsweep" in args:
 		await _run_carsweep()
 		return
@@ -5871,6 +5874,87 @@ func _run_carsweep() -> void :
 		fm.set_instance_color(0, Color(v, v, v))
 		await _shot("/tmp/shots6", "col_s_" + String(str(v)).replace(".", "_"))
 	print("CARSWEEP done")
+	get_tree().quit()
+
+func _run_carseq() -> void :
+	get_window().size = Vector2i(1280, 720)
+	game_active = true
+	player.frozen = true
+	_control_frame = Engine.get_process_frames()
+	var t: = 0
+	while not _boot_closed and t < 1500:
+		t += 1
+		await _frames(1)
+	var life: Node = _life_node()
+	if life == null:
+		print("CARSEQ no life")
+		get_tree().quit()
+		return
+	if hud != null:
+		hud.visible = false
+	if diag != null:
+		diag.visible = false
+	player.global_position = Vector3( - 455.0, 0.3, - 300.0)
+	if cam != null:
+		cam.set_process(false)
+		cam.set_physics_process(false)
+		cam.current = false
+	var mc: = Camera3D.new()
+	mc.fov = 45.0
+	mc.far = 500.0
+	add_child(mc)
+	mc.look_at_from_position(Vector3( - 455.0, 2.2, - 300.0), Vector3( - 455.0 + 40.0, 1.0, - 300.0), Vector3.UP)
+	mc.current = true
+	DirAccess.make_dir_recursive_absolute("/tmp/shots6")
+	var cars: Array = life.cars
+	# a car on the line the camera looks down, driving away from it
+	var pick: int = - 1
+	var best_d: float = 1.0e9
+	for i in range(cars.size()):
+		var c: Dictionary = cars[i]
+		if int(c["axis"]) != 0:
+			continue
+		if absf(float(c["line"]) - ( - 300.0)) > 3.0:
+			continue
+		if float(c["dir"]) < 0.0:
+			continue
+		var dd: float = float(c["pos"]) + 455.0
+		if dd < 36.0 or dd > 90.0:
+			continue
+		if dd < best_d:
+			best_d = dd
+			pick = i
+	if pick < 0:
+		for i in range(cars.size()):
+			var c2: Dictionary = cars[i]
+			if int(c2["axis"]) != 0:
+				continue
+			if absf(float(c2["line"]) - ( - 300.0)) > 3.0:
+				continue
+			pick = i
+			cars[i]["pos"] = - 455.0 + 30.0
+			cars[i]["speed"] = 8.0
+			cars[i]["dir"] = 1.0
+			print("CARSEQ driving car ", i, " from 30 m")
+			break
+	if pick < 0:
+		print("CARSEQ no car on that line")
+		get_tree().quit()
+		return
+	print("CARSEQ car=", pick, " model=", String(cars[pick]["model"]))
+	var marks: = [38.5, 40.1, 42.5]
+	var mi: = 0
+	var f: = 0
+	while f < 260 and mi < marks.size():
+		f += 1
+		await _frames(1)
+		var c: Dictionary = cars[pick]
+		var d: float = absf(float(c["pos"]) - ( - 455.0))
+		if d >= float(marks[mi]):
+			print("CARSEQ mark=", marks[mi], " d=", snappedf(d, 0.01), " near=", bool(c.get("vis", false)), " frame=", f)
+			await _shot("/tmp/shots6", "seq_" + str(mi))
+			mi += 1
+	print("CARSEQ done frames=", f)
 	get_tree().quit()
 
 func _run_physcheck() -> void :
