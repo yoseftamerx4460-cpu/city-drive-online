@@ -12,6 +12,11 @@ static func begin() -> int:
 static func end(t0: int) -> void:
 	script_us += Time.get_ticks_usec() - t0
 
+## Attribute a measured slice, when the timing was taken by the caller.
+static func add_us(name: String, us: int) -> void:
+	script_us += us
+	parts[name] = int(parts.get(name, 0)) + us
+
 ## Attribute this frame's slice to a named system as well as to the total.
 static func add(name: String, t0: int) -> void:
 	var used: = Time.get_ticks_usec() - t0

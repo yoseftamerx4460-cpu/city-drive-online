@@ -258,6 +258,7 @@ var _car_hyst: float = 1.25
 var _car_flips: int = 0
 var _flip_t: float = 0.0
 var _far_n: = 0                # far instances written this frame
+var _sim_i: int = 0            # frame counter for the distance-band stagger
 
 func _fm_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3, col: Color) -> void :
 	st.set_normal(n)
@@ -635,8 +636,11 @@ func _process(dt: float) -> void :
 			p["far"] = false
 		_update_ped(i, dt)
 	_update_avatars(dt)
+	var _t_sig: int = 0
+	var _t_pack: int = 0
 	_near_n.clear()
 	_far_n = 0
+	_sim_i += 1
 	for i in range(cars.size()):
 		var c: Dictionary = cars[i]
 
@@ -654,6 +658,20 @@ func _process(dt: float) -> void :
 				c["far"] = true
 		elif c["far"]:
 			c["far"] = false
+		# distance bands: a car 200 m away does not need the same work as the one
+		# in front of him. Below 120 m every frame; 120 to 240 every third frame;
+		# beyond that every sixth. The skipped frames are not lost, the step uses
+		# dt times the stride, so a distant car covers the same ground in the same
+		# time and only its update rate drops. Cars are staggered by index so a
+		# whole band does not land on the same frame.
+		var stride: int = 1
+		if cd2 > 57600.0:
+			stride = 6
+		elif cd2 > 14400.0:
+			stride = 3
+		if stride > 1 and (_sim_i + i) % stride != 0:
+			continue
+		var dte: float = dt * float(stride)
 		if car != null:
 			var cp: = car.global_position
 			var dx: = cp.x - cx
@@ -671,7 +689,9 @@ func _process(dt: float) -> void :
 		# signals: a red or an amber at the crossing ahead is a stop, and the car
 		# brakes for the line instead of driving through it
 		if speed > 0.0:
+			var _ts: int = Time.get_ticks_usec()
 			speed = minf(speed, _signal_speed(c, cx, cz))
+			_t_sig += Time.get_ticks_usec() - _ts
 		var lane_key: Vector3i = _lane_key(c)
 		for j in _car_lanes[lane_key]:
 			if j == i:
@@ -680,7 +700,7 @@ func _process(dt: float) -> void :
 			var gap: float = (float(o["pos"]) - float(c["pos"])) * float(c["dir"])
 			if gap > 0.0 and gap < 10.0:
 				speed = minf(speed, maxf(0.0, float(c["speed"]) * (gap / 10.0) * 0.8))
-		var step: float = float(c["dir"]) * speed * dt
+		var step: float = float(c["dir"]) * speed * dte
 		# a traffic car may not step into the car he is driving, whatever the frame
 		# time was: the move is clamped so the two bumpers stop a hand's width
 		# apart. The body below is the backstop; this is what keeps the solver
@@ -724,8 +744,12 @@ func _process(dt: float) -> void :
 				c["last_turn"] = old_perp
 				(_car_lanes[lane_key] as Array).erase(i)
 				_add_to_lane(i, _lane_key(c))
-		_update_car(i, dt)
+		var _tp: int = Time.get_ticks_usec()
+		_update_car(i, dte)
+		_t_pack += Time.get_ticks_usec() - _tp
 
+	PerfClock.add_us("life_sig", _t_sig)
+	PerfClock.add_us("life_pack", _t_pack)
 	if OS.has_environment("CAR_TRACE"):
 		_flip_t += dt
 		if _flip_t >= 1.0:

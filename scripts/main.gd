@@ -169,6 +169,7 @@ func _ready() -> void :
 	add_child(player)
 	player.global_position = spawn + Vector3(-2.6, -0.9, 1.2)
 	_wire_player_model()
+
 	player.set_car(car)
 	player.city = city
 	car.player = player
@@ -453,6 +454,12 @@ func _ready() -> void :
 		return
 	elif "--hudtree" in args:
 		await _run_hudtree()
+		return
+	elif "--playerview" in args:
+		await _run_playerview()
+		return
+	elif "--lifeparts" in args:
+		await _run_lifeparts()
 		return
 	elif "--physsplit" in args:
 		await _run_physsplit()
@@ -6337,6 +6344,102 @@ func _run_physsplit() -> void :
 		else:
 			print("PHYSSPLIT ", names[k], " steps=", a.size(), " too few")
 	print("PHYSSPLIT done")
+	get_tree().quit()
+
+func _run_lifeparts() -> void :
+	get_window().size = Vector2i(640, 360)
+	game_active = true
+	player.frozen = true
+	_control_frame = Engine.get_process_frames()
+	var t: = 0
+	while not _boot_closed and t < 1500:
+		t += 1
+		await _frames(1)
+	player.global_position = Vector3( - 455.0, 0.3, - 300.0)
+	if hud != null:
+		hud.visible = false
+	if diag != null:
+		diag.visible = false
+		diag.set_process(false)
+	var life: Node = _life_node()
+	if life == null:
+		print("LIFEPARTS no life")
+		get_tree().quit()
+		return
+	await _frames(30)
+	for i in range(8):
+		PerfClock.take_parts()
+		await RenderingServer.frame_post_draw
+		var parts: Dictionary = PerfClock.take_parts()
+		print("LIFEPARTS life=%.2f sig=%.2f pack=%.2f phys=%.2f cars=%d" % [float(parts.get("life", 0)) / 1000.0, float(parts.get("life_sig", 0)) / 1000.0, float(parts.get("life_pack", 0)) / 1000.0, float(parts.get("life_phys", 0)) / 1000.0, life.cars.size()])
+	print("LIFEPARTS done")
+	get_tree().quit()
+
+func _run_playerview() -> void :
+	get_window().size = Vector2i(1280, 720)
+	game_active = true
+	player.frozen = true
+	_control_frame = Engine.get_process_frames()
+	var t: = 0
+	while not _boot_closed and t < 1500:
+		t += 1
+		await _frames(1)
+	if hud != null:
+		hud.visible = false
+	if diag != null:
+		diag.visible = false
+		diag.set_process(false)
+	if cam != null:
+		cam.set_process(false)
+		cam.set_physics_process(false)
+		cam.current = false
+	await _frames(10)
+	var pv: Node3D = null
+	for n in find_children("*", "Node3D", true, false):
+		if String(n.name).to_lower().begins_with("camper") or String(n.name).to_lower().begins_with("player"):
+			pv = n
+			break
+	if pv == null:
+		print("PLAYERVIEW no player node")
+		get_tree().quit()
+		return
+	var head: Vector3 = pv.global_position + Vector3(0, 1.62, 0)
+	var back: Vector3 = pv.global_transform.basis.z.normalized()
+	print("PLAYERVIEW node=", pv.name, " pos=", pv.global_position, " back=", back)
+	var rg: Node = player.get("rig")
+	var ua: Node = player.get("ual")
+	print("PLAYERVIEW rig=", rg != null, " rig_visible=", (rg as Node3D).visible if rg != null else false, " rig_in_tree=", (rg as Node3D).is_visible_in_tree() if rg != null else false, " ual=", ua != null)
+	print("PLAYERVIEW player_children:")
+	for n in player.find_children("*", "", true, false):
+		var mi3: = n as MeshInstance3D
+		if mi3 != null:
+			print("PVNODE ", String(n.name), " mesh=", mi3.mesh.resource_path if mi3.mesh != null else "-", " vis=", mi3.is_visible_in_tree(), " override=", mi3.material_override != null)
+		elif n is Node3D:
+			print("PVNODE ", String(n.name), " (", n.get_class(), ") vis=", (n as Node3D).is_visible_in_tree())
+	for n in pv.find_children("*", "", true, false):
+		var mi2: = n as MeshInstance3D
+		var nm2: String = String(n.name)
+		var vis: bool = (n as Node3D).is_visible_in_tree() if n is Node3D else false
+		if mi2 != null:
+			var sz: Vector3 = mi2.mesh.get_aabb().size if mi2.mesh != null else Vector3.ZERO
+			print("PVNODE ", nm2, " mesh=", mi2.mesh.resource_path if mi2.mesh != null else "-", " size=", sz, " vis=", vis, " mat=", mi2.material_override != null)
+		elif n is Node3D:
+			print("PVNODE ", nm2, " (", n.get_class(), ") vis=", vis)
+	var mc: = Camera3D.new()
+	mc.fov = 45.0
+	mc.far = 200.0
+	add_child(mc)
+	mc.look_at_from_position(head + back * 4.0, head, Vector3.UP)
+	mc.current = true
+	await _shot("/tmp/shots6", "player_back4")
+	mc.look_at_from_position(head + back * 1.6, head, Vector3.UP)
+	await _shot("/tmp/shots6", "player_back16")
+	mc.look_at_from_position(head - back * 4.0, head, Vector3.UP)
+	await _shot("/tmp/shots6", "player_rear4")
+	mc.look_at_from_position(head - back * 1.6, head, Vector3.UP)
+	await _shot("/tmp/shots6", "player_rear16")
+	mc.look_at_from_position(head + back * 4.0 + Vector3(0, 0, 0), head + Vector3(0, 0.15, 0), Vector3.UP)
+	print("PLAYERVIEW done")
 	get_tree().quit()
 
 func _run_physcheck() -> void :

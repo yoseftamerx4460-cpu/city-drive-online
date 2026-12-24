@@ -1848,6 +1848,15 @@ func paint_map(img: Image, tex_size: int) -> void :
 
 
 # --- near-ring LOD: kit buildings inside LOD_NEAR, the box version outside ---------
+var _lod_last: Vector3 = Vector3(1.0e9, 0.0, 0.0)
+
+## True when he has moved far enough for the ring to be worth re-testing.
+func _lod_moved(p: Vector3) -> bool:
+	if Vector2(_lod_last.x - p.x, _lod_last.z - p.z).length_squared() > 2.25:
+		_lod_last = p
+		return true
+	return false
+
 func _process(_dt: float) -> void :
 	var _pc0: int = PerfClock.begin()
 	# the signals run on their own clock whether or not the LOD work is active
@@ -1859,35 +1868,40 @@ func _process(_dt: float) -> void :
 		PerfClock.add("city", _pc0)
 		return
 	var p: Vector3 = lod_player.global_position
-	for grp in lod_groups.keys():
-		var cen: Vector3 = lod_centres.get(grp, Vector3.ZERO)
-		var d: = Vector2(cen.x - p.x, cen.z - p.z).length()
-		var shown: bool = lod_shown.get(grp, false)
-		if not shown and d < LOD_NEAR:
-			_kit_request(grp)
-		elif shown and d > LOD_FAR:
-			lod_shown[grp] = false
-			# the coarse kit version carries the window rows, the shopfronts, the
-			# cornice and the parapet in its vertex colours, so it is what stands in
-			# for the block outside the ring. The plain box is only a fallback for a
-			# group that never got a coarse build - showing it over the coarse one is
-			# what turned every mid-distance block into a blank slab.
-			if lod_coarse.has(grp):
-				(lod_coarse[grp] as Node3D).visible = true
-			else:
-				(lod_groups[grp] as Node3D).visible = true
-			# Do not free the kit on the way out: driving back and forth over the
-			# same line rebuilt every block, and a rebuild is a stutter. Hide it and
-			# keep the last few in a cache, so a route driven twice does not pay for
-			# the geometry twice. Bounded, so a long drive does not keep the city.
-			if lod_kit.get(grp) != null:
-				var kn_old: Node3D = lod_kit[grp]
-				lod_kit.erase(grp)
-				kn_old.visible = false
-				_kit_cache.append([grp, kn_old])
-				while _kit_cache.size() > KIT_CACHE_MAX:
-					var ev: Array = _kit_cache.pop_front()
-					(ev[1] as Node3D).queue_free()
+	# the ring only changes when he moves. Re-evaluating every block every frame
+	# cost the same whether he was driving or standing still, which is why the
+	# city read as a constant 11 ms. One and a half metres of movement is well
+	# under the LOD_NEAR and LOD_FAR margins, so nothing flips late.
+	if _lod_moved(p):
+		for grp in lod_groups.keys():
+			var cen: Vector3 = lod_centres.get(grp, Vector3.ZERO)
+			var d: = Vector2(cen.x - p.x, cen.z - p.z).length()
+			var shown: bool = lod_shown.get(grp, false)
+			if not shown and d < LOD_NEAR:
+				_kit_request(grp)
+			elif shown and d > LOD_FAR:
+				lod_shown[grp] = false
+				# the coarse kit version carries the window rows, the shopfronts, the
+				# cornice and the parapet in its vertex colours, so it is what stands in
+				# for the block outside the ring. The plain box is only a fallback for a
+				# group that never got a coarse build - showing it over the coarse one is
+				# what turned every mid-distance block into a blank slab.
+				if lod_coarse.has(grp):
+					(lod_coarse[grp] as Node3D).visible = true
+				else:
+					(lod_groups[grp] as Node3D).visible = true
+				# Do not free the kit on the way out: driving back and forth over the
+				# same line rebuilt every block, and a rebuild is a stutter. Hide it and
+				# keep the last few in a cache, so a route driven twice does not pay for
+				# the geometry twice. Bounded, so a long drive does not keep the city.
+				if lod_kit.get(grp) != null:
+					var kn_old: Node3D = lod_kit[grp]
+					lod_kit.erase(grp)
+					kn_old.visible = false
+					_kit_cache.append([grp, kn_old])
+					while _kit_cache.size() > KIT_CACHE_MAX:
+						var ev: Array = _kit_cache.pop_front()
+						(ev[1] as Node3D).queue_free()
 	_pump_kit()
 	PerfClock.add("city", _pc0)
 

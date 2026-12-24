@@ -76,7 +76,16 @@ func apply() -> void :
 	for n in _by_script("car.gd"):
 		(n as Node3D).visible = cars_on
 	var ppl_on: bool = not bool(on.get("people", false))
+	# the player's own fallback rig is a human.gd node too, and it is meant to be
+	# hidden the moment the real character model loads. This loop turned it back on
+	# at boot, so the blocky stand-in stood inside the Camper: a tan box for its
+	# torso and a black box for its hair, which is what he saw on his own back.
+	var prig: Node = null
+	if main.get("player") != null:
+		prig = (main.get("player") as Node).get("rig")
 	for n in _by_script("human.gd"):
+		if n == prig:
+			continue
 		(n as Node3D).visible = ppl_on
 	var vp: Viewport = main.get_viewport()
 	var base_scale: float = 1.0 if String(main.get("_quality")) == "high" else 0.8
