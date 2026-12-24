@@ -461,6 +461,9 @@ func _ready() -> void :
 	elif "--lifeparts" in args:
 		await _run_lifeparts()
 		return
+	elif "--physcount" in args:
+		await _run_physcount()
+		return
 	elif "--burst" in args:
 		await _run_burst()
 		return
@@ -6506,6 +6509,32 @@ func _run_burst() -> void :
 			print("BURSTROW f=", f, " z=", snappedf(z, 0.1), " prims=", prims, " draws=", draws, " phys=", snappedf(phys, 0.1), " pre=", snappedf(pre, 0.1))
 		prev_prims = prims
 	print("BURST done frames=", f)
+	get_tree().quit()
+
+func _run_physcount() -> void :
+	get_window().size = Vector2i(1600, 720)
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var t: = 0
+	while not _boot_closed and t < 1500:
+		t += 1
+		await _frames(1)
+	if car == null:
+		print("PHYSCOUNT no car")
+		get_tree().quit()
+		return
+	car.global_position = Vector3( - 455.0, 0.5, - 340.0)
+	player.global_position = car.global_position
+	player.enter_car()
+	await _frames(10)
+	var counts: = {}
+	for n in get_tree().root.find_children("*", "", true, false):
+		var cls: String = n.get_class()
+		if cls == "StaticBody3D" or cls == "CharacterBody3D" or cls == "RigidBody3D" or cls == "AnimatableBody3D" or cls == "Area3D" or cls == "VehicleBody3D":
+			counts[cls] = int(counts.get(cls, 0)) + 1
+	print("PHYSCOUNT types=", counts)
+	print("PHYSCOUNT active=", int(Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS)), " pairs=", int(Performance.get_monitor(Performance.PHYSICS_3D_COLLISION_PAIRS)), " islands=", int(Performance.get_monitor(Performance.PHYSICS_3D_ISLAND_COUNT)), " bodies_pool=", int(preload("res://scripts/life.gd").bodies_now))
+	print("PHYSCOUNT done")
 	get_tree().quit()
 
 func _run_physcheck() -> void :
