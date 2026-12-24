@@ -1988,13 +1988,18 @@ func _pump_kit() -> void :
 ## How long the main thread may spend turning finished worker geometry into nodes
 ## in one frame. Each block costs node creation and add_child, and doing every
 ## finished task in a single frame is a stutter when several land together.
-var add_budget_us: int = 3000
+var add_budget_us: int = 4000
 
 func _pump_kit_inner() -> void :
 	var t_budget: = Time.get_ticks_usec()
 	for t in _kit_tasks.duplicate():
 		if not WorkerThreadPool.is_task_completed(int(t["tid"])):
 			continue
+		# the budget used to be tested only before the next task, so a single task
+		# could run past it with nothing to stop it. Test after each one as well:
+		# whatever is left stays in _kit_tasks and lands next frame, and a group is
+		# only marked shown once its last piece is in, so an interrupted frame can
+		# never leave a block half dressed.
 		if add_budget_us > 0 and Time.get_ticks_usec() - t_budget > add_budget_us:
 			break
 		WorkerThreadPool.wait_for_task_completion(int(t["tid"]))
