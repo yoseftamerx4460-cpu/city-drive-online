@@ -156,119 +156,18 @@ func open() -> void :
 		return
 	_box = VBoxContainer.new()
 	_box.position = Vector2(24, 110)
-	_box.add_theme_constant_override("separation", 4)
+	_box.add_theme_constant_override("separation", 6)
 	add_child(_box)
 	_lbl = Label.new()
-	_lbl.add_theme_font_size_override("font_size", 20)
+	_lbl.add_theme_font_size_override("font_size", 18)
 	_lbl.add_theme_color_override("font_color", Color(1, 1, 0.6))
 	_box.add_child(_lbl)
 	var ab: Button = Button.new()
-	ab.text = "AUTO - run all twelve"
-	ab.custom_minimum_size = Vector2(230, 46)
+	ab.text = "AUTO"
+	ab.custom_minimum_size = Vector2(120, 44)
 	ab.pressed.connect( func() -> void : auto())
 	_box.add_child(ab)
-	for r in rows:
-		var b: Button = Button.new()
-		b.text = String(r[1])
-		b.toggle_mode = true
-		b.custom_minimum_size = Vector2(230, 42)
-		var key: String = String(r[0])
-		b.toggled.connect( func(t: bool) -> void :
-			on[key] = t
-			apply())
-		_box.add_child(b)
-	var cl: Button = Button.new()
-	cl.text = "reset"
-	cl.custom_minimum_size = Vector2(230, 42)
-	cl.pressed.connect( func() -> void :
-		on.clear()
-		apply())
-	_box.add_child(cl)
 	apply()
-
-
-# One tap instead of twelve. Walks every state, returns to baseline between each,
-# and measures the way a frame time has to be measured on a phone that throttles:
-# throw the first 30 frames away, take 120, and report the median and the 90th
-# percentile rather than a mean that one stall can drag.
-var _auto_busy: bool = false
-var _auto_log: Array = []
-var _auto_lbl: Label = null
-
-func _sample(frames: int) -> Array :
-	# delta is clamped by the physics step cap, so a slow frame cannot be measured
-	# with it. Stamp the wall clock instead.
-	var xs: Array = []
-	var prev: int = Time.get_ticks_usec()
-	for i in range(frames):
-		await get_tree().process_frame
-		var now: int = Time.get_ticks_usec()
-		xs.append(float(now - prev) / 1000.0)
-		prev = now
-	xs.sort()
-	return xs
-
-func _stats(xs: Array) -> Array :
-	if xs.size() == 0:
-		return [0.0, 0.0]
-	var med: float = float(xs[int(floor(float(xs.size()) * 0.5))])
-	var p90: float = float(xs[mini(int(floor(float(xs.size()) * 0.9)), xs.size() - 1)])
-	return [med, p90]
-
-func _line(tag: String, xs: Array) -> String :
-	var st: Array = _stats(xs)
-	var prims: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
-	var draws: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
-	return "%s  median %.0f ms  p90 %.0f ms  %d prims  %d draws" % [tag, float(st[0]), float(st[1]), prims, draws]
-
-func auto() -> void :
-	if _auto_busy or main == null:
-		return
-	_auto_busy = true
-	Engine.max_fps = 0
-	if _auto_lbl == null:
-		_auto_lbl = Label.new()
-		_auto_lbl.add_theme_font_size_override("font_size", 15)
-		_auto_lbl.add_theme_color_override("font_color", Color(0.85, 1, 0.85))
-		_auto_lbl.position = Vector2(280, 110)
-		add_child(_auto_lbl)
-	_auto_lbl.text = "running..."
-	_auto_log.clear()
-	var keys: Array = []
-	for r in rows:
-		keys.append(String(r[0]))
-	on.clear()
-	apply()
-	await _sample(30)
-	var base1: Array = await _sample(120)
-	_auto_log.append(_line("baseline A", base1))
-	_auto_lbl.text = "\n".join(_auto_log)
-	for k in keys:
-		on.clear()
-		on[String(k)] = true
-		apply()
-		await _sample(30)
-		var xs: Array = await _sample(120)
-		_auto_log.append(_line(String(k), xs))
-		_auto_lbl.text = "\n".join(_auto_log)
-		on.clear()
-		apply()
-		await _sample(30)
-	on.clear()
-	apply()
-	await _sample(30)
-	var base2: Array = await _sample(120)
-	_auto_log.append(_line("baseline B", base2))
-	var s1: Array = _stats(base1)
-	var s2: Array = _stats(base2)
-	var drift: float = absf(float(s2[0]) - float(s1[0])) / maxf(float(s1[0]), 1.0)
-	_auto_log.append("drift %.1f%% %s" % [drift * 100.0, "OK" if drift < 0.10 else "SESSION THROTTLED - redo cool"])
-	_auto_lbl.text = "\n".join(_auto_log)
-	var f: FileAccess = FileAccess.open("user://perfauto.txt", FileAccess.WRITE)
-	if f != null:
-		f.store_string("\n".join(_auto_log))
-		f.close()
-	_auto_busy = false
 
 func measure(keys: Array, frames: int) -> void :
 	for k in keys:

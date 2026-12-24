@@ -36,6 +36,7 @@ var _perf_btn: Button
 var _net_btn: Button
 var _fps_lbl: Label
 var _frame_lbl: Label
+var _frame_lbl2: Label
 var show_fps: = false
 var quality_high: = false
 ## capture mode: the speed readout and the mode line come off the screen, so a
@@ -233,6 +234,8 @@ func _ready() -> void :
 		show_fps = not show_fps
 		_fps_lbl.visible = show_fps
 		_frame_lbl.visible = show_fps
+		if _frame_lbl2 != null:
+			_frame_lbl2.visible = show_fps
 		_refresh())
 	_close_btn = _menu_button(vb)
 	_close_btn.pressed.connect(_close_menu)
@@ -251,12 +254,25 @@ func _ready() -> void :
 	# timer, so "rest" is a remainder and is labelled as one.
 	_frame_lbl = _label(root, 18, Color(1, 0.85, 0.4, 0.9), Vector2(560, 690))
 	_frame_lbl.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_frame_lbl.offset_left = -220
-	_frame_lbl.offset_right = 220
-	_frame_lbl.offset_top = -84
-	_frame_lbl.offset_bottom = -56
-	_frame_lbl.text = "frame -- ms   script --   rest --"
+	# the box used to be 440 px wide, so anything longer was clipped at the right
+	# edge on a 1600 px phone. Two rows, each nearly the full width, short enough
+	# that they cannot reach the edge at this font size.
+	_frame_lbl.offset_left = -780
+	_frame_lbl.offset_right = 780
+	_frame_lbl.offset_top = -104
+	_frame_lbl.offset_bottom = -76
+	_frame_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_frame_lbl.text = "frame -- ms   prims --   draws --"
 	_frame_lbl.visible = show_fps
+	_frame_lbl2 = _label(root, 18, Color(1, 0.85, 0.4, 0.9), Vector2(560, 690))
+	_frame_lbl2.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_frame_lbl2.offset_left = -780
+	_frame_lbl2.offset_right = 780
+	_frame_lbl2.offset_top = -76
+	_frame_lbl2.offset_bottom = -48
+	_frame_lbl2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_frame_lbl2.text = "phys --  proc --  pre --  draw --  steps --  scale --"
+	_frame_lbl2.visible = show_fps
 
 	_banner = _label(root, 20, Color(1.0, 0.95, 0.7, 0.98), Vector2(240, 100))
 	_banner.custom_minimum_size = Vector2(800, 30)
@@ -472,7 +488,9 @@ func _process(delta: float) -> void :
 				var frame_ms: = avg * 1000.0
 				var script_ms: = float(PerfClock.script_us) / 1000.0
 				PerfClock.script_us = 0
-				_frame_lbl.text = "frame %.0f ms  |  phys %.0f  proc %.0f  pre %.0f  draw %.0f  |  steps %d  script %.1f" % [frame_ms, FS.phys_ms, FS.proc_ms, FS.pre_ms, FS.draw_ms, FS.steps, script_ms]
+				_frame_lbl.text = "frame %.0f ms   prims %d   draws %d" % [frame_ms, int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)), int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))]
+				if _frame_lbl2 != null:
+					_frame_lbl2.text = "phys %.0f  proc %.0f  pre %.0f  draw %.0f  steps %d  scale %.2f" % [FS.phys_ms, FS.proc_ms, FS.pre_ms, FS.draw_ms, FS.steps, get_viewport().scaling_3d_scale]
 			_fps_acc = 0.0
 			_fps_n = 0
 	if clean_capture:

@@ -366,6 +366,9 @@ func _ready() -> void :
 	hud.save_requested.connect( func() -> void : save_game(true))
 	hud.quality_requested.connect(_toggle_quality)
 	hud.perf_requested.connect(_open_perfpanel)
+	_open_perfpanel()
+	if perfpanel != null:
+		perfpanel.visible = false
 	_install_framesplit()
 	# A stale saved "high" from an earlier session was invisible in the menu (the row
 	# showed no state) and could be the whole reason the phone sat at 8 fps. Reset it
@@ -5712,6 +5715,15 @@ func _run_perfcheck() -> void :
 			Engine.max_physics_steps_per_frame = 4
 		if a1.begins_with("scale="):
 			get_viewport().scaling_3d_scale = float(a1.substr(6))
+	if "fpshot" in args2:
+		get_window().size = Vector2i(1600, 720)
+		if hud != null:
+			hud.visible = true
+			hud.show_fps = true
+			hud._fps_lbl.visible = true
+			hud._frame_lbl.visible = true
+			if hud._frame_lbl2 != null:
+				hud._frame_lbl2.visible = true
 	if "noaa" in args2:
 		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 	if "noshadow" in args2:
@@ -5920,6 +5932,12 @@ func _run_perfcheck() -> void :
 	var vp: = get_viewport()
 	print("PERF msaa_3d=", vp.msaa_3d, " scaling_3d_scale=", vp.scaling_3d_scale, " screen=", vp.get_visible_rect().size)
 	print("PERF nodes=", get_tree().get_node_count())
+	if "fpshot" in args2:
+		await _frames(30)
+		RenderingServer.force_draw(false)
+		DirAccess.make_dir_recursive_absolute("/tmp/shots6")
+		get_viewport().get_texture().get_image().save_png("/tmp/shots6/fpshot.png")
+		print("FPSHOT saved ", get_viewport().get_texture().get_image().get_size())
 	if "treetest" in args2:
 		var tb7 = city.tree_body
 		if tb7 == null:
