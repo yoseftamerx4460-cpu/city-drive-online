@@ -39,6 +39,10 @@ var _car_lanes: Dictionary = {}
 ## back to the pool and the car is a picture again. Fourteen bodies cover the
 ## street around him, and the rest of the traffic costs the physics nothing.
 const COLLIDE_R: float = 45.0
+## How far around the car traffic gets a collider. Only a diagnostic override:
+## CAR_POOL_R exists so the cost of a full pool can be measured against a quiet one.
+var _collide_r: float = COLLIDE_R
+const POOL_MAX: int = 14
 var _pool: Array = []
 var _body_of: Dictionary = {}
 
@@ -54,6 +58,8 @@ func setup(p_half: float, p_player: Node3D, p_car: Node3D, car_meshes: Dictionar
 	_build_peds()
 	if OS.has_environment("CAR_HYST"):
 		_car_hyst = float(OS.get_environment("CAR_HYST"))
+	if OS.has_environment("CAR_POOL_R"):
+		_collide_r = float(OS.get_environment("CAR_POOL_R"))
 	_build_avatars(26)
 	_build_traffic(car_meshes)
 
@@ -258,6 +264,7 @@ var _car_hyst: float = 1.25
 var _car_flips: int = 0
 var _flip_t: float = 0.0
 var _far_n: = 0                # far instances written this frame
+static var bodies_now: int = 0  # traffic bodies live this step, for the frame line
 var _sim_i: int = 0            # frame counter for the distance-band stagger
 var _pool_i: int = 0           # physics steps since the body pool was re-scanned
 var _pool_at: Vector3 = Vector3(1.0e9, 0.0, 0.0)
@@ -595,11 +602,34 @@ func _physics_process(_dt: float) -> void :
 		PerfClock.add("life_phys", _pcX)
 		return
 	_pool_at = rp
-	var wanted: Dictionary = {}
+	# nearest first, and no more than POOL_MAX of them: the pool used to grow to
+	# every car inside the radius, and a dense junction put nineteen kinematic
+	# bodies plus his vehicle into the solver, which is where a physics step went
+	# from four milliseconds to twelve and he felt it as a hitch.
+	var cand: Array = []
 	for i in range(cars.size()):
-		var c: Dictionary = cars[i]
-		if bool(c["far"]):
+		var c0: Dictionary = cars[i]
+		if bool(c0["far"]):
 			continue
+		var c0x: float
+		var c0z: float
+		if int(c0["axis"]) == 0:
+			c0x = float(c0["pos"])
+			c0z = float(c0["line"]) + float(c0["lane"])
+		else:
+			c0x = float(c0["line"]) + float(c0["lane"])
+			c0z = float(c0["pos"])
+		var d0: float = (c0x - rp.x) * (c0x - rp.x) + (c0z - rp.z) * (c0z - rp.z)
+		if d0 > _collide_r * _collide_r:
+			continue
+		cand.append([d0, i])
+	cand.sort()
+	if cand.size() > POOL_MAX:
+		cand.resize(POOL_MAX)
+	var wanted: Dictionary = {}
+	for pr in cand:
+		var i: int = int(pr[1])
+		var c: Dictionary = cars[i]
 		var cx: float
 		var cz: float
 		if int(c["axis"]) == 0:
@@ -608,10 +638,6 @@ func _physics_process(_dt: float) -> void :
 		else:
 			cx = float(c["line"]) + float(c["lane"])
 			cz = float(c["pos"])
-		var dx: float = cx - rp.x
-		var dz: float = cz - rp.z
-		if dx * dx + dz * dz > COLLIDE_R * COLLIDE_R:
-			continue
 		var b: AnimatableBody3D = _body_of.get(i)
 		if b == null:
 			b = _take_body()
@@ -627,6 +653,7 @@ func _physics_process(_dt: float) -> void :
 		if not wanted.has(i):
 			_park_body(_body_of[i])
 			_body_of.erase(i)
+	bodies_now = _body_of.size()
 	PerfClock.add("life_phys", _pcX)
 
 

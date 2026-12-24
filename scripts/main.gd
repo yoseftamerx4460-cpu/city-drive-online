@@ -461,6 +461,9 @@ func _ready() -> void :
 	elif "--lifeparts" in args:
 		await _run_lifeparts()
 		return
+	elif "--burst" in args:
+		await _run_burst()
+		return
 	elif "--physsplit" in args:
 		await _run_physsplit()
 		return
@@ -6454,6 +6457,55 @@ func _run_playerview() -> void :
 	await _shot("/tmp/shots6", "player_rear16")
 	mc.look_at_from_position(head + back * 4.0 + Vector3(0, 0, 0), head + Vector3(0, 0.15, 0), Vector3.UP)
 	print("PLAYERVIEW done")
+	get_tree().quit()
+
+func _run_burst() -> void :
+	get_window().size = Vector2i(640, 360)
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var t: = 0
+	while not _boot_closed and t < 1500:
+		t += 1
+		await _frames(1)
+	if hud != null:
+		hud.visible = false
+	if diag != null:
+		diag.visible = false
+		diag.set_process(false)
+	var life: Node = _life_node()
+	var fs: Node = get_node_or_null("FrameSplit")
+	if life == null or fs == null or car == null:
+		print("BURST missing")
+		get_tree().quit()
+		return
+	var sp: Vector3 = city.spawn_point()
+	car.global_position = Vector3( - 455.0, 0.5, - 340.0)
+	player.global_position = car.global_position
+	player.enter_car()
+	await _frames(10)
+	var prev_prims: int = 0
+	var med_phys: float = 0.0
+	var rows: = []
+	var f: = 0
+	while f < 220:
+		f += 1
+		await RenderingServer.frame_post_draw
+		var z: float = car.global_position.z + 6.0
+		if z > 400.0:
+			z = - 400.0
+		car.global_position = Vector3(car.global_position.x, car.global_position.y, z)
+		var prims: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+		var draws: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+		var phys: float = float(fs.phys_ms)
+		var pre: float = float(fs.pre_ms)
+		var dr: float = float(fs.draw_ms)
+		var jump: int = prims - prev_prims
+		if prev_prims > 0 and (jump > 40000 or jump < - 40000 or phys > 40.0):
+			print("BURST f=", f, " z=", snappedf(z, 0.1), " prims=", prims, " jump=", jump, " draws=", draws, " phys=", snappedf(phys, 0.1), " pre=", snappedf(pre, 0.1), " draw=", snappedf(dr, 0.1), " bodies=", life.collider_count())
+		elif f % 20 == 0:
+			print("BURSTROW f=", f, " z=", snappedf(z, 0.1), " prims=", prims, " draws=", draws, " phys=", snappedf(phys, 0.1), " pre=", snappedf(pre, 0.1))
+		prev_prims = prims
+	print("BURST done frames=", f)
 	get_tree().quit()
 
 func _run_physcheck() -> void :
