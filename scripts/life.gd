@@ -52,6 +52,8 @@ func setup(p_half: float, p_player: Node3D, p_car: Node3D, car_meshes: Dictionar
 	car = p_car
 	rng.seed = 4242
 	_build_peds()
+	if OS.has_environment("CAR_HYST"):
+		_car_hyst = float(OS.get_environment("CAR_HYST"))
 	_build_avatars(26)
 	_build_traffic(car_meshes)
 
@@ -252,6 +254,9 @@ const LOD_CAR: = 40.0
 var far_mm: MultiMesh = null
 var _car_mm: Dictionary = {}     # model -> its multimesh
 var _near_n: Dictionary = {}   # model -> near instances written this frame
+var _car_hyst: float = 1.25
+var _car_flips: int = 0
+var _flip_t: float = 0.0
 var _far_n: = 0                # far instances written this frame
 
 func _fm_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3, col: Color) -> void :
@@ -415,7 +420,16 @@ func _update_car(i: int, _dt: float) -> void :
 	var ref: Vector3 = _ref_pos()
 	var near: = true
 	if ref != Vector3.ZERO:
-		near = Vector2(x - ref.x, z - ref.z).length_squared() <= LOD_CAR * LOD_CAR
+		# A single distance test makes a car sitting on the boundary flip in and out
+		# every frame, which is the flicker at distance: it is drawn, then its slot is
+		# cut, then drawn again. Once a car is near it stays near until it is clearly
+		# further away, so the set only changes when a car really arrives or leaves.
+		var was: bool = bool(c.get("vis", false))
+		var lim: float = LOD_CAR * (_car_hyst if was else 1.0)
+		near = Vector2(x - ref.x, z - ref.z).length_squared() <= lim * lim
+		if near != was:
+			_car_flips += 1
+		c["vis"] = near
 	# instances are packed to the front of each multimesh and the draw is cut with
 	# visible_instance_count: a hidden instance costs nothing, where a zero-scaled
 	# one still had its triangles submitted every frame
@@ -697,6 +711,12 @@ func _process(dt: float) -> void :
 				_add_to_lane(i, _lane_key(c))
 		_update_car(i, dt)
 
+	if OS.has_environment("CAR_TRACE"):
+		_flip_t += dt
+		if _flip_t >= 1.0:
+			print("CARTRACE hyst=", _car_hyst, " flips_last_s=", _car_flips, " near=", _near_n)
+			_car_flips = 0
+			_flip_t = 0.0
 	# only the instances written this frame are drawn
 	for m in _car_mm.keys():
 		(_car_mm[m] as MultiMesh).visible_instance_count = int(_near_n.get(m, 0))
