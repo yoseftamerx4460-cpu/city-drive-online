@@ -732,10 +732,15 @@ func _process(dt: float) -> void :
 			print("CARTRACE hyst=", _car_hyst, " flips_last_s=", _car_flips, " near=", _near_n)
 			_car_flips = 0
 			_flip_t = 0.0
-	# only the instances written this frame are drawn
+	# only the instances written this frame are drawn. Assigning the same count
+	# again is not free: the server marks the multimesh dirty on the call, so a
+	# frame where nothing changed still rebuilt every buffer. Write only on change.
 	for m in _car_mm.keys():
-		(_car_mm[m] as MultiMesh).visible_instance_count = int(_near_n.get(m, 0))
-	if far_mm != null:
+		var mmv: MultiMesh = _car_mm[m] as MultiMesh
+		var nv: int = int(_near_n.get(m, 0))
+		if mmv.visible_instance_count != nv:
+			mmv.visible_instance_count = nv
+	if far_mm != null and far_mm.visible_instance_count != _far_n:
 		far_mm.visible_instance_count = _far_n
 
 	PerfClock.add("life", _pc_t0)

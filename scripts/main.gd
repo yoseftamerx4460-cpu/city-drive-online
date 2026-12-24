@@ -454,6 +454,18 @@ func _ready() -> void :
 	elif "--hudtree" in args:
 		await _run_hudtree()
 		return
+	elif "--presys" in args:
+		await _run_presys()
+		return
+	elif "--prezero" in args:
+		await _run_prezero()
+		return
+	elif "--preparts" in args:
+		await _run_preparts()
+		return
+	elif "--physbreak" in args:
+		await _run_physbreak()
+		return
 	elif "--prebreak" in args:
 		await _run_prebreak()
 		return
@@ -6033,6 +6045,229 @@ func _run_prebreak() -> void :
 		prs.sort()
 		print("PREBREAK ", names[k], " pre_med=", snappedf(ps[12], 0.01), " pre_p90=", snappedf(ps[22], 0.01), " draw_med=", snappedf(ds[12], 0.01), " proc_med=", snappedf(prs[12], 0.01), " objs=", int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)), " prims=", int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)), " draws=", int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
 	print("PREBREAK done")
+	get_tree().quit()
+
+func _run_physbreak() -> void :
+	get_window().size = Vector2i(640, 360)
+	game_active = true
+	player.frozen = true
+	_control_frame = Engine.get_process_frames()
+	var t: = 0
+	while not _boot_closed and t < 1500:
+		t += 1
+		await _frames(1)
+	player.global_position = Vector3( - 455.0, 0.3, - 300.0)
+	if hud != null:
+		hud.visible = false
+	if diag != null:
+		diag.visible = false
+	if cam != null:
+		cam.set_process(false)
+		cam.set_physics_process(false)
+		cam.current = false
+	var life: Node = _life_node()
+	var fs: Node = get_node_or_null("FrameSplit")
+	if fs == null or life == null:
+		print("PHYSBREAK missing")
+		get_tree().quit()
+		return
+	await _frames(30)
+	var names: = ["base", "life_phys_off", "base2", "no_traffic_bodies"]
+	for k in range(names.size()):
+		life.set_physics_process(true)
+		life.set("car", null)
+		match k:
+			1:
+				life.set_physics_process(false)
+			3:
+				life.set_physics_process(false)
+		await _frames(4)
+		var ps: = []
+		var ss: = []
+		for i in range(25):
+			await _frames(1)
+			ps.append(float(fs.phys_ms))
+			ss.append(float(fs.steps))
+		ps.sort()
+		ss.sort()
+		var per_step: float = ps[12] / maxf(1.0, ss[12])
+		print("PHYSBREAK ", names[k], " phys_med=", snappedf(ps[12], 0.01), " steps=", int(ss[12]), " per_step=", snappedf(per_step, 0.01), " monitor_phys=", snappedf(float(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0, 0.01))
+	print("PHYSBREAK done")
+	get_tree().quit()
+
+func _run_preparts() -> void :
+	get_window().size = Vector2i(640, 360)
+	game_active = true
+	player.frozen = true
+	_control_frame = Engine.get_process_frames()
+	var t: = 0
+	while not _boot_closed and t < 1500:
+		t += 1
+		await _frames(1)
+	player.global_position = Vector3( - 455.0, 0.3, - 300.0)
+	if hud != null:
+		hud.visible = true
+	if diag != null:
+		diag.visible = false
+	if cam != null:
+		cam.set_process(false)
+		cam.set_physics_process(false)
+		cam.current = false
+	var mc: = Camera3D.new()
+	mc.fov = 62.0
+	mc.far = 900.0
+	add_child(mc)
+	mc.look_at_from_position(Vector3( - 455.0, 2.2, - 300.0), Vector3( - 415.0, 1.0, - 300.0), Vector3.UP)
+	mc.current = true
+	var fs: Node = get_node_or_null("FrameSplit")
+	if fs == null:
+		print("PREPARTS no fs")
+		get_tree().quit()
+		return
+	await _frames(40)
+	PerfClock.take_parts()
+	for i in range(15):
+		await _frames(1)
+		var parts: Dictionary = PerfClock.take_parts()
+		var tot: int = 0
+		var keys: = parts.keys()
+		keys.sort()
+		var line: = ""
+		for k in keys:
+			tot += int(parts[k])
+			if int(parts[k]) >= 150:
+				line += " %s=%.2f" % [k, float(parts[k]) / 1000.0]
+		print("PREPARTS pre=%.2f script_sum=%.2f steps=%d%s" % [float(fs.pre_ms), float(tot) / 1000.0, int(fs.steps), line])
+	print("PREPARTS done")
+	get_tree().quit()
+
+func _run_prezero() -> void :
+	get_window().size = Vector2i(640, 360)
+	game_active = true
+	player.frozen = true
+	_control_frame = Engine.get_process_frames()
+	var t: = 0
+	while not _boot_closed and t < 1500:
+		t += 1
+		await _frames(1)
+	player.global_position = Vector3( - 455.0, 0.3, - 300.0)
+	if hud != null:
+		hud.visible = false
+	if diag != null:
+		diag.visible = false
+	if cam != null:
+		cam.set_process(false)
+		cam.set_physics_process(false)
+		cam.current = false
+	var mc: = Camera3D.new()
+	mc.fov = 62.0
+	mc.far = 900.0
+	add_child(mc)
+	mc.look_at_from_position(Vector3( - 455.0, 2.2, - 300.0), Vector3( - 415.0, 1.0, - 300.0), Vector3.UP)
+	mc.current = true
+	var fs: Node = get_node_or_null("FrameSplit")
+	if fs == null:
+		print("PREZERO no fs")
+		get_tree().quit()
+		return
+	await _frames(40)
+	var ps: = []
+	for i in range(12):
+		await _frames(1)
+		ps.append(float(fs.pre_ms))
+	ps.sort()
+	print("PREZERO base pre_med=", snappedf(ps[6], 0.01), " frames=", Engine.get_process_frames())
+	var n_off: = 0
+	for n in get_tree().root.find_children("*", "Node", true, false):
+		if n == fs:
+			continue
+		if n.is_processing():
+			n.set_process(false)
+			n_off += 1
+	var ps2: = []
+	for i in range(12):
+		await _frames(1)
+		ps2.append(float(fs.pre_ms))
+	ps2.sort()
+	print("PREZERO all_process_off pre_med=", snappedf(ps2[6], 0.01), " nodes_off=", n_off, " frames=", Engine.get_process_frames())
+	print("PREZERO done")
+	get_tree().quit()
+
+func _run_presys() -> void :
+	get_window().size = Vector2i(640, 360)
+	game_active = true
+	player.frozen = true
+	_control_frame = Engine.get_process_frames()
+	var t: = 0
+	while not _boot_closed and t < 1500:
+		t += 1
+		await _frames(1)
+	player.global_position = Vector3( - 455.0, 0.3, - 300.0)
+	if hud != null:
+		hud.visible = false
+	if diag != null:
+		diag.visible = false
+	if cam != null:
+		cam.set_process(false)
+		cam.set_physics_process(false)
+		cam.current = false
+	var mc: = Camera3D.new()
+	mc.fov = 62.0
+	mc.far = 900.0
+	add_child(mc)
+	mc.look_at_from_position(Vector3( - 455.0, 2.2, - 300.0), Vector3( - 415.0, 1.0, - 300.0), Vector3.UP)
+	mc.current = true
+	var fs: Node = get_node_or_null("FrameSplit")
+	var life: Node = _life_node()
+	var sh: Node = null
+	for n in find_children("*", "Node", true, false):
+		if String(n.name) == "Shadows":
+			sh = n
+	if fs == null or life == null:
+		print("PRESYS missing")
+		get_tree().quit()
+		return
+	await _frames(30)
+	var nodes: = {"city": city, "life": life, "hud": hud, "shadows": sh, "places": get_node_or_null("Places"), "map": get_node_or_null("Map")}
+	var names: = ["base", "city", "life", "hud", "shadows", "places", "map", "all"]
+	for k in range(names.size()):
+		for key in nodes.keys():
+			var nd: Node = nodes[key]
+			if nd != null:
+				nd.set_process(true)
+		match names[k]:
+			"city":
+				city.set_process(false)
+			"life":
+				life.set_process(false)
+			"hud":
+				if hud != null:
+					hud.set_process(false)
+			"shadows":
+				if sh != null:
+					sh.set_process(false)
+			"places":
+				var pl: Node = nodes["places"]
+				if pl != null:
+					pl.set_process(false)
+			"map":
+				var mp: Node = nodes["map"]
+				if mp != null:
+					mp.set_process(false)
+			"all":
+				for key2 in nodes.keys():
+					var nd2: Node = nodes[key2]
+					if nd2 != null:
+						nd2.set_process(false)
+		for w in range(3):
+			await RenderingServer.frame_post_draw
+		var ps: = []
+		for i in range(10):
+			await RenderingServer.frame_post_draw
+			ps.append(float(fs.pre_ms))
+		ps.sort()
+		print("PRESYS ", names[k], " pre_med=", snappedf(ps[5], 0.01), " pre_min=", snappedf(ps[0], 0.01), " proc_med=", snappedf(float(fs.proc_ms), 0.01))
+	print("PRESYS done")
 	get_tree().quit()
 
 func _run_physcheck() -> void :
