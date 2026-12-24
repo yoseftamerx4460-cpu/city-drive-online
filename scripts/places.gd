@@ -3738,10 +3738,26 @@ func _crushed_body(yr: Node3D, base: Vector3, yaw: float, col: Color, wid: float
 # paid for at a camera where none of them is near.
 const LIGHT_BUDGET: = 8
 
+## The light list is rebuilt only when the scene's node count changes, which is the
+## one cheap signal that lights have been added or removed. It used to run
+## find_children over the whole tree every 30 frames whether anything had changed
+## or not; the culling rule itself is untouched.
+var _light_cache: Array = []
+var _light_cache_nodes: int = - 1
+
+func _light_list() -> Array :
+	var n: int = get_tree().get_node_count()
+	if _light_cache.is_empty() or n != _light_cache_nodes:
+		_light_cache = find_children("*", "OmniLight3D", true, false)
+		_light_cache_nodes = n
+	return _light_cache
+
 func cull_lights(eye: Vector3) -> void :
 	var ls: = []
-	for n in find_children("*", "OmniLight3D", true, false):
+	for n in _light_list():
 		var ol: = n as OmniLight3D
+		if ol == null or not is_instance_valid(ol):
+			continue
 		ls.append([ol.global_position.distance_to(eye), ol])
 	ls.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
 	for i in range(ls.size()):
