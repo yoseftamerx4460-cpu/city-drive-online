@@ -15,4 +15,4 @@ func _initialize() -> void:
 	client.ready_to_install.connect(func(p): print("READY %s" % p); print("RESULT ok in %.1f s" % ((Time.get_ticks_msec() - t0) / 1000.0)); quit(0))
 	client.check.call_deferred()
 	# if the manifest is not there, do not hang the probe
-	get_root().create_timer(90.0).timeout.connect(func(): print("RESULT timeout"); quit(2))
+	create_timer(90.0).timeout.connect(func(): print("RESULT timeout"); quit(2))

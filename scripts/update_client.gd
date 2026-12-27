@@ -23,7 +23,7 @@ const BuildInfo = preload("res://scripts/build_info.gd")
 const MANIFEST_URL: String = ""
 
 const CHECK_TIMEOUT_MS: int = 15000
-const STALL_MS: int = 20000          # no bytes for this long = the connection is dead
+const STALL_MS: int = 8000           # no bytes for this long = the connection is dead
 const MAX_ATTEMPTS: int = 5
 const CHUNK: int = 65536
 
@@ -43,6 +43,7 @@ var _port: int = 443
 var _tls: bool = true
 var _path: String = ""
 var _redirects: int = 0
+var _headers_done: bool = false
 var _have: int = 0          # bytes already on disk when this attempt started
 var _total: int = 0
 var _last_byte_ms: int = 0
@@ -128,6 +129,7 @@ func start_download() -> void:
 
 func _begin_attempt() -> void:
 	_attempts += 1
+	_headers_done = false
 	if not _split_url(_url):
 		_fail("bad apk url")
 		return
@@ -187,6 +189,9 @@ func _process(_dt: float) -> void:
 			_retry_pending = false
 			_begin_attempt()
 		return
+	if state == State.DOWNLOADING and _total > 0 and _have >= _total:
+		_finish()   # every promised byte is in; do not wait for the socket to close
+		return
 	if _client == null:
 		set_process(false)
 		return
@@ -215,34 +220,38 @@ func _pump() -> void:
 	if _total > 0 and _have >= _total:
 		_finish()
 		return
-	var code: int = _client.get_response_code()
-	if code == 301 or code == 302 or code == 303 or code == 307 or code == 308:
-		var lh: Dictionary = _client.get_response_headers_as_dictionary()
-		var loc: String = String(lh.get("Location", lh.get("location", "")))
-		_client.close()
-		if loc.is_empty() or not _split_url(loc):
-			_fail("redirect without a usable location")
+	# the response headers must be handled once per response, not once per chunk:
+	# doing it per chunk reset the write position and the hash on every read
+	if not _headers_done:
+		_headers_done = true
+		var code: int = _client.get_response_code()
+		if code == 301 or code == 302 or code == 303 or code == 307 or code == 308:
+			var lh: Dictionary = _client.get_response_headers_as_dictionary()
+			var loc: String = String(lh.get("Location", lh.get("location", "")))
+			_client.close()
+			if loc.is_empty() or not _split_url(loc):
+				_fail("redirect without a usable location")
+				return
+			_redirects += 1
+			_headers_done = false
+			_have = 0
+			_file.seek(0)
+			_file.flush()
 			return
-		_redirects += 1
-		_have = 0
-		_file.seek(0)
-		_file.flush()
-		return
-	if code == 416:
-		# the server thinks we already have everything; verify and move on
-		_finish()
-		return
-	if code != 200 and code != 206:
-		_fail("download answered %d" % code)
-		return
-	if code == 200 and _have > 0:
-		# the host ignored our Range header, so the bytes on disk are worthless
-		_have = 0
-		_file.seek(0)
-		_file.flush()
-		_hash = HashingContext.new()
-		_hash.start(HashingContext.HASH_SHA256)
-	_total = _content_total()
+		if code == 416:
+			_finish()   # the host thinks we already have everything
+			return
+		if code != 200 and code != 206:
+			_fail("download answered %d" % code)
+			return
+		if code == 200 and _have > 0:
+			# the host ignored our Range header, so the bytes on disk are worthless
+			_have = 0
+			_file.seek(0)
+			_file.flush()
+			_hash = HashingContext.new()
+			_hash.start(HashingContext.HASH_SHA256)
+		_total = _content_total()
 
 	var chunk: PackedByteArray = _client.read_response_body_chunk()
 	if chunk.size() > 0:
