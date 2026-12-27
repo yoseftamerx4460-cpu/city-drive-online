@@ -2,6 +2,7 @@ extends CanvasLayer
 const FS = preload("res://scripts/framesplit.gd")
 
 const PerfClock = preload("res://scripts/perf_clock.gd")
+const BuildInfo = preload("res://scripts/build_info.gd")
 
 signal save_requested
 signal quality_requested
@@ -242,8 +243,8 @@ func _ready() -> void :
 
 	_fps_lbl = _label(root, 18, Color(1, 1, 1, 0.8), Vector2(560, 668))
 	_fps_lbl.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_fps_lbl.offset_left = -110
-	_fps_lbl.offset_right = 110
+	_fps_lbl.offset_left = -520
+	_fps_lbl.offset_right = 520
 	_fps_lbl.offset_top = -52
 	_fps_lbl.offset_bottom = -22
 	_fps_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -483,7 +484,7 @@ func _process(delta: float) -> void :
 			# figures that disagree. The engine counter is a one-second average and
 			# this is a quarter-second one; printing both read as a contradiction.
 			var ms: float = avg * 1000.0
-			_fps_lbl.text = "%d fps  %.1f ms" % [int(round(1000.0 / maxf(ms, 0.1))), ms]
+			_fps_lbl.text = "%d fps  %.1f ms   build %s (%d)   signed cert %s" % [int(round(1000.0 / maxf(ms, 0.1))), ms, BuildInfo.NAME, BuildInfo.CODE, BuildInfo.CERT]
 			if _frame_lbl != null:
 				var frame_ms: = avg * 1000.0
 				var script_ms: = float(PerfClock.script_us) / 1000.0
