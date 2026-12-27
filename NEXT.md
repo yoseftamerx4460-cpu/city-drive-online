@@ -1,5 +1,23 @@
 # Next pass
 
+## 0.50 built and hosted (Dec 27, 19:24)
+
+`https://gofile.io/d/bW3x6qrs` - 98,881,084 bytes, md5 7bb579e8ed71affb9e8ddd0c632256b0
+(gofile's own report matches both). Version 0.50 / code 45, cert 5c065d15.
+
+In it: the account-screen 20 s deadline, the frame line with pairs instead of
+islands, the signing self-check, and the updater plugin with its two permissions,
+inert until the release host is decided. 99 MB against 0.48's 153 MB.
+
+Packaged by tools/package_apk.sh: Godot writes the assets, then gradle packages in
+a fresh JVM with the Kotlin tasks UP-TO-DATE. That is the fix for the memory wall
+above, and it is repeatable.
+
+Unproven, and only a phone settles it: whether the plugin registers
+(`Engine.get_singleton("Updater")` returns non-null). Everything else was checked
+from the APK's own bytes.
+
+
 ## The gradle package step does not fit this box (Dec 27, 19:03)
 
 0.50 is ready in source (pairs row, cert line, updater plugin, version 0.50 /
