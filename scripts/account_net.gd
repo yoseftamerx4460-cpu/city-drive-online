@@ -30,6 +30,9 @@ var _last_auth: bool = false
 var _tries: int = 0
 ## timing of the request that is out, so a slow reply can be told from a dead one
 var _t0: int = 0
+## set when the caller gave up on this request, so a late reply cannot start a new
+## try or answer a screen that has already moved on
+var _cancelled: bool = false
 
 func _ready() -> void :
 	_http = HTTPRequest.new()
@@ -40,6 +43,16 @@ func _ready() -> void :
 		if a.begins_with("--api="):
 			base = a.substr(6)
 	_load()
+
+## Give up on the request that is out. The screen calls this when its own deadline
+## passes, because HTTPRequest's timeout does not cover a stalled DNS lookup and
+## nothing else would ever clear the pending call.
+func cancel() -> void:
+	_cancelled = true
+	_pending = Callable()
+	_tries = 0
+	if _http != null:
+		_http.cancel_request()
 
 func signed_in() -> bool:
 	return token != ""
@@ -70,6 +83,7 @@ func _post(path: String, body: Dictionary, auth: bool, cb: Callable) -> void :
 		cb.call(_fail("استنى شوية وحاول تاني."))
 		return
 	_pending = cb
+	_cancelled = false
 	_last_path = path
 	_last_body = body
 	_last_auth = auth
@@ -90,6 +104,8 @@ func _send() -> void :
 ## again with a short wait between tries before he is told anything at all.
 func _again() -> void :
 	print("ACCT no-reply after ms=", Time.get_ticks_msec() - _t0, " fps=", Engine.get_frames_per_second())
+	if _cancelled:
+		return
 	if _tries < RETRIES:
 		_tries += 1
 		await get_tree().create_timer(1.2 * float(_tries)).timeout
@@ -99,6 +115,8 @@ func _again() -> void :
 	_finish(_fail(NO_REPLY))
 
 func _on_done(_r: int, code: int, _h: PackedStringArray, raw: PackedByteArray) -> void :
+	if _cancelled:
+		return
 	print("ACCT done code=", code, " len=", raw.size(), " ms=", Time.get_ticks_msec() - _t0, " fps=", Engine.get_frames_per_second())
 	var text: String = raw.get_string_from_utf8()
 	var data: Variant = JSON.parse_string(text) if not text.strip_edges().is_empty() else null

@@ -461,6 +461,9 @@ func _ready() -> void :
 	elif "--lifeparts" in args:
 		await _run_lifeparts()
 		return
+	elif "--accttimeout" in args:
+		await _run_accttimeout()
+		return
 	elif "--physcount" in args:
 		await _run_physcount()
 		return
@@ -6535,6 +6538,41 @@ func _run_physcount() -> void :
 	print("PHYSCOUNT types=", counts)
 	print("PHYSCOUNT active=", int(Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS)), " pairs=", int(Performance.get_monitor(Performance.PHYSICS_3D_COLLISION_PAIRS)), " islands=", int(Performance.get_monitor(Performance.PHYSICS_3D_ISLAND_COUNT)), " bodies_pool=", int(preload("res://scripts/life.gd").bodies_now))
 	print("PHYSCOUNT done")
+	get_tree().quit()
+
+func _run_accttimeout() -> void :
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var t: = 0
+	while not _boot_closed and t < 1500:
+		t += 1
+		await _frames(1)
+	if account_screen == null or account_net == null:
+		print("ACCTT no screen or net")
+		get_tree().quit()
+		return
+	# an address that cannot answer: the point is a request that never completes,
+	# which is the state his phone got stuck in
+	account_net.base = "http://10.255.255.1"
+	account_net.forget()
+	account_screen.show_now()
+	await _frames(3)
+	account_screen._user.text = "yosef"
+	account_screen._pass.text = "secret123"
+	account_screen._go("login")
+	var waited: float = 0.0
+	var step: float = 0.0
+	var t0: int = Time.get_ticks_msec()
+	while waited < 34.0:
+		await get_tree().process_frame
+		step = float(Time.get_ticks_msec() - t0) / 1000.0
+		if int(waited) % 5 == 0:
+			print("ACCTT t=", snappedf(step, 0.1), " busy=", account_screen._busy, " proc=", account_screen.is_processing(), " dl=", account_screen._deadline_ms, " now=", Time.get_ticks_msec(), " msg=", account_screen._msg.text)
+		waited = step
+	await _frames(6)
+	print("ACCTT final busy=", account_screen._busy, " msg=", account_screen._msg.text, " retry_visible=", account_screen._retry.visible, " secs=", snappedf(step, 0.1))
+	account_net.base = account_net.DEFAULT_BASE
+	print("ACCTT done")
 	get_tree().quit()
 
 func _run_physcheck() -> void :

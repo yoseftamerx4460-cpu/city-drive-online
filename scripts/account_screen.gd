@@ -36,6 +36,11 @@ var _retry: Button
 var _row: HBoxContainer
 var _what: String = ""
 var _wait_t: float = 0.0
+var _deadline_ms: int = 0
+## How long the screen will wait before it gives up on its own. The request has a
+## 30 s timeout of its own, but Godot's HTTPRequest timeout does not cover DNS, so
+## a stalled lookup left this screen spinning with no way out and no message.
+const WAIT_LIMIT_MS: int = 20000
 
 func _ready() -> void :
 	# above the HUD (6) and the mode screen (19): a full-screen form, not an overlay
@@ -193,6 +198,7 @@ func _go(what: String) -> void :
 	_busy = true
 	_what = what
 	_wait_t = 0.0
+	_deadline_ms = Time.get_ticks_msec() + WAIT_LIMIT_MS
 	_retry.visible = false
 	_msg.add_theme_color_override("font_color", DIM)
 	_msg.text = "بنتصل بالسيرفر"
@@ -208,6 +214,16 @@ func _process(delta: float) -> void :
 	if not _busy:
 		return
 	_wait_t += delta
+	# the deadline is wall clock, not delta: delta is clamped by the physics step
+	# cap, so on a slow frame twenty seconds of delta can take a minute of real time
+	if _deadline_ms > 0 and Time.get_ticks_msec() >= _deadline_ms:
+		_busy = false
+		if net != null:
+			net.cancel()
+		_msg.text = "السيرفر مبيردش. اتأكد من النت وجرّب تاني."
+		_msg.add_theme_color_override("font_color", BAD)
+		_retry.visible = true
+		return
 	var n: int = int(_wait_t * 2.0) % 4
 	_msg.text = "بنتصل بالسيرفر" + ".".repeat(n)
 
@@ -227,6 +243,8 @@ func _whoami() -> void :
 		return
 	_what = ""
 	_busy = true
+	_wait_t = 0.0
+	_deadline_ms = Time.get_ticks_msec() + WAIT_LIMIT_MS
 	_msg.text = "بنتأكد من الحساب..."
 	net.me(func(r: Dictionary) -> void :
 		if bool(r.get("ok", false)):
