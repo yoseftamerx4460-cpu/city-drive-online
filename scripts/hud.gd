@@ -492,10 +492,12 @@ func _process(delta: float) -> void :
 				_frame_lbl.text = "frame %.0f ms   prims %d   draws %d" % [frame_ms, int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)), int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))]
 				if _frame_lbl2 != null:
 					var _bodies: int = int(preload("res://scripts/life.gd").bodies_now)
-					var _isl: int = int(Performance.get_monitor(Performance.PHYSICS_3D_ISLAND_COUNT))
+					# pairs is what the broadphase and narrowphase are actually being
+					# asked to do; islands told us nothing
+					var _isl: int = int(Performance.get_monitor(Performance.PHYSICS_3D_COLLISION_PAIRS))
 					var _lp: float = float(PerfClock.parts.get("life_phys", 0)) / 1000.0
 					var _cp: float = float(PerfClock.parts.get("car_phys", 0)) / 1000.0
-					_frame_lbl2.text = "phys %.0f  proc %.0f  pre %.0f  draw %.0f  steps %d  bodies %d  islands %d  lphys %.1f  cphys %.1f  scale %.2f" % [FS.phys_ms, FS.proc_ms, FS.pre_ms, FS.draw_ms, FS.steps, _bodies, _isl, _lp, _cp, get_viewport().scaling_3d_scale]
+					_frame_lbl2.text = "phys %.0f  proc %.0f  pre %.0f  draw %.0f  steps %d  bodies %d  pairs %d  lphys %.1f  cphys %.1f  scale %.2f" % [FS.phys_ms, FS.proc_ms, FS.pre_ms, FS.draw_ms, FS.steps, _bodies, _isl, _lp, _cp, get_viewport().scaling_3d_scale]
 			_fps_acc = 0.0
 			_fps_n = 0
 	if clean_capture:

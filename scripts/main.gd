@@ -485,6 +485,9 @@ func _ready() -> void :
 	elif "--preparts" in args:
 		await _run_preparts()
 		return
+	elif "--synctest" in args:
+		await _run_synctest()
+		return
 	elif "--physbreak" in args:
 		await _run_physbreak()
 		return
@@ -12928,3 +12931,70 @@ func _start_update_check() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	print("BOOT updatecheck started_at_ms=%d two_frames_after_ms=%d" % [_update_t0, Time.get_ticks_msec()])
+
+
+## Is the per-step engine cost the sync_to_physics cast of the traffic boxes?
+## Same scene, same camera, three states: bodies being moved, bodies left where
+## they are, bodies with their shapes disabled.
+func _run_synctest() -> void:
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var guard: int = 0
+	while not _boot_closed and guard < 600:
+		guard += 1
+		await get_tree().process_frame
+	if cam != null:
+		cam.set_process(false)
+		cam.set_physics_process(false)
+	player.in_car = true
+	car.player = player
+	var start: Vector3 = city.spawn_point()
+	car.global_position = start
+	car.rotation_degrees = Vector3(0, 0, 0)
+	player.global_position = start
+	car.speed_kmh = 0.0
+	await _frames(10)
+	var life: Node = _life_node()
+	var fs: Node = get_node_or_null("FrameSplit")
+	if life == null or fs == null:
+		print("SYNCTEST missing")
+		get_tree().quit()
+		return
+	# let the traffic settle around the car so the pool is actually populated
+	for i in range(120):
+		await _frames(1)
+	var names: = ["moving", "sync_off", "script_off", "car_frozen", "shapes_disabled"]
+	for k in range(names.size()):
+		if k == 1:
+			for key in (life.get("_body_of") as Dictionary).keys():
+				((life.get("_body_of") as Dictionary)[key] as AnimatableBody3D).sync_to_physics = false
+		elif k == 2:
+			life.set_physics_process(false)
+		elif k == 3:
+			car.freeze = true          # the VehicleBody leaves the solver
+		elif k == 4:
+			var bodies: Dictionary = life.get("_body_of")
+			for key in bodies.keys():
+				var b: Node = bodies[key]
+				for c in b.get_children():
+					if c is CollisionShape3D:
+						(c as CollisionShape3D).set_deferred("disabled", true)
+		await _frames(8)
+		# the engine's own physics time, not the frame split: frame_pre_draw never
+		# fires headless, and this monitor does
+		var f0: int = Engine.get_physics_frames()
+		var acc: float = 0.0
+		var samples: int = 0
+		var pr: Array = []
+		for i in range(30):
+			await _frames(1)
+			acc += float(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0
+			samples += 1
+			pr.append(float(Performance.get_monitor(Performance.PHYSICS_3D_COLLISION_PAIRS)))
+		var df: int = Engine.get_physics_frames() - f0
+		pr.sort()
+		print("SYNCTEST %s physics_ms_per_frame=%.2f steps=%d per_step_ms=%.3f pairs=%d bodies=%d" % [
+			names[k], acc / maxf(1.0, float(samples)), df,
+			acc / maxf(1.0, float(df)), int(pr[12]), int(life.bodies_now)])
+	print("SYNCTEST done")
+	get_tree().quit()
