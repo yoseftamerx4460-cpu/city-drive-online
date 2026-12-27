@@ -461,6 +461,9 @@ func _ready() -> void :
 	elif "--lifeparts" in args:
 		await _run_lifeparts()
 		return
+	elif "--acctrace" in args:
+		await _run_acctrace()
+		return
 	elif "--accttimeout" in args:
 		await _run_accttimeout()
 		return
@@ -6573,6 +6576,35 @@ func _run_accttimeout() -> void :
 	print("ACCTT final busy=", account_screen._busy, " msg=", account_screen._msg.text, " retry_visible=", account_screen._retry.visible, " secs=", snappedf(step, 0.1))
 	account_net.base = account_net.DEFAULT_BASE
 	print("ACCTT done")
+	get_tree().quit()
+
+func _run_acctrace() -> void :
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var t: = 0
+	while not _boot_closed and t < 1500:
+		t += 1
+		await _frames(1)
+	if account_screen == null or account_net == null:
+		print("ACCTR missing")
+		get_tree().quit()
+		return
+	# a token that will be refused, so the screen opens with a token check in flight
+	account_net.token = "bogus-token"
+	account_screen.show_now()
+	await _frames(1)
+	print("ACCTR after_open busy=", account_screen._busy, " msg=", account_screen._msg.text, " req=", account_screen._req_id)
+	account_screen._user.text = "yosef"
+	account_screen._pass.text = "wrongpass"
+	account_screen._go("login")
+	print("ACCTR after_submit busy=", account_screen._busy, " req=", account_screen._req_id)
+	for i in range(30):
+		await get_tree().process_frame
+		if not account_screen._busy:
+			break
+	print("ACCTR final busy=", account_screen._busy, " msg=", account_screen._msg.text, " req=", account_screen._req_id)
+	account_net.forget()
+	print("ACCTR done")
 	get_tree().quit()
 
 func _run_physcheck() -> void :

@@ -37,6 +37,12 @@ var _row: HBoxContainer
 var _what: String = ""
 var _wait_t: float = 0.0
 var _deadline_ms: int = 0
+## Which request the busy line belongs to. A token check and a form submit can be
+## in flight in the same breath, and the older one's callback used to clear the
+## busy flag and write its own message under the newer one, which is how a login
+## could end with no message at all. Every request takes a number; a reply that
+## does not carry the current number is ignored.
+var _req_id: int = 0
 ## How long the screen will wait before it gives up on its own. The request has a
 ## 30 s timeout of its own, but Godot's HTTPRequest timeout does not cover DNS, so
 ## a stalled lookup left this screen spinning with no way out and no message.
@@ -183,7 +189,12 @@ func _button(parent: Node, text: String, col: Color, cb: Callable) -> Button:
 	return b
 
 func _go(what: String) -> void :
-	if _busy or net == null:
+	if net == null:
+		return
+	# busy with a form submit means a second tap, which is ignored. Busy with the
+	# token check is not: he typed his name and pressed the button, so his submit
+	# takes the screen from the check instead of doing nothing at all.
+	if _busy and _what != "":
 		return
 	var u: String = _user.text.strip_edges()
 	var p: String = _pass.text
@@ -202,7 +213,13 @@ func _go(what: String) -> void :
 	_retry.visible = false
 	_msg.add_theme_color_override("font_color", DIM)
 	_msg.text = "بنتصل بالسيرفر"
-	var cb: Callable = func(r: Dictionary) -> void : _answered(r, what)
+	# submitting the form is a decision: drop whatever check was still out and let
+	# this request own the screen
+	_req_id += 1
+	var mine: int = _req_id
+	if net != null:
+		net.cancel()
+	var cb: Callable = func(r: Dictionary) -> void : _if_current(mine, r, what)
 	if what == "login":
 		net.login(u, p, cb)
 	else:
@@ -245,8 +262,12 @@ func _whoami() -> void :
 	_busy = true
 	_wait_t = 0.0
 	_deadline_ms = Time.get_ticks_msec() + WAIT_LIMIT_MS
+	_req_id += 1
+	var mine: int = _req_id
 	_msg.text = "بنتأكد من الحساب..."
 	net.me(func(r: Dictionary) -> void :
+		if mine != _req_id:
+			return
 		if bool(r.get("ok", false)):
 			_answered(r, "login")
 			return
@@ -262,6 +283,12 @@ func _whoami() -> void :
 		_msg.text = "الحساب مش مفتوح. دخل تاني."
 		_msg.add_theme_color_override("font_color", DIM)
 		_retry.visible = true)
+
+## Only the newest request may speak. A stale reply is dropped on the floor.
+func _if_current(mine: int, r: Dictionary, what: String) -> void :
+	if mine != _req_id:
+		return
+	_answered(r, what)
 
 func _answered(r: Dictionary, what: String) -> void :
 	_busy = false
