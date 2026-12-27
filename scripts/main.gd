@@ -512,6 +512,9 @@ func _ready() -> void :
 	elif "--perfsanity" in args:
 		await _run_perfsanity()
 		return
+	elif "--updatepanel" in args:
+		await _run_updatepanel()
+		return
 	elif "--perfpanel" in args:
 		game_active = true
 		await _run_perfpanel()
@@ -12857,3 +12860,32 @@ func _run_incarshot() -> void :
 	print("INCARSHOT at=", sc.global_position, " car=", car.global_position)
 	sc.current = false
 	sc.queue_free()
+
+
+## Render the update panel in its three states at the phone's real size, so the
+## layout can be looked at instead of assumed.
+func _run_updatepanel() -> void:
+	if boot != null and is_instance_valid(boot):
+		boot.queue_free()          # the loading screen would cover the panel
+	await get_tree().create_timer(0.6).timeout
+	var client: Node = load("res://scripts/update_client.gd").new()
+	add_child(client)
+	var panel: CanvasLayer = load("res://scripts/update_panel.gd").new()
+	add_child(panel)
+	await get_tree().process_frame
+	panel.attach(client)
+	client.update_available.emit({"version_code": 45, "version_name": "0.50", "size": 103809024})
+	client.progress.emit(47185920, 103809024)
+	await get_tree().create_timer(0.8).timeout
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("/tmp/update_panel.png")
+	client.ready_to_install.emit("/tmp/x.apk")
+	await get_tree().create_timer(0.2).timeout
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("/tmp/update_panel_ready.png")
+	client.failed.emit("the download stopped sending data after 5 attempts; the partial file is kept and will resume next time")
+	await get_tree().create_timer(0.2).timeout
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("/tmp/update_panel_failed.png")
+	print("PANELSHOTS done")
+	get_tree().quit()
