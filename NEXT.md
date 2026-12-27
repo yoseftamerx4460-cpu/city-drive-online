@@ -1,5 +1,80 @@
 # Next pass
 
+## The gradle package step does not fit this box (Dec 27, 19:03)
+
+0.50 is ready in source (pairs row, cert line, updater plugin, version 0.50 /
+code 45) but the APK cannot be packaged here right now. `packageStandardRelease`
+needs the Gradle JVM at about 1.2 GB RSS while the Godot editor still holds its
+own memory for the export, and the kernel OOM-kills the JVM.
+
+Tried, with the failure each time:
+
+| JVM settings | result |
+| --- | --- |
+| 448m heap, 256m metaspace | Java heap space inside IncrementalSplitterRunnable |
+| 768m heap, 192m metaspace | OOM-killed, anon-rss 1.2 GB |
+| 320m heap, 224m metaspace | Java heap space at collectStandardReleaseDependencies |
+| 704m heap, 160m metaspace | Metaspace |
+| 640m heap, 288m metaspace, 96m direct | OOM-killed, anon-rss 1.18 GB |
+
+It did build twice earlier in the day at 448m heap (196.9 MB APK), so this is
+borderline rather than impossible: it depends on how much else the box is
+holding. Options, cheapest first:
+
+1. **Package one ABI, splice the other.** Let gradle package a single-ABI APK
+   (half the bytes it has to hold), then add the other ABI's .so files with
+   tools/shrink_apk.py, which already rewrites the zip, flips extractNativeLibs
+   and re-signs. No new tooling.
+2. Retry when the box is quieter, at 448m heap, the setting that worked before.
+3. Build on a machine with more RAM.
+4. Splice the plugin dex into an editor-exported APK instead of building with
+   gradle at all. A day of work, needs a binary manifest editor for the new
+   permission elements, and is the fallback only if the above all fail.
+
+
+## Physics: what the 27 ms step actually is (Dec 27, 18:45)
+
+**The "hundred times the box" was our own measurement bug.** His phone reported
+4.5 ms per physics step against numbers I had taken from script-side timers,
+which are not the same quantity. Measured like for like, the box's whole engine
+physics step is 0.385 ms with the traffic pool full. 4.5 / 0.385 = **12x**, which
+is a phone against a server core. Physics is explained; it is not pathological.
+
+Per-step breakdown on the box (`--synctest`, 14 traffic bodies, 32 pairs,
+medians of 30 frames, each condition isolated):
+
+| condition | per step | what it removes |
+| --- | --- | --- |
+| moving (as shipped) | 0.385 ms | nothing |
+| sync_to_physics off | 0.379 ms | the in-step kinematic cast: **6 us, nothing** |
+| traffic script off, bodies left in place | 0.246 ms | moving 14 bodies: **0.133 ms, 35%** |
+| VehicleBody frozen | 0.176 ms | the car in the solver: **0.070 ms, 18%** |
+| traffic shapes disabled | 0.187 ms | the shapes: nothing, inside the noise |
+
+So the cost is the broadphase re-insertion each moved body forces, about 9.5 us
+per moved body per step, not the kinematic cast and not contact generation. If
+his 4.5 ms has the same shape: traffic movement ~1.6 ms, car ~0.8 ms, static
+world and character ~2.1 ms.
+
+### Options, priced and NOT taken
+
+- **A. Area3D per traffic car.** The area still moves, so the BVH re-insertion
+  stays. Removes contact generation, which measures at nothing. Expect a small
+  fraction of the 35%, not the 35%.
+- **B. One merged collider layer rebuilt as cars move.** A concave rebuild every
+  time traffic moves is likely worse than 14 boxes. Only wins if cars stop
+  moving, and they do not.
+- **C. No physics object for traffic; hit test in script.** 14 box-overlap
+  checks against the player per step, a few us. Removes the whole 0.133 ms, the
+  full 35%. Costs us the physical push: a car would register a hit but no longer
+  shove the player. That is a gameplay change for him to approve, so it stays on
+  the shelf priced, not built.
+- **D. sync_to_physics off, keep the bodies.** 2%. Not worth touching.
+
+Stop hunting physics until his next number says physics is still the top cost.
+The largest single item his phone reported was our own `_process` at 37 ms.
+
+
 ## Facades and frames (Dec 22, 15:15)
 
 **Shipped as 0.36** (gofile MOoOUppi, 147,676,578 bytes, md5 c963cf4f...). Verified:
