@@ -23,6 +23,7 @@ var client: Node
 var _shown_bytes: int = 0
 var _total_bytes: int = 0
 var _t0: int = 0
+var _speed_mb_s: float = 0.0
 var _start_bytes: int = 0
 
 
@@ -103,6 +104,21 @@ func _layout() -> void:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if Locale.rtl() else HORIZONTAL_ALIGNMENT_LEFT
 
 
+## Row two in whichever shape the state needs: a stopped download must not show a
+## speed, and 100% next to "99 من 99" only says the same thing twice.
+func _row2(with_percent: bool, with_speed: bool) -> String:
+	var done_mb: float = float(_shown_bytes) / 1048576.0
+	var total_mb: float = float(_total_bytes) / 1048576.0
+	var parts: Array = []
+	if with_percent:
+		# truncate, never round up: "66%" beside "65 من 99" reads as a bug
+		parts.append("%d%%" % int(100.0 * float(_shown_bytes) / maxf(1.0, float(_total_bytes))))
+	parts.append("%.0f %s %.0f %s" % [done_mb, Locale.t("update_of"), total_mb, Locale.t("mb")])
+	if with_speed and _speed_mb_s > 0.05:
+		parts.append("%.1f %s" % [_speed_mb_s, Locale.t("mb_s")])
+	return "   ".join(parts)
+
+
 ## Give row three a pill hugging its text when it is something to press.
 func _place_cta() -> void:
 	var tappable: bool = _line3.text == Locale.t("update_waiting") or _line3.text == Locale.t("update_install")
@@ -150,20 +166,15 @@ func _on_progress(done: int, total: int) -> void:
 	_bar.value = 100.0 * float(done) / maxf(1.0, float(total))
 	var secs: float = maxf(0.001, float(Time.get_ticks_msec() - _t0) / 1000.0)
 	var kbs: float = float(done - _start_bytes) / 1024.0 / secs
-	var done_mb: float = float(done) / 1048576.0
-	var total_mb: float = float(total) / 1048576.0
-	_line2.text = "%d%%   %.0f %s %.0f %s" % [
-		int(_bar.value), done_mb, Locale.t("update_of"), total_mb, Locale.t("mb")]
+	_speed_mb_s = kbs / 1024.0
 	# a speed of zero while the bar moves is a contradiction on screen
-	if secs > 1.5 and kbs > 50.0:
-		_line2.text += "   %.1f %s" % [kbs / 1024.0, Locale.t("mb_s")]
+	_line2.text = _row2(true, secs > 1.5 and kbs > 50.0)
 
 
 func _on_ready(_path: String) -> void:
 	_bar.value = 100.0
-	_line2.text = "100%%   %.0f %s %.0f %s" % [
-		float(_total_bytes) / 1048576.0, Locale.t("update_of"),
-		float(_total_bytes) / 1048576.0, Locale.t("mb")]
+	_shown_bytes = _total_bytes   # the file is complete and verified at this point
+	_line2.text = _row2(false, false)
 	_line3.text = Locale.t("update_install")
 	_place_cta()
 
@@ -185,6 +196,7 @@ func _on_failed(reason: String) -> void:
 	# the bar holds where it actually stopped, never at a full 100
 	if _total_bytes > 0:
 		_bar.value = minf(_bar.value, 100.0 * float(_shown_bytes) / float(_total_bytes))
+	_line2.text = _row2(true, false)   # no speed: the download is not going anywhere
 	_line3.text = _short_reason(reason)
 	_title.text = Locale.t("update_stopped")
 	_place_cta()

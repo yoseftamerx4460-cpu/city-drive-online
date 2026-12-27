@@ -12879,7 +12879,7 @@ func _run_updatepanel() -> void:
 	await get_tree().create_timer(0.8).timeout
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("/tmp/update_panel.png")
-	client.progress.emit(68157440, 103809024)
+	client.progress.emit(103809024, 103809024)
 	await get_tree().create_timer(0.1).timeout
 	client.ready_to_install.emit("/tmp/x.apk")
 	await get_tree().create_timer(0.2).timeout
