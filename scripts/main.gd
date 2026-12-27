@@ -884,6 +884,9 @@ func _ready() -> void :
 	await get_tree().process_frame
 	await get_tree().process_frame
 	print("BOOT t=%d first 2 frames after control" % [Time.get_ticks_msec() - t_start])
+	# Only now, with the player already able to move. A dead host must not be able
+	# to cost a single frame of launch time, so this never runs in the loading path.
+	_start_update_check()
 	if "--boottime" in args:
 		var bt_guard: = 0
 		while not _boot_closed and bt_guard < 4000:
@@ -12895,3 +12898,33 @@ func _run_updatepanel() -> void:
 	get_viewport().get_texture().get_image().save_png("/tmp/update_panel_failed.png")
 	print("PANELSHOTS done")
 	get_tree().quit()
+
+
+var _update_check_started: bool = false
+var _update_t0: int = 0
+
+## Kick off the update check once, after control is granted. Everything inside is
+## asynchronous: the manifest fetch is an HTTPRequest and the download is polled
+## from _process, so nothing here can hold a frame.
+func _start_update_check() -> void:
+	if _update_check_started:
+		return
+	if "--noupdate" in OS.get_cmdline_user_args():
+		return   # the probe that measures launch time with the check taken out entirely
+	_update_check_started = true
+	# a couple of seconds of play before anything is loaded for this: building the
+	# nodes costs a script compile and a font load, and that hitch must not land on
+	# his first frames
+	await get_tree().create_timer(2.0).timeout
+	_update_t0 = Time.get_ticks_msec()
+	var c: Node = load("res://scripts/update_client.gd").new()
+	add_child(c)
+	var panel: CanvasLayer = load("res://scripts/update_panel.gd").new()
+	add_child(panel)
+	panel.attach(c)
+	panel.install_pressed.connect(func() -> void: print("UPDATE install -> ", c.install()))
+	c.check()
+	print("UPDATE create_ms=%d" % [Time.get_ticks_msec() - _update_t0])
+	await get_tree().process_frame
+	await get_tree().process_frame
+	print("BOOT updatecheck started_at_ms=%d two_frames_after_ms=%d" % [_update_t0, Time.get_ticks_msec()])
