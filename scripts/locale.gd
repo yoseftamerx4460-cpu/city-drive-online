@@ -33,6 +33,8 @@ var strings: = {
 	"update_need_perm": {"ar": "محتاج تسمح بتثبيت التطبيقات", "en": "Needs permission to install apps"},
 	"update_stopped": {"ar": "التحميل وقف", "en": "Download stopped"},
 	"mb": {"ar": "ميجا", "en": "MB"},
+	"update_of": {"ar": "من", "en": "of"},
+	"mb_s": {"ar": "ميجا/ث", "en": "MB/s"},
 	"kb_s": {"ar": "ك/ث", "en": "KB/s"},
 	"btn_gas": {"ar": "بنزين", "en": "GAS"}, 
 	"btn_brake": {"ar": "فرامل", "en": "BRAKE"}, 
