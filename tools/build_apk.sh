@@ -14,7 +14,7 @@ OUT=${1:-build/CityDrive-gradle.apk}
 
 ./tools/stamp_build.sh
 
-if [ ! -f android/build/.build_version ]; then
+if [ ! -f android/build/build.gradle ]; then
   echo "installing the android build template"
   "$GODOT" --headless --path . --install-android-build-template --quit
 fi
@@ -22,7 +22,7 @@ fi
 # the JVM must fit this box: 1.9 GB of RAM, no swap, or the kernel kills the
 # gradle daemon mid-build
 if ! grep -q "org.gradle.workers.max" android/build/gradle.properties 2>/dev/null; then
-  printf '\norg.gradle.jvmargs=-Xmx448m -XX:MaxMetaspaceSize=256m -XX:ReservedCodeCacheSize=64m -XX:+UseSerialGC\norg.gradle.daemon=false\norg.gradle.workers.max=1\norg.gradle.parallel=false\n' >> android/build/gradle.properties
+  printf '\norg.gradle.jvmargs=-Xmx768m -XX:MaxMetaspaceSize=256m -XX:ReservedCodeCacheSize=64m -XX:+UseSerialGC\norg.gradle.daemon=false\norg.gradle.workers.max=1\norg.gradle.parallel=false\n' >> android/build/gradle.properties
 fi
 
 mkdir -p android/build/src/main/java/com/citydrive/updater
@@ -37,6 +37,7 @@ perm='''    <uses-permission android:name="android.permission.REQUEST_INSTALL_PA
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 '''
 s=s.replace('    <uses-feature', perm+'    <uses-feature',1)
+s=s.replace('<application', '<application android:extractNativeLibs="true"',1)
 meta='''        <meta-data android:name="org.godotengine.plugin.v2.Updater" android:value="com.citydrive.updater.Updater" />
 '''
 s=s.replace('    </application>', meta+'    </application>',1)
@@ -46,4 +47,5 @@ PY
 fi
 
 "$GODOT" --headless --path . --export-release "Android" "$OUT"
+python3 tools/shrink_apk.py "$OUT"
 echo "built $OUT"
