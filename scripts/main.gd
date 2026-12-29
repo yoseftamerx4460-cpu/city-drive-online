@@ -485,6 +485,9 @@ func _ready() -> void :
 	elif "--preparts" in args:
 		await _run_preparts()
 		return
+	elif "--drawcount" in args:
+		await _run_drawcount()
+		return
 	elif "--framecap" in args:
 		await _run_framecap()
 		return
@@ -13063,4 +13066,58 @@ func _run_framecap() -> void:
 		Engine.physics_ticks_per_second, Engine.max_physics_steps_per_frame,
 		int(direct[n / 2]), int(direct[n - 1]), ptime[n / 2]])
 	print("FRAMECAP shot saved")
+	get_tree().quit()
+
+
+## What the draw calls are made of, counted from the tree instead of by
+## re-rendering the scene once per node (which costs a minute per node here).
+func _run_drawcount() -> void:
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var guard: int = 0
+	while guard < 240:
+		guard += 1
+		await get_tree().process_frame
+	var counts: Dictionary = {}
+	var mm_nodes: int = 0
+	var mm_surfaces: int = 0
+	var mm_visible: int = 0
+	var mm_instances: int = 0
+	var mi_nodes: int = 0
+	var mi_surfaces: int = 0
+	var mi_visible: int = 0
+	var lights: int = 0
+	var stack: Array = [get_tree().root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		var cls: String = n.get_class()
+		counts[cls] = int(counts.get(cls, 0)) + 1
+		if n is MultiMeshInstance3D:
+			mm_nodes += 1
+			var mmi: MultiMeshInstance3D = n
+			var sc: int = 1 if mmi.mesh == null else mmi.mesh.get_surface_count()
+			mm_surfaces += sc
+			if mmi.is_visible_in_tree():
+				mm_visible += 1
+				if mmi.multimesh != null:
+					mm_instances += mmi.multimesh.instance_count
+		elif n is MeshInstance3D:
+			mi_nodes += 1
+			var mi: MeshInstance3D = n
+			mi_surfaces += 1 if mi.mesh == null else mi.mesh.get_surface_count()
+			if mi.is_visible_in_tree():
+				mi_visible += 1
+		elif n is Light3D:
+			lights += 1
+		for c in n.get_children():
+			stack.append(c)
+	print("DRAWCOUNT nodes=%d" % [int(counts.get("Node", 0))])
+	print("DRAWCOUNT multimesh_nodes=%d surfaces_total=%d visible=%d instances=%d" % [mm_nodes, mm_surfaces, mm_visible, mm_instances])
+	print("DRAWCOUNT mesh_nodes=%d surfaces_total=%d visible=%d" % [mi_nodes, mi_surfaces, mi_visible])
+	print("DRAWCOUNT lights=%d" % lights)
+	var keys: Array = counts.keys()
+	keys.sort()
+	for k in keys:
+		if int(counts[k]) >= 20:
+			print("DRAWCOUNT class %s = %d" % [k, int(counts[k])])
 	get_tree().quit()
