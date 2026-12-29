@@ -113,6 +113,7 @@ func build(font_in: Font) -> void :
 		{"id": "vipers", "z": -296.0, "col": Color(0.42, 0.16, 0.55), "key": "place_vipers", "gang": true, "fac": "facade_old1", "lot": "vipers"}, 
 		{"id": "marchetti", "z": -320.0, "col": Color(0.16, 0.34, 0.2), "key": "place_marchetti", "gang": true, "fac": "facade_old1", "lot": "marchetti"}, 
 		{"id": "hounds", "z": -296.0, "col": Color(0.10, 0.015, 0.02), "key": "place_hounds", "gang": true, "fac": "facade_com1", "lot": "hounds"}, 
+		{"id": "hospital", "z": -340.0, "col": Color(0.86, 0.87, 0.88), "key": "place_hospital", "fac": "facade_com1", "lot": "hospital"}, 
 		{"id": "scrap", "z": -320.0, "col": Color(0.80, 0.56, 0.12), "key": "place_scrap", "gang": true, "fac": "facade_com1", "lot": "scrap", "yard": true}, 
 	]
 	var idx: = 0
@@ -207,6 +208,8 @@ func build(font_in: Font) -> void :
 				_front_cafe(ext, zc, col, cream, dark)
 			"garage":
 				_front_garage(ext, zc, col, cream, dark)
+			"hospital":
+				_front_hospital(ext, zc, col, cream, dark)
 			"vipers", "marchetti":
 				pass
 			_:
@@ -487,6 +490,50 @@ func _front_cafe(ext: Node3D, zc: float, col: Color, cream: Color, dark: Color) 
 	var eave: = _box(ext, Vector3(1.5, 0.2, 13.2), Vector3(79.35, 6.95, zc), Color(0.55, 0.29, 0.22), false)
 	eave.rotation.z = 0.16
 	_box(ext, Vector3(0.5, 0.42, 13.2), Vector3(79.95, 7.18, zc), Color(0.48, 0.25, 0.19), false)
+
+func _front_hospital(ext: Node3D, zc: float, col: Color, cream: Color, dark: Color) -> void :
+	# A hospital does not look like a shop with a different sign. The shape is the
+	# message: a taller block sitting above the street front, a floor line across
+	# it, a canopy carried out over the pavement on two square columns, a flight of
+	# steps up to the door, and a red cross over the entrance.
+	var glass: = Color(0.12, 0.17, 0.2)
+	# the upper block: set back a little, three and a half metres taller
+	_box(ext, Vector3(17.0, 3.5, 14.0), Vector3(90.0, 8.75, zc), col.darkened(0.06))
+	_box(ext, Vector3(17.4, 0.28, 14.4), Vector3(90.0, 10.55, zc), cream, false)
+	# a floor line across the whole front, which the other places do not have
+	_box(ext, Vector3(0.5, 0.34, 16.0), Vector3(79.9, 3.62, zc), cream, false)
+	# upper windows in a regular rhythm: six across, tall and narrow
+	for k in range(6):
+		var wz: float = zc - 6.25 + float(k) * 2.5
+		_box(ext, Vector3(0.12, 1.9, 1.1), Vector3(79.55, 7.9, wz), glass, false, 0.25)
+		_box(ext, Vector3(0.16, 0.14, 1.3), Vector3(79.5, 6.9, wz), cream, false)
+	# glazed panels either side of the entrance
+	for side in [ - 1.0, 1.0]:
+		_box(ext, Vector3(0.14, 2.3, 2.6), Vector3(79.6, 1.35, zc + side * 3.1), glass, false, 0.3)
+		_box(ext, Vector3(0.2, 0.18, 2.8), Vector3(79.5, 2.6, zc + side * 3.1), cream, false)
+	# the canopy, out over the pavement, on two columns
+	_box(ext, Vector3(3.4, 0.26, 8.2), Vector3(78.3, 3.32, zc), col.darkened(0.12), false)
+	_box(ext, Vector3(3.4, 0.1, 8.2), Vector3(78.3, 3.48, zc), cream, false)
+	for side in [ - 1.0, 1.0]:
+		var cz: float = zc + side * 3.6
+		_box(ext, Vector3(0.32, 3.2, 0.32), Vector3(77.0, 1.6, cz), cream)
+		_box(ext, Vector3(0.44, 0.16, 0.44), Vector3(77.0, 0.08, cz), col.darkened(0.2), false)
+	# three steps up to the door
+	for st in range(3):
+		var sh: float = 0.16 * float(st + 1)
+		_box(ext, Vector3(2.6 - float(st) * 0.5, sh, 4.4 - float(st) * 0.6), Vector3(78.0 - float(st) * 0.25, sh * 0.5, zc), Color(0.72, 0.72, 0.71), false)
+	# the cross: two boxes, one on top of the other, standing proud of the wall
+	var red: = Color(0.78, 0.14, 0.13)
+	# it sits at the end of the sign band, not on top of the name: centred it
+	# covered the middle of the word and read as a mistake
+	var xz: float = zc + 4.55
+	_box(ext, Vector3(0.22, 0.34, 1.5), Vector3(79.4, 5.55, xz), red, false, 0.55)
+	_box(ext, Vector3(0.22, 1.5, 0.34), Vector3(79.4, 5.55, xz), red, false, 0.55)
+	# an emergency bay marking on the pavement in front of the door
+	_box(ext, Vector3(1.6, 0.03, 3.0), Vector3(76.6, 0.16, zc), Color(0.72, 0.2, 0.18), false)
+	_box(ext, Vector3(1.6, 0.03, 0.14), Vector3(76.6, 0.17, zc - 1.4), Color(0.95, 0.95, 0.93), false)
+	_box(ext, Vector3(1.6, 0.03, 0.14), Vector3(76.6, 0.17, zc + 1.4), Color(0.95, 0.95, 0.93), false)
+
 
 func _front_garage(ext: Node3D, zc: float, col: Color, cream: Color, dark: Color) -> void :
 	# residential workshop, not a shopfront: a wide ribbed roller door on one
@@ -1533,6 +1580,26 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			wall_tint = Color(0.82, 0.76, 0.64)
 			wains = "mg:WoodFloor"
 			wains_tint = Color(0.34, 0.22, 0.14)
+		"hospital":
+			# reception: a counter across the back left, a monitor on it
+			_box(r, Vector3(3.4, 1.0, 0.7), Vector3(-3.4, 0.5, - hz + 1.0), Color(0.78, 0.80, 0.82))
+			_box(r, Vector3(3.5, 0.08, 0.8), Vector3(-3.4, 1.04, - hz + 1.0), Color(0.34, 0.38, 0.42), false)
+			_box(r, Vector3(0.5, 0.34, 0.08), Vector3(-4.0, 1.28, - hz + 1.0), Color(0.10, 0.11, 0.13), false, 0.4)
+			# two beds, each with a screen beside it
+			for bi in range(2):
+				var bz: float = -1.2 + float(bi) * 3.4
+				_box(r, Vector3(1.0, 0.42, 2.1), Vector3(3.6, 0.21, bz), Color(0.55, 0.58, 0.62))
+				_box(r, Vector3(0.94, 0.18, 2.0), Vector3(3.6, 0.51, bz), Color(0.95, 0.96, 0.97), false)
+				_box(r, Vector3(0.6, 0.12, 0.5), Vector3(3.6, 0.62, bz - 0.75), Color(0.98, 0.98, 0.98), false)
+				_box(r, Vector3(0.06, 1.5, 1.5), Vector3(2.5, 0.75, bz), Color(0.60, 0.76, 0.74), false)
+				_box(r, Vector3(0.05, 0.06, 1.5), Vector3(2.47, 1.5, bz), Color(0.72, 0.74, 0.75), false)
+			# a cross on the back wall, and the pendant over reception
+			_box(r, Vector3(0.9, 0.24, 0.06), Vector3(0, 2.3, - hz + 0.1), Color(0.78, 0.14, 0.13), false, 0.5)
+			_box(r, Vector3(0.24, 0.9, 0.06), Vector3(0, 2.3, - hz + 0.1), Color(0.78, 0.14, 0.13), false, 0.5)
+			_pendant(r, Vector3(-3.4, ROOM_H - 0.62, - hz + 1.4), 2.6)
+			_pendant(r, Vector3(3.4, ROOM_H - 0.62, 0.5), 2.2)
+			_box(r, Vector3(0.6, 0.9, 0.4), Vector3(-5.6, 0.45, 3.4), Color(0.70, 0.74, 0.78))
+			_box(r, Vector3(0.5, 0.5, 0.3), Vector3(-5.6, 1.15, 3.4), Color(0.90, 0.91, 0.92), false)
 		"scrap":
 			floor_tex = "mg:Concrete_Asphalt"
 			floor_uv = 0.28
@@ -1542,6 +1609,15 @@ func _build_room(id: String, o: Vector3, tint: Color, yaw: = 0.0) -> void :
 			wall_tint = Color(0.56, 0.52, 0.45)
 			wains = "mg:Concrete"
 			wains_tint = Color(0.40, 0.37, 0.33)
+		"hospital":
+			floor_tex = "mg:MarbleFloor"
+			floor_uv = 0.36
+			floor_tint = Color(0.78, 0.80, 0.81)
+			wall_tex = "paint"
+			wall_uv = 0.32
+			wall_tint = Color(0.90, 0.92, 0.93)
+			wains = "mg:Trim"
+			wains_tint = Color(0.62, 0.70, 0.74)
 		"cafe":
 			floor_tex = "paving"
 			floor_uv = 0.45
@@ -3223,7 +3299,9 @@ func target_near(p: Vector3) -> Dictionary:
 		var d2: Dictionary = best["door"]
 		# a gang owns its place: the crew is home and the door opens. The story
 		# gate stays for the shops the missions are supposed to hand him.
-		var locked: bool = not bool(d2["inside"]) and not bool(d2.get("gang", false)) and not Story.is_unlocked(String(d2["place"]))
+		# the hospital never closes: he respawns at its door, and a locked door
+		# there would read as a bug on the one screen that follows a death
+		var locked: bool = not bool(d2["inside"]) and not bool(d2.get("gang", false)) and String(d2["place"]) != "hospital" and not Story.is_unlocked(String(d2["place"]))
 		best["locked"] = locked
 		best["label_key"] = "prompt_locked" if locked else ("prompt_leave" if bool(d2["inside"]) else "prompt_door")
 	else:

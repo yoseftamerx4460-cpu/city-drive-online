@@ -53,6 +53,9 @@ var _toast_t: = 0.0
 var _banner_t: = 0.0
 var _stamina_bg: ColorRect
 var _stamina_fill: ColorRect
+var _health_bg: ColorRect
+var _health_fill: ColorRect
+var _health_lbl: Label
 var _bars: = {}
 var _hint_time: = 0.0
 var _hint_jobbed: = false
@@ -91,13 +94,27 @@ func _ready() -> void :
 	_stamina_bg = ColorRect.new()
 	_stamina_bg.color = Color(0, 0, 0, 0.35)
 	_stamina_bg.size = Vector2(150, 7)
-	_stamina_bg.position = Vector2(176, 214)
+	_stamina_bg.position = Vector2(176, 221)
 	root.add_child(_stamina_bg)
 	_stamina_fill = ColorRect.new()
 	_stamina_fill.color = Color(0.35, 0.85, 1.0, 0.85)
 	_stamina_fill.size = Vector2(150, 7)
-	_stamina_fill.position = Vector2(176, 214)
+	_stamina_fill.position = Vector2(176, 221)
 	root.add_child(_stamina_fill)
+
+	# health sits directly above stamina, same width and height, so the two read
+	# as one column: he asked for a bar, not a second panel
+	_health_bg = ColorRect.new()
+	_health_bg.color = Color(0, 0, 0, 0.35)
+	_health_bg.size = Vector2(150, 9)
+	_health_bg.position = Vector2(176, 208)
+	root.add_child(_health_bg)
+	_health_fill = ColorRect.new()
+	_health_fill.color = Color(0.45, 0.85, 0.45, 0.9)
+	_health_fill.size = Vector2(150, 9)
+	_health_fill.position = Vector2(176, 208)
+	root.add_child(_health_fill)
+	_health_lbl = _label(root, 13, Color(1, 1, 1, 0.9), Vector2(332, 201))
 
 	# one plate behind the whole group, labels and bars together: with a plate per
 	# bar the labels sat on the building and vanished over pale blocks
@@ -110,7 +127,7 @@ func _ready() -> void :
 	pstyle.corner_radius_bottom_right = 10
 	panel.add_theme_stylebox_override("panel", pstyle)
 	panel.size = Vector2(252, 96)
-	panel.position = Vector2(20, 226)
+	panel.position = Vector2(20, 232)
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(panel)
 	# three rows: stamina, strength, driving. The fourth entry had no label of its
@@ -464,6 +481,20 @@ func _apply_safe_area() -> void :
 	_root.offset_right = -maxf(float(scr.x - safe.position.x - safe.size.x) * sx, 0.0)
 	_root.offset_bottom = -maxf(float(scr.y - safe.position.y - safe.size.y) * sy, 0.0)
 
+## Health bar: full width at 100, and red the moment it drops under 25.
+func _update_health() -> void:
+	if _health_fill == null:
+		return
+	var hp: float = 100.0
+	if player != null:
+		hp = clampf(float(player.health), 0.0, 100.0)
+	_health_fill.size.x = 150.0 * hp / 100.0
+	_health_fill.position.x = 326.0 - _health_fill.size.x
+	_health_fill.color = Color(0.86, 0.2, 0.18, 0.95) if hp < 25.0 else Color(0.45, 0.85, 0.45, 0.9)
+	if _health_lbl != null:
+		_health_lbl.text = "%d" % int(round(hp))
+
+
 func _process(delta: float) -> void :
 	var pf: int = Engine.get_physics_frames()
 	_steps = pf - _phys_prev
@@ -474,6 +505,7 @@ func _process(delta: float) -> void :
 		if sig != _left_sig:
 			_left_sig = sig
 			_left_col.queue_redraw()
+	_update_health()
 	if show_fps and _fps_lbl != null:
 		_fps_acc += delta
 		_fps_n += 1
@@ -518,6 +550,7 @@ func _process(delta: float) -> void :
 		_mode.text = Locale.t("mode_drive")
 		_unit.text = Locale.t("speed_unit")
 	_stamina_fill.size.x = 150.0 * clamp(player.stamina / 100.0, 0.0, 1.0) if player != null else 0.0
+	_stamina_fill.position.x = 326.0 - _stamina_fill.size.x
 	_stamina_fill.color = Color(0.35, 0.85, 1.0, 0.85) if (player == null or player.stamina > 25.0) else Color(1.0, 0.45, 0.35, 0.9)
 	var stats: = get_node_or_null("/root/Stats")
 	if stats != null:

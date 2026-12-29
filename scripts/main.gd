@@ -362,6 +362,7 @@ func _ready() -> void :
 		print("BOOTSHOT saved")
 		get_tree().quit()
 	player.entered_car.connect(_on_entered)
+	player.died.connect(_on_player_died)
 	player.exited_car.connect(_on_exited)
 	player.wants_street.connect(_on_street_car)
 	hud.save_requested.connect( func() -> void : save_game(true))
@@ -484,6 +485,12 @@ func _ready() -> void :
 		return
 	elif "--preparts" in args:
 		await _run_preparts()
+		return
+	elif "--healthshots" in args:
+		await _run_healthshots()
+		return
+	elif "--healthtest" in args:
+		await _run_healthtest()
 		return
 	elif "--drawcount" in args:
 		await _run_drawcount()
@@ -1347,6 +1354,7 @@ func save_game(manual: = false) -> void :
 		"place": places.current, 
 		"properties": props.serialize() if props != null else {}, 
 		"jobs": Jobs.serialize(), 
+		"health": player.health, 
 	})
 	if manual and hud != null:
 		hud.show_toast()
@@ -1367,6 +1375,9 @@ func _restore() -> void :
 	player.reset_physics_interpolation()
 	if bool(Story.saved.get("in_car", false)):
 		player.enter_car()
+	# a save written before the health system has no health key: full health is
+	# the right reading of that, and the old save still loads
+	player.health = clampf(float(Story.saved.get("health", 100.0)), 1.0, 100.0)
 	if Story.saved.has("car_id"):
 		car.use_registry_car(String(Story.saved["car_id"]))
 	print("RESTORE pos=", pp, " place=", places.current, " in_car=", player.in_car, " car=", Story.saved.get("car_id", "stock"))
@@ -13120,4 +13131,146 @@ func _run_drawcount() -> void:
 	for k in keys:
 		if int(counts[k]) >= 20:
 			print("DRAWCOUNT class %s = %d" % [k, int(counts[k])])
+	get_tree().quit()
+
+
+## Where a death puts him back. One constant so the target is a one line change.
+const RESPAWN_PLACE: String = "hospital"
+
+## Health reached zero: patched up at the hospital door, money untouched, and the
+## save written straight away so a crash during the respawn cannot lose the state.
+func _on_player_died() -> void:
+	var dest: Vector3 = city.spawn_point()
+	var pl: Dictionary = places.places.get(RESPAWN_PLACE, {})
+	if not pl.is_empty():
+		dest = pl.get("ext_door", dest)
+	if player.in_car:
+		player.exit_car()
+	player.global_position = dest + Vector3(0.0, 0.3, 0.0)
+	player.velocity = Vector3.ZERO
+	player.rotation.y = 0.0
+	player.reset_physics_interpolation()
+	player.heal_full()
+	if cam != null:
+		cam.snap_now()
+	places.sync_camera_at_position()
+	save_game()
+	print("RESPAWN place=%s pos=%s health=%.0f money=%d" % [RESPAWN_PLACE, str(dest), player.health, int(Story.money)])
+
+
+## Health: fall damage at four heights, a car hit, and a death that has to put him
+## back at the hospital with the same money. Numbers, not impressions.
+func _run_healthtest() -> void:
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var guard: int = 0
+	while not _boot_closed and guard < 600:
+		guard += 1
+		await get_tree().process_frame
+	player.in_car = false
+	player.frozen = false
+	var spot: Vector3 = city.spawn_point()
+	for h in [2.0, 5.0, 10.0, 20.0]:
+		player.heal_full()
+		var before: float = player.health
+		player.global_position = spot + Vector3(0.0, h, 0.0)
+		player.velocity = Vector3.ZERO
+		player.reset_physics_interpolation()
+		await _frames(2)
+		var g2: int = 0
+		while g2 < 400 and not player.is_on_floor():
+			await _frames(1)
+			g2 += 1
+		await _frames(4)
+		print("HEALTHTEST fall h=%.0f lost=%.1f health=%.1f frames=%d" % [h, before - player.health, player.health, g2])
+	# a car hit: on foot, beside the car, with the car moving
+	player.heal_full()
+	player.global_position = car.global_position + car.global_transform.basis.z * -2.4 + Vector3(0.0, 0.3, 0.0)
+	player.velocity = Vector3.ZERO
+	player.reset_physics_interpolation()
+	await _frames(2)
+	# speed_kmh is derived from the car's real velocity every physics frame, so the
+	# test has to move the car rather than set the number
+	for i in range(8):
+		car.linear_velocity = car.global_transform.basis.z * -12.0
+		player.global_position = car.global_position + car.global_transform.basis.z * -2.4 + Vector3(0.0, 0.3, 0.0)
+		await _frames(1)
+	print("HEALTHTEST car_speed_kmh=%.0f" % car.speed_kmh)
+	print("HEALTHTEST carhit lost=%.1f health=%.1f" % [100.0 - player.health, player.health])
+	# death: money must not move, and he must land at the hospital
+	# park the car well clear first: it was beside him from the hit test and would
+	# push him off the hospital door
+	car.linear_velocity = Vector3.ZERO
+	car.global_position = spot + Vector3(60.0, 0.0, 60.0)
+	player.global_position = spot + Vector3(0.0, 0.4, 0.0)
+	await _frames(4)
+	var money_before: int = int(Story.money)
+	player.damage(100.0, "test")
+	await _frames(6)
+	var hosp: Dictionary = places.places.get("hospital", {})
+	var door: Vector3 = hosp.get("ext_door", Vector3.ZERO)
+	print("HEALTHTEST respawn health=%.0f money_before=%d money_after=%d pos=%s hospital_door=%s dist=%.2f" % [
+		player.health, money_before, int(Story.money), str(player.global_position), str(door),
+		player.global_position.distance_to(door)])
+	# and the save has to carry it
+	save_game()
+	print("HEALTHTEST saved_health=%.1f in_save=%s" % [player.health, str(Story.saved.has("health"))])
+	get_tree().quit()
+
+
+## Screenshots for the health work: the hospital outside and inside, and the bar
+## at full, mid and under 25, then the respawn.
+func _run_healthshots() -> void:
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var guard: int = 0
+	while not _boot_closed and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	if hud != null:
+		hud.visible = true
+	if diag != null:
+		diag.visible = false
+	var home: Vector3 = player.global_position
+	var pl: Dictionary = places.places.get("hospital", {})
+	var door: Vector3 = pl.get("ext_door", Vector3(70, 0.2, 120))
+	# 1. the hospital from the street
+	var c: Camera3D = Camera3D.new()
+	c.fov = 62.0
+	c.far = 900.0
+	add_child(c)
+	c.look_at_from_position(door + Vector3(-13.0, 5.2, 9.0), door + Vector3(6.0, 4.4, 0.0), Vector3.UP)
+	c.current = true
+	await _frames(4)
+	get_viewport().get_texture().get_image().save_png("/tmp/health_hospital_out.png")
+	# 2. the room inside: hand the camera back to the chase camera first, or it
+	# keeps looking at the street from a fixed point outside
+	c.current = false
+	places.enter_instant("hospital")
+	await _frames(10)
+	get_viewport().get_texture().get_image().save_png("/tmp/health_hospital_in.png")
+	# 3. the bar at full, mid and under 25, in the street with the HUD up
+	places.current = ""
+	player.global_position = door + Vector3(-2.0, 0.4, 6.0)
+	player.velocity = Vector3.ZERO
+	player.reset_physics_interpolation()
+	cam.snap_now()
+	c.queue_free()
+	var hc: Camera3D = Camera3D.new()
+	hc.fov = 62.0
+	hc.far = 900.0
+	add_child(hc)
+	hc.look_at_from_position(door + Vector3(-13.0, 5.2, 9.0), door + Vector3(1.0, 3.2, 4.0), Vector3.UP)
+	hc.current = true
+	await _frames(8)
+	for pair in [[100.0, "full"], [60.0, "mid"], [18.0, "low"]]:
+		player.health = float(pair[0])
+		player.health_changed.emit(player.health)
+		await _frames(3)
+		get_viewport().get_texture().get_image().save_png("/tmp/health_bar_%s.png" % String(pair[1]))
+	# 4. the respawn
+	player.damage(200.0, "shots")
+	await _frames(6)
+	get_viewport().get_texture().get_image().save_png("/tmp/health_respawn.png")
+	print("HEALTHSHOTS done")
 	get_tree().quit()

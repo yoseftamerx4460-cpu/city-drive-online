@@ -7,3 +7,6 @@ build/*.apk.idsig
 vendor/*.zip
 build/*.exe
 build/*.zip
+
+# gradle output, never in git
+android/build/
