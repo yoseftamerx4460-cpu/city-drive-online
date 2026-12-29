@@ -7,6 +7,8 @@ const Spec = preload("res://scripts/spec.gd")
 const HumanRig = preload("res://scripts/human.gd")
 
 signal wants_street(idx: int)
+signal health_changed(hp: float)
+signal died
 signal entered_car
 signal exited_car
 
@@ -16,6 +18,9 @@ var cam: Camera3D = null
 var stats: Node = null
 
 var in_car: = false
+## Out of 100. Falls and cars take it, the hospital gives it back.
+var health: float = 100.0
+var _hit_cooldown: float = 0.0
 var stamina: = 100.0
 var sprinting: = false
 var speed_now: = 0.0
@@ -46,6 +51,23 @@ var city: Node = null
 ## later in the frame, which is how getting into a street car kicked him straight
 ## back out again.
 var enter_frame: = - 1
+
+## Take damage from anything: a fall, a car, whatever comes later. Clamped, and
+## a death is a signal so the main scene decides what respawning means.
+func damage(amount: float, why: String = "") -> void:
+	if amount <= 0.0:
+		return
+	health = clampf(health - amount, 0.0, 100.0)
+	print("HEALTH -%.1f (%s) -> %.1f" % [amount, why, health])
+	health_changed.emit(health)
+	if health <= 0.0:
+		died.emit()
+
+
+func heal_full() -> void:
+	health = 100.0
+	health_changed.emit(health)
+
 
 func _ready() -> void :
 	Blob.register(self, 0.6, 0.42)
@@ -197,12 +219,28 @@ func _physics_process(delta: float) -> void :
 	var fall_speed: = - velocity.y
 	move_and_slide()
 
-	if was_air and is_on_floor() and fall_speed > 4.5:
-
-		var dmg: = (fall_speed - 4.5) * 4.0
+	# The fall damage was computed here and then only paid out as XP, so falling
+	# has never hurt. It hurts now: same formula, applied to health.
+	# 8 m/s is about a three and a half metre drop: below that a fall costs
+	# nothing, which is what he asked for, and past it the damage climbs with the
+	# speed he lands at
+	if was_air and is_on_floor() and fall_speed > 8.0:
+		var dmg: = (fall_speed - 8.0) * 5.0
 		if stats != null:
 			dmg *= stats.fall_damage_multiplier()
 			stats.add_xp("strength", clamp(dmg * 1.6, 0.0, 30.0))
+		damage(dmg, "fall %.1f m/s" % fall_speed)
+
+	# Being hit by the car: he has to be on foot, the car has to be moving, and
+	# the cooldown stops one bumper from charging him for the whole slide.
+	if _hit_cooldown > 0.0:
+		_hit_cooldown -= delta
+	if not in_car and car != null and _hit_cooldown <= 0.0:
+		var cs: float = float(car.get("speed_kmh")) if car.get("speed_kmh") != null else 0.0
+		# a car creeping past him at walking pace is not a hit; a car doing forty is
+		if cs > 15.0 and global_position.distance_to(car.global_position) < 3.2:
+			_hit_cooldown = 0.8
+			damage(clampf((cs - 10.0) * 0.9, 5.0, 60.0), "car %.0f km/h" % cs)
 	dbg = "mag %.2f tgt %.2f wish %s acc %.1f" % [mag, target_speed, wish, accel]
 	speed_now = Vector2(velocity.x, velocity.z).length()
 	distance_walked += speed_now * delta

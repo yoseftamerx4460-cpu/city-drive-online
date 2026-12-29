@@ -53,6 +53,7 @@ var strings: = {
 	"place_vipers": {"ar": "وكر الأفاعي", "en": "Vipers"}, 
 	"place_marchetti": {"ar": "مطعم ماركيتي", "en": "Marchetti"}, 
 	"place_scrap": {"ar": "ملوك الخردة", "en": "Scrap Kings"}, 
+	"place_hospital": {"ar": "المستشفى", "en": "Hospital"},
 	"place_hounds": {"ar": "الكلاب", "en": "The Hounds"}, 
 	"prompt_door": {"ar": "اضغط دخول عشان تدخل", "en": "Press enter to go in"}, 
 	"prompt_leave": {"ar": "اضغط دخول عشان تخرج", "en": "Press enter to leave"}, 
