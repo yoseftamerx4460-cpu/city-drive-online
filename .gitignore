@@ -10,3 +10,9 @@ build/*.zip
 
 # gradle output, never in git
 android/build/
+
+# probe screenshots and export droppings, never in git
+/*.png
+*.apk
+android/.build_version
+android/build/
