@@ -122,7 +122,10 @@ func apply() -> void :
 	if bool(on.get("phys1", false)):
 		Engine.max_physics_steps_per_frame = 1
 	else:
-		Engine.max_physics_steps_per_frame = 8
+		# restore what the project is configured for, not a hardcoded 8: the cap
+		# lives in project settings now and this used to undo it every startup
+		Engine.max_physics_steps_per_frame = int(ProjectSettings.get_setting(
+			"physics/common/max_physics_steps_per_frame", 8))
 	var lights_on: bool = not bool(on.get("lights", false))
 	for ln in main.find_children("*", "Light3D", true, false):
 		(ln as Light3D).visible = lights_on

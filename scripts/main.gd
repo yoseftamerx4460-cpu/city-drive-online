@@ -485,6 +485,9 @@ func _ready() -> void :
 	elif "--preparts" in args:
 		await _run_preparts()
 		return
+	elif "--framecap" in args:
+		await _run_framecap()
+		return
 	elif "--synctest" in args:
 		await _run_synctest()
 		return
@@ -12997,4 +13000,67 @@ func _run_synctest() -> void:
 			names[k], acc / maxf(1.0, float(samples)), df,
 			acc / maxf(1.0, float(df)), int(pr[12]), int(life.bodies_now)])
 	print("SYNCTEST done")
+	get_tree().quit()
+
+
+## Frame-level numbers for the physics cap: physics block, steps per frame, frame
+## time and fps, sampled while driving. Same scene and same path both sides.
+func _run_framecap() -> void:
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var guard: int = 0
+	while not _boot_closed and guard < 240:
+		guard += 1
+		await get_tree().process_frame
+	print("FRAMECAP booted after %d frames" % guard)
+	player.in_car = true
+	car.player = player
+	var start: Vector3 = city.spawn_point()
+	car.global_position = start
+	car.rotation_degrees = Vector3(0, 0, 0)
+	player.global_position = start
+	cam.snap_now()
+	await _frames(8)
+	var fs: Node = get_node_or_null("FrameSplit")
+	var phys: Array = []
+	var steps: Array = []
+	var direct: Array = []
+	var ptime: Array = []
+	var pf_prev: int = Engine.get_physics_frames()
+	var frames: Array = []
+	var t_prev: int = Time.get_ticks_usec()
+	var t0: int = Time.get_ticks_usec()
+	var n: int = 0
+	for i in range(12):
+		car.speed_kmh = 40.0
+		var np: Vector3 = start + Vector3(0.0, 0.0, float(i) * 0.7)
+		car.global_position = np
+		player.global_position = np
+		cam.snap_now()
+		await get_tree().process_frame
+		var now: int = Time.get_ticks_usec()
+		frames.append(float(now - t_prev) / 1000.0)
+		t_prev = now
+		phys.append(float(fs.phys_ms))
+		steps.append(float(fs.steps))
+		var pf: int = Engine.get_physics_frames()
+		direct.append(float(pf - pf_prev))
+		pf_prev = pf
+		ptime.append(float(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0)
+		n += 1
+	var wall: float = float(Time.get_ticks_usec() - t0) / 1000000.0
+	phys.sort(); steps.sort(); frames.sort(); direct.sort(); ptime.sort()
+	print("FRAMECAP ticks=%d maxsteps=%d frames=%d" % [
+		int(ProjectSettings.get_setting("physics/common/physics_ticks_per_second")),
+		int(ProjectSettings.get_setting("physics/common/max_physics_steps_per_frame")), n])
+	print("FRAMECAP phys_med=%.2f phys_p90=%.2f steps_med=%d steps_max=%d frame_med=%.1f frame_p90=%.1f fps=%.1f" % [
+		phys[n / 2], phys[int(n * 0.9)], int(steps[n / 2]), int(steps[n - 1]),
+		frames[n / 2], frames[int(n * 0.9)], float(n) / wall])
+	get_viewport().get_texture().get_image().save_png("/tmp/framecap_%d_%d.png" % [
+		int(ProjectSettings.get_setting("physics/common/physics_ticks_per_second")),
+		int(ProjectSettings.get_setting("physics/common/max_physics_steps_per_frame"))])
+	print("FRAMECAP engine ticks=%d maxsteps=%d direct_steps_med=%d direct_steps_max=%d ptime_med=%.2f" % [
+		Engine.physics_ticks_per_second, Engine.max_physics_steps_per_frame,
+		int(direct[n / 2]), int(direct[n - 1]), ptime[n / 2]])
+	print("FRAMECAP shot saved")
 	get_tree().quit()
