@@ -730,6 +730,16 @@ of this file). A new gang place is a multi-hour build, not something to start in
 the last ten minutes of a run: next run should take marchetti's two open items
 first (they are small and already diagnosed), then plan the fourth place.
 
+## 0.51 (code 46) - health + hospital + facade work
+
+`https://gofile.io/d/5KEuKDAd` - 98,893,740 bytes, md5 920bff3671ad81cf62513a08da1df96d
+(gofile's own report matches both). Version 0.51 / code 46, cert 5c065d15, same key
+as 0.50 so it installs over it. Both ABIs real ELF (arm64 68 MB, armv7 72 MB),
+zipalign clean, four permissions, updater class present, boot clean at 10188 ms.
+Carries: the health system and the hospital, the window sills and shop glass,
+the 30 Hz / two-step physics cap, and the perf-panel fix that was overriding it.
+Held for him; not sent.
+
 ## Standing requirement: partial updates (recorded Dec 30, not started)
 
 His words: «بس خد بالك في سيتي درايف احفظ عشان لما نكمل شغل عليها تكون بتحديث جزئي»
