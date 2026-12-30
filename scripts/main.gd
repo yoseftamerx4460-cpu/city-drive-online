@@ -3981,11 +3981,19 @@ func _run_primowner() -> void :
 		var item: Array = stack.pop_back()
 		var n: Node = item[0]
 		var own: String = String(item[1])
-		if own == "main":
-			# what is parented straight to the scene root: group it by name prefix,
-			# otherwise a third of the triangles stay unattributed
-			var nm2: String = String(n.name)
-			own = "main/" + (nm2.get_slice("_", 0) if nm2 != "" else n.get_class())
+		if own == "main" or own.begins_with("main/"):
+			# what is parented straight to the scene root has no useful name, so it
+			# is grouped by the mesh it draws: that names the content, not the node
+			var mp: String = ""
+			if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+				mp = (n as MeshInstance3D).mesh.resource_path
+			elif n is MultiMeshInstance3D and (n as MultiMeshInstance3D).multimesh != null and (n as MultiMeshInstance3D).multimesh.mesh != null:
+				mp = (n as MultiMeshInstance3D).multimesh.mesh.resource_path
+			if mp == "":
+				own = "main/" + n.get_class()
+			else:
+				var cut: int = mp.find("assets/")
+				own = "main/" + (mp.substr(cut) if cut >= 0 else mp.get_file())
 		if n is MeshInstance3D:
 			var mi: = n as MeshInstance3D
 			if mi.is_visible_in_tree() and mi.mesh != null:
