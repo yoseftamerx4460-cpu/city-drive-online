@@ -771,3 +771,35 @@ Limits to state honestly when we do it:
 - packs need a public host that does not expire and does not sleep; the Render free
   instance sleeps, so it cannot be the content host (GitHub Releases on a public repo
   is the candidate, still waiting on his OK for a public releases repo)
+
+## Performance: where the triangles are (measured Dec 30, 0.51)
+
+Probe: `--primowner` (scripts/main.gd, commit 0a75b94). It sums triangles per surface
+by owner, counts each node once, and multiplies a multimesh by its instance count.
+Run: `xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --resolution 1280x720 -- --primowner`
+
+Numbers, standing on the main street at 1280x720:
+- 1,996,118 triangles in visible nodes; 928,599 primitives drawn that frame in 481 draw calls
+- multimeshes under the root: 1,297,485 tris over 3,978 instances, in 186 nodes, average
+  21 instances per node - so the multimeshes are ALREADY tiled small. There is no
+  city-wide multimesh, and tiling them buys nothing.
+- single meshes under the root (the vehicles): 621,738 tris over 438 meshes
+- people and traffic: 389,859; places: 270,860; merged street kit: about 150,000;
+  shadow casters: 50,016
+- the coarse far tier for the whole city is 15,776 triangles. The far city is not a cost.
+
+Car models, per instance: minivan 4,862 (surfaces 2,602 + 785 + 560 + 451 + 420 + 32 + 12),
+sedan 3,380, ambulance 2,652, taxi 2,611, estate 1,956, delivery van 1,817. Every car also
+carries a 480-triangle surface, most likely its wheels. There is no lod0/lod1 in the
+project; flat_*_lod2.res is the only version and it has been flattened, which discards
+the engine's own detail levels.
+
+CONCLUSION: the cost is the car geometry, not the submission. The next move is a real
+decimation pass on the glb sources - gltf-transform with the meshoptimizer simplifier
+(free, runs from node, quality target instead of a collapse) - as a build-time step, then
+swap the parked and background cars to the decimated models. Do not collapse a car to a
+box: he walks past these at five metres and notices.
+
+Also learned: a distance-band sum of triangles is meaningless in this project, because a
+multimesh is one mesh with one bounding box. Two earlier plans were built on that mistake.
+
