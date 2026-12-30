@@ -141,7 +141,12 @@ func _shopfront(st: Array, p: Vector3, mw: float, door: bool) -> void:
 	var warm: bool = style != 3
 	var keep_t: Color = tint[SLOT_TRIM]
 	var keep_r: Color = tint[SLOT_ROOF]
-	var keep_g: Color = tint[SLOT_SHOP]
+	# one shade per bay, so a row of shopfronts is not one flat sheet of glass.
+	# It is folded into keep_g, because the pane loop resets the tint to keep_g
+	# after its band variation and would otherwise drop the bay shade.
+	var bay_tint: float = [0.78, 0.95, 1.12, 0.86, 1.0, 0.9][hv % 6]
+	var keep_g: Color = tint[SLOT_SHOP] * bay_tint
+	tint[SLOT_SHOP] = keep_g
 	# frames: pale, dark or warm brown per unit, so the row is not one beige value
 	var frame_c: Color = [Color(0.92, 0.90, 0.86), Color(0.40, 0.40, 0.42), Color(0.66, 0.54, 0.42), Color(0.80, 0.82, 0.85)][hv % 4]
 	# plinth: one line under every bay, door or not
@@ -366,7 +371,11 @@ func _make_mats() -> void:
 	roof.vertex_color_use_as_albedo = true
 	roof.roughness = 0.95
 	var shop: = StandardMaterial3D.new()
-	shop.albedo_color = Color(0.18, 0.21, 0.24, 0.38)
+	# it read as a white panel in several bays: too pale, too see-through, and
+	# every bay the same value. Darker, less transparent, and the vertex colours
+	# now reach it so each bay can sit at its own shade.
+	shop.albedo_color = Color(0.11, 0.14, 0.17, 0.62)
+	shop.vertex_color_use_as_albedo = true
 	shop.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	shop.roughness = 0.10
 	shop.metallic = 0.45
@@ -450,7 +459,14 @@ func _wall(st: Array, centre: Vector3, along: Vector3, length: float, floors: in
 			if piece == ps["win"]:
 				var sx2: float = mw * 0.74 if absf(along.x) > 0.5 else 0.26
 				var sz2: float = 0.26 if absf(along.x) > 0.5 else mw * 0.74
-				_slab(st, p + outward * 0.09 + Vector3(0.0, 0.72, 0.0), sx2, sz2, 0.12, 1.0, SLOT_TRIM)
+				# the sill was 9 cm proud and the same pale value as the wall, so at
+				# walking distance the window still read as paint. It now stands
+				# further out, is thicker, and is dark: a real shadow line under
+				# every window, in the roof slot which is already the dark one.
+				_slab(st, p + outward * 0.17 + Vector3(0.0, 0.70, 0.0), sx2, sz2, 0.16, 1.0, SLOT_ROOF)
+				# and a head band over it, so the opening is framed top and bottom
+				# instead of floating flush in the wall
+				_slab(st, p + outward * 0.07 + Vector3(0.0, 2.42, 0.0), sx2, sz2, 0.10, 1.0, SLOT_ROOF)
 			# residential: a balcony on the street face of every upper floor
 			if district == "res" and front and f > 0 and mw >= 2.0:
 				_slab(st, Vector3(p.x, p.y + 0.10, p.z + 0.55), mw - 0.20, 1.05, 0.16, 1.0, SLOT_TRIM)

@@ -3836,6 +3836,17 @@ func _run_facadeshot() -> void :
 	RenderingServer.force_draw(false)
 	get_viewport().get_texture().get_image().save_png("/tmp/facade/noband.png")
 	print("FACADE saved hid=", hid,)
+	# the numbers that go with the frame: same camera, same run, so a before and
+	# an after can be compared without trusting the eye
+	for _i in range(5):
+		await get_tree().process_frame
+	var _dr: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	var _pr: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+	var _t0: int = Time.get_ticks_usec()
+	for _i in range(5):
+		await get_tree().process_frame
+	var _ms: float = float(Time.get_ticks_usec() - _t0) / 5000.0
+	print("FACADEFRAME draws=", _dr, " prims=", _pr, " frame_ms=", snappedf(_ms, 0.1))
 	get_tree().quit()
 
 func _attrib_measure() -> Array :
