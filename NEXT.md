@@ -729,3 +729,35 @@ Missing: the fourth gang's place, and whatever interior work the three have left
 of this file). A new gang place is a multi-hour build, not something to start in
 the last ten minutes of a run: next run should take marchetti's two open items
 first (they are small and already diagnosed), then plan the fourth place.
+
+## Standing requirement: partial updates (recorded Dec 30, not started)
+
+His words: «بس خد بالك في سيتي درايف احفظ عشان لما نكمل شغل عليها تكون بتحديث جزئي»
+Then: «لا احفظ بس وقتها اشتغل» - record it, do not build it now. It applies the
+moment we next work on City Drive.
+
+What it means: the next build installs once as a normal full update; after that an
+update downloads only what changed, not the whole APK.
+
+Measured on the 0.50 APK (98,881,084 bytes) so nobody has to measure it again:
+- engine libs 48.0 MB compressed (armeabi-v7a 24.7, arm64 23.3) - this is the floor
+  inside every APK and can never arrive as a content update
+- assets 44.0 MB compressed: megakit 9.8, tex 7.8, models 5.6, weapons 1.3, other 19.4
+- classes.dex 1.7 MB, res + signature ~0.5 MB
+- a full-project PCK exported from the Android preset is 124.3 MB uncompressed, so
+  packs must be built per category and compressed, never as one whole-project pack
+
+Mechanism verified on the box, not assumed: ProjectSettings.load_resource_pack(path,
+true) overrides a res:// file at runtime. Probe: baseline file read "from-baseline",
+after mounting a pack with the same path it read "from-pack", ok=true. Same API is
+what Android uses; the phone-side parts (download to user://, mount in the first
+autoload before any scene loads) still need one device run.
+
+Limits to state honestly when we do it:
+- an autoload script cannot be replaced by a pack, because autoloads load before any
+  of our code can mount anything; code changes to those still need the APK
+- the baseline stays inside the APK and packs override it, so first install does not
+  grow and a failed download just plays the baseline
+- packs need a public host that does not expire and does not sleep; the Render free
+  instance sleeps, so it cannot be the content host (GitHub Releases on a public repo
+  is the candidate, still waiting on his OK for a public releases repo)
