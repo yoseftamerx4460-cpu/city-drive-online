@@ -459,14 +459,18 @@ func _wall(st: Array, centre: Vector3, along: Vector3, length: float, floors: in
 			if piece == ps["win"]:
 				var sx2: float = mw * 0.74 if absf(along.x) > 0.5 else 0.26
 				var sz2: float = 0.26 if absf(along.x) > 0.5 else mw * 0.74
-				# the sill was 9 cm proud and the same pale value as the wall, so at
-				# walking distance the window still read as paint. It now stands
-				# further out, is thicker, and is dark: a real shadow line under
-				# every window, in the roof slot which is already the dark one.
-				_slab(st, p + outward * 0.17 + Vector3(0.0, 0.70, 0.0), sx2, sz2, 0.16, 1.0, SLOT_ROOF)
-				# and a head band over it, so the opening is framed top and bottom
-				# instead of floating flush in the wall
-				_slab(st, p + outward * 0.07 + Vector3(0.0, 2.42, 0.0), sx2, sz2, 0.10, 1.0, SLOT_ROOF)
+				# The roof slot does not stay dark here: its tint is the district's
+				# roof colour and the roof texture is pale, so the two bands came out
+				# as white trim. The colour is set explicitly for these two faces, so
+				# they are the shadow they were meant to be whatever the slot carries.
+				var keep_roof: Color = tint[SLOT_ROOF]
+				tint[SLOT_ROOF] = Color(0.15, 0.14, 0.13)
+				# the sill: further out than the wall, and dark, so the shadow falls
+				# under the opening rather than a band sitting on the wall
+				_slab(st, p + outward * 0.15 + Vector3(0.0, 0.70, 0.0), sx2, sz2, 0.14, 1.0, SLOT_ROOF)
+				# a narrow soffit line at the top of the opening, tucked back
+				_slab(st, p + outward * 0.04 + Vector3(0.0, 2.46, 0.0), sx2, sz2, 0.06, 1.0, SLOT_ROOF)
+				tint[SLOT_ROOF] = keep_roof
 			# residential: a balcony on the street face of every upper floor
 			if district == "res" and front and f > 0 and mw >= 2.0:
 				_slab(st, Vector3(p.x, p.y + 0.10, p.z + 0.55), mw - 0.20, 1.05, 0.16, 1.0, SLOT_TRIM)
