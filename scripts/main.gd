@@ -4038,10 +4038,13 @@ func _run_primowner() -> void :
 	print("PRIMOWNER walked at ", Time.get_ticks_msec())
 	# what the multimeshes are made of: triangles per instance and how many there are
 	props.sort_custom(func(a, b): return int(a[1]) * int(a[2]) > int(b[1]) * int(b[2]))
-	var pmax: int = mini(props.size(), 22)
+	# every multimesh node, biggest first, with its instance count: this is the list
+	# that says what the 3,978 instances actually are
+	var pmax: int = mini(props.size(), 40)
 	for pi in range(pmax):
 		var pr: Array = props[pi]
 		print("PRIMPROP %s tris_each=%d instances=%d total=%d owner=%s" % [String(pr[0]).right(46), int(pr[1]), int(pr[2]), int(pr[1]) * int(pr[2]), String(pr[3])])
+	print("PRIMPROP nodes=", props.size())
 	var keys: Array = owners.keys()
 	keys.sort_custom(func(a, b): return int(owners[a]) > int(owners[b]))
 	var total: int = 0
