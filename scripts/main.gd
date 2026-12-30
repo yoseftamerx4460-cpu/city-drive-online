@@ -557,6 +557,9 @@ func _ready() -> void :
 		await _run_lodroundtrip()
 	elif "--attrib" in args:
 		await _run_attrib()
+	elif "--primowner" in args:
+		await _run_primowner()
+		return
 	elif "--primrank" in args:
 		await _run_primrank()
 	elif "--whatdraws" in args:
@@ -3928,6 +3931,95 @@ func _run_attrib() -> void :
 		await _frames(4)
 	get_tree().quit()
 
+func _owner_name(n: Node) -> String:
+	var sc: Script = n.get_script() as Script
+	if sc != null and sc.resource_path != "":
+		return sc.resource_path.get_file().trim_suffix(".gd")
+	var nm: String = String(n.name)
+	if nm != "" and not nm.begins_with("@"):
+		return nm
+	return n.get_class()
+
+## Triangles in one surface. ArrayMesh answers from its lengths, which is cheap;
+## a primitive mesh has no such call and falls back to reading its arrays.
+func _tris_of(m: Mesh, si: int) -> int:
+	if m is ArrayMesh:
+		var il: int = m.surface_get_array_index_len(si)
+		return int((il if il > 0 else m.surface_get_array_len(si)) / 3)
+	var ar: Array = m.surface_get_arrays(si)
+	var ix = ar[Mesh.ARRAY_INDEX]
+	return int((ix.size() if ix != null else ar[Mesh.ARRAY_VERTEX].size()) / 3)
+
+## Who owns the triangles in the frame, by system. MultiMesh is the trap: one
+## mesh with one city-wide bounding box, so its triangles must be multiplied by
+## its instance count and never attributed to a distance band.
+func _run_primowner() -> void :
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	print("PRIMOWNER start")
+	var guard: int = 0
+	while not _boot_closed and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	print("PRIMOWNER booted at ", Time.get_ticks_msec())
+	await _frames(4)
+	var owners: = {}
+	var counts: = {}
+	var root3: Node = get_tree().get_root()
+	var stack: Array = []
+	# owner = the script that owns the subtree, then the node's own name when it has
+	# one. Most of these nodes are auto-named (@Node3D@18), so the script is the only
+	# thing that identifies the system.
+	for c in root3.get_children():
+		for c2 in c.get_children():
+			var own2: String = _owner_name(c2)
+			for c3 in c2.get_children():
+				stack.append([c3, own2 + "/" + _owner_name(c3)])
+			stack.append([c2, own2])
+		stack.append([c, _owner_name(c)])
+	while not stack.is_empty():
+		var item: Array = stack.pop_back()
+		var n: Node = item[0]
+		var own: String = String(item[1])
+		if own == "main":
+			# what is parented straight to the scene root: group it by name prefix,
+			# otherwise a third of the triangles stay unattributed
+			var nm2: String = String(n.name)
+			own = "main/" + (nm2.get_slice("_", 0) if nm2 != "" else n.get_class())
+		if n is MeshInstance3D:
+			var mi: = n as MeshInstance3D
+			if mi.is_visible_in_tree() and mi.mesh != null:
+				var t: int = 0
+				for si in range(mi.mesh.get_surface_count()):
+					t += _tris_of(mi.mesh, si)
+				owners[own] = int(owners.get(own, 0)) + t
+				counts[own] = int(counts.get(own, 0)) + 1
+		elif n is MultiMeshInstance3D:
+			var mm: = n as MultiMeshInstance3D
+			if mm.is_visible_in_tree() and mm.multimesh != null and mm.multimesh.mesh != null:
+				var t2: int = 0
+				var msh: Mesh = mm.multimesh.mesh
+				for si in range(msh.get_surface_count()):
+					t2 += _tris_of(msh, si)
+				var inst: int = mm.multimesh.instance_count
+				var vis: int = mm.multimesh.visible_instance_count
+				if vis > 0 and vis < inst:
+					inst = vis
+				owners[own] = int(owners.get(own, 0)) + t2 * inst
+				counts[own] = int(counts.get(own, 0)) + inst
+		for ch in n.get_children():
+			stack.append([ch, own])
+	print("PRIMOWNER walked at ", Time.get_ticks_msec())
+	var keys: Array = owners.keys()
+	keys.sort_custom(func(a, b): return int(owners[a]) > int(owners[b]))
+	var total: int = 0
+	for k in keys:
+		total += int(owners[k])
+	print("PRIMOWNER total_tris=", total, " draw_monitor_prims=", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), " draws=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	for k in keys:
+		print("PRIMOWNER %s tris=%d instances_or_meshes=%d" % [String(k), int(owners[k]), int(counts[k])])
+	get_tree().quit()
+
 func _run_primrank() -> void :
 	game_active = true
 	_control_frame = Engine.get_process_frames()
@@ -5598,6 +5690,7 @@ func _run_stallprobe() -> void :
 		for k in range(thr.size()):
 			if near > float(thr[k]):
 				sums[k] += tri
+	get_viewport().get_texture().get_image().save_png("/tmp/stall_view.png")
 	print("STALL dist visible_tris=", total_tris, " beyond200=", sums[0], " beyond300=", sums[1], " beyond400=", sums[2], " beyond600=", sums[3], " cam=", cp)
 	for fv in [700.0, 400.0, 300.0, 200.0, 120.0]:
 		if cam0 != null:
