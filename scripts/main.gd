@@ -3965,6 +3965,8 @@ func _run_primowner() -> void :
 	await _frames(4)
 	var owners: = {}
 	var counts: = {}
+	var props: Array = []
+	var seen: = {}
 	var root3: Node = get_tree().get_root()
 	var stack: Array = []
 	# owner = the script that owns the subtree, then the node's own name when it has
@@ -3981,6 +3983,11 @@ func _run_primowner() -> void :
 		var item: Array = stack.pop_back()
 		var n: Node = item[0]
 		var own: String = String(item[1])
+		# the stack seeds each node from up to three ancestors, so without this a
+		# subtree is counted two or three times and every total is inflated
+		if seen.has(n.get_instance_id()):
+			continue
+		seen[n.get_instance_id()] = true
 		if own == "main" or own.begins_with("main/"):
 			# what is parented straight to the scene root has no useful name, so it
 			# is grouped by the mesh it draws: that names the content, not the node
@@ -4015,9 +4022,26 @@ func _run_primowner() -> void :
 					inst = vis
 				owners[own] = int(owners.get(own, 0)) + t2 * inst
 				counts[own] = int(counts.get(own, 0)) + inst
+				var mpath: String = msh.resource_path
+				if mpath == "":
+					mpath = String(mm.name)
+				# name it by what it draws: the first surface's albedo texture
+				if msh.get_surface_count() > 0:
+					var mat: Material = msh.surface_get_material(0)
+					var sm: StandardMaterial3D = mat as StandardMaterial3D
+					if sm != null and sm.albedo_texture != null and sm.albedo_texture.resource_path != "":
+						mpath = sm.albedo_texture.resource_path.get_file()
+				var cutp: int = mpath.find("assets/")
+				props.append([(mpath.substr(cutp) if cutp >= 0 else mpath.get_file()), t2, inst, own])
 		for ch in n.get_children():
 			stack.append([ch, own])
 	print("PRIMOWNER walked at ", Time.get_ticks_msec())
+	# what the multimeshes are made of: triangles per instance and how many there are
+	props.sort_custom(func(a, b): return int(a[1]) * int(a[2]) > int(b[1]) * int(b[2]))
+	var pmax: int = mini(props.size(), 22)
+	for pi in range(pmax):
+		var pr: Array = props[pi]
+		print("PRIMPROP %s tris_each=%d instances=%d total=%d owner=%s" % [String(pr[0]).right(46), int(pr[1]), int(pr[2]), int(pr[1]) * int(pr[2]), String(pr[3])])
 	var keys: Array = owners.keys()
 	keys.sort_custom(func(a, b): return int(owners[a]) > int(owners[b]))
 	var total: int = 0
