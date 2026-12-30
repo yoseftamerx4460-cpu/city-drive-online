@@ -803,3 +803,14 @@ box: he walks past these at five metres and notices.
 Also learned: a distance-band sum of triangles is meaningless in this project, because a
 multimesh is one mesh with one bounding box. Two earlier plans were built on that mistake.
 
+ALTERNATIVE TO DECIMATION, for the same session: 3DTexel, https://3dtexel.com/developers/#public-api
+Free CC0 PBR materials, HDRIs, decals and 3D models for games. Listed in public-apis under
+Art & Design; reported as no auth, CORS allowed, and the page was opened and confirmed on
+29 December. Not verified by me - I have not called it. It matters because Sketchfab is the
+usual source, his free account caps at about twenty downloads a day, and our Google sign-in
+was rejected there, so he has to fetch models himself.
+
+Why it could beat decimation: if a parked car can be rebuilt from CC0 parts with fewer
+triangles than a simplifier would leave while keeping the shape, that is the better route
+and it is free. Judge both on the same 5 m / 15 m / 30 m frames before choosing.
+
