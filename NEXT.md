@@ -814,3 +814,22 @@ Why it could beat decimation: if a parked car can be rebuilt from CC0 parts with
 triangles than a simplifier would leave while keeping the shape, that is the better route
 and it is free. Judge both on the same 5 m / 15 m / 30 m frames before choosing.
 
+## Rule: four checks before any APK goes to him
+
+He has hit "the build you sent does not work" four times in one week across three apps,
+every one of them catchable before sending. `tools/verify_apk.sh <apk> <min_version_code>
+[permissions...]` runs the four checks on the file about to be uploaded and exits non-zero
+on any failure:
+
+1. the content tree is not empty (assets entries > 0, and .godot/assets/scripts present)
+2. the shipped manifest parses, and declares every permission the feature needs
+3. versionCode is above what he already has, and both armeabi-v7a and arm64-v8a are
+   present as real ELF libraries
+4. the resource table parses, every res/*.xml parses, and the launcher icon and app theme
+   referenced by the manifest resolve in the resource table by id
+
+Verified both ways: 0.51 passes all four, and each check fails correctly when it should
+(min versionCode equal, a permission that is not declared, a file that is not an APK).
+
+For anything delivered through an in-app updater, run it on the uploaded artifact, not
+the local file, because that is what his phone downloads. Never ship on a warning.
