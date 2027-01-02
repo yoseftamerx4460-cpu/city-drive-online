@@ -557,6 +557,12 @@ func _ready() -> void :
 		await _run_lodroundtrip()
 	elif "--attrib" in args:
 		await _run_attrib()
+	elif "--curtaintest" in args:
+		await _run_curtaintest()
+		return
+	elif "--joinprobe" in args:
+		await _run_joinprobe()
+		return
 	elif "--primowner" in args:
 		await _run_primowner()
 		return
@@ -3953,6 +3959,66 @@ func _tris_of(m: Mesh, si: int) -> int:
 ## Who owns the triangles in the frame, by system. MultiMesh is the trap: one
 ## mesh with one city-wide bounding box, so its triangles must be multiplied by
 ## its instance count and never attributed to a distance band.
+## Isolates the connect curtain on its own: create it, take it to ready, let it
+## free itself, and see whether the HUD and the pad come back.
+func _run_curtaintest() -> void :
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var guard: int = 0
+	while not _boot_closed and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	await _frames(6)
+	var pad: Node = get_node_or_null("/root/Pad")
+	print("CURTAIN before hud=", hud.visible, " pad=", (pad.visible if pad != null else null))
+	var ui: CanvasLayer = load("res://scripts/net_connect_ui.gd").new()
+	get_tree().root.add_child(ui)
+	await _frames(4)
+	print("CURTAIN up hud=", hud.visible, " pad=", (pad.visible if pad != null else null), " in_tree=", ui.is_inside_tree())
+	ui.set_stage("ready", 1.0)
+	for i in range(8):
+		await _frames(4)
+		print("CURTAIN t=%d alive=%s hud=%s pad=%s" % [i, str(is_instance_valid(ui) and ui.is_inside_tree()), str(hud.visible), str(pad.visible if pad != null else null)])
+	get_viewport().get_texture().get_image().save_png("/tmp/curtain_after.png")
+	for n in get_tree().get_root().get_children():
+		var cl: = n as CanvasLayer
+		if cl != null and cl.visible:
+			print("CURTAIN layer=%d name=%s children=%d" % [cl.layer, String(cl.name), cl.get_child_count()])
+	get_tree().quit()
+
+## Reproduces exactly what he did: the game is up, then the online button is
+## pressed, and we watch what the tree looks like while the curtain is up and
+## after it goes. Prints every visible CanvasLayer and saves frames.
+func _run_joinprobe() -> void :
+	game_active = true
+	_control_frame = Engine.get_process_frames()
+	var guard: int = 0
+	while not _boot_closed and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	await _frames(6)
+	var net: Node = get_node_or_null("/root/Net")
+	print("JOINPROBE before role=", net.role, " online=", net.online, " hud=", hud.visible if hud != null else null)
+	print("JOINPROBE join -> ", net.join_default())
+	for i in range(40):
+		await _frames(4)
+		var ui: Node = net.get("ui")
+		print("JOINPROBE t=%d online=%s welcomed=%s ready_sent=%s ui=%s hud=%s pad=%s" % [i, str(net.online), str(net.welcomed), str(net.get("_ready_sent")), ("yes" if ui != null else "no"), str(hud.visible if hud != null else null), str(get_node_or_null("/root/Pad").visible if get_node_or_null("/root/Pad") != null else null)])
+		if i == 6 or i == 12 or i == 30:
+			get_viewport().get_texture().get_image().save_png("/tmp/join_%02d.png" % i)
+	print("JOINPROBE layers:")
+	for n in get_tree().get_root().get_children():
+		var cl: = n as CanvasLayer
+		if cl != null and cl.visible:
+			var rects: int = 0
+			for c in cl.get_children():
+				var cr: = c as ColorRect
+				if cr != null and cr.color.a > 0.5:
+					rects += 1
+			print("JOINPROBE layer=%d name=%s children=%d opaque_rects=%d" % [cl.layer, String(cl.name), cl.get_child_count(), rects])
+	get_viewport().get_texture().get_image().save_png("/tmp/join_final.png")
+	get_tree().quit()
+
 func _run_primowner() -> void :
 	game_active = true
 	_control_frame = Engine.get_process_frames()
