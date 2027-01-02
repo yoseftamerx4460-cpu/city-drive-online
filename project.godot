@@ -17,6 +17,7 @@ config/icon="res://assets/icon/icon.png"
 
 [autoload]
 
+Packs="*res://scripts/packs.gd"
 Locale="*res://scripts/locale.gd"
 Pad="*res://scripts/pad.gd"
 Stats="*res://scripts/stats.gd"

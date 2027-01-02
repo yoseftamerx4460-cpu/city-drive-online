@@ -41,6 +41,13 @@ var _last_byte_ms: int = 0
 var _changed: bool = false
 var _part_path: String = ""
 
+func _ready() -> void:
+	# first autoload in the project: whatever is already downloaded mounts here,
+	# before any scene or any other autoload reads a texture or a script
+	var n: int = boot()
+	if n > 0:
+		print("packs: mounted ", n, " on boot")
+
 func boot() -> int:
 	DirAccess.make_dir_recursive_absolute(DIR)
 	_state = _load_state()
