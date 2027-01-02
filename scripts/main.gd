@@ -557,6 +557,9 @@ func _ready() -> void :
 		await _run_lodroundtrip()
 	elif "--attrib" in args:
 		await _run_attrib()
+	elif "--packprobe" in args:
+		await _run_packprobe()
+		return
 	elif "--curtaintest" in args:
 		await _run_curtaintest()
 		return
@@ -3959,6 +3962,30 @@ func _tris_of(m: Mesh, si: int) -> int:
 ## Who owns the triangles in the frame, by system. MultiMesh is the trap: one
 ## mesh with one city-wide bounding box, so its triangles must be multiplied by
 ## its instance count and never attributed to a distance band.
+## End-to-end test of the content pack system against a local HTTP server:
+## fetch the manifest, download a pack, verify its sha256, then mount it and read
+## a file the pack overrides.
+func _run_packprobe() -> void :
+	var url: String = ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--packurl="):
+			url = a.substr(10)
+	print("PACKPROBE before=", FileAccess.get_file_as_string("res://probe_override.txt"))
+	var packs: Node = load("res://scripts/packs.gd").new()
+	packs.set("manifest_url", url)
+	add_child(packs)
+	var mounted: int = packs.boot()
+	print("PACKPROBE boot mounted=", mounted)
+	packs.finished.connect(func(ok: bool, reason: String, changed: bool) -> void :
+		print("PACKPROBE finished ok=", ok, " reason=", reason, " changed=", changed)
+		var again: int = packs.boot()
+		print("PACKPROBE remount=", again, " after=", FileAccess.get_file_as_string("res://probe_override.txt"))
+		get_tree().quit())
+	packs.check_and_apply()
+	await get_tree().create_timer(30.0).timeout
+	print("PACKPROBE timeout")
+	get_tree().quit()
+
 ## Isolates the connect curtain on its own: create it, take it to ready, let it
 ## free itself, and see whether the HUD and the pad come back.
 func _run_curtaintest() -> void :
