@@ -24,6 +24,10 @@ var _time_lbl: Label
 var _clock_lbl: Label
 var _hud_hidden: bool = false
 var _pad_hidden: bool = false
+# the exact nodes this curtain hid, so it can put back those and only those,
+# whether it leaves through the dismiss path or through the tree
+var _hid_nodes: Array = []
+var _hid_pad: CanvasLayer = null
 
 ## the drawn bar, recomputed on every resize
 var bar_w: float = 640.0
@@ -79,25 +83,32 @@ func _hide_game_hud() -> void :
 		if c != null and c.visible:
 			c.visible = false
 			_hud_hidden = true
+			_hid_nodes.append(c)
 	# the on-screen stick and buttons live in their own autoload layer, not in
 	# the HUD: they are the other thing that shows through this screen
 	var pad: = get_node_or_null("/root/Pad") as CanvasLayer
 	if pad != null and pad.visible:
 		pad.visible = false
 		_pad_hidden = true
+		_hid_pad = pad
+
+## Put the game back. Called from the dismiss path and from _exit_tree, because
+## a curtain that goes away without this leaves a black screen with no HUD and
+## no buttons on it, which is exactly what he saw.
+func _restore_game_hud() -> void :
+	for n in _hid_nodes:
+		var c: = n as CanvasLayer
+		if c != null and is_instance_valid(c):
+			c.visible = true
+	_hid_nodes.clear()
+	_hud_hidden = false
+	if _hid_pad != null and is_instance_valid(_hid_pad):
+		_hid_pad.visible = true
+	_hid_pad = null
+	_pad_hidden = false
 
 func _exit_tree() -> void :
-	if _hud_hidden:
-		for n in get_tree().get_nodes_in_group("game_hud"):
-			var c: = n as CanvasLayer
-			if c != null:
-				c.visible = true
-		_hud_hidden = false
-	if _pad_hidden:
-		var pad: = get_node_or_null("/root/Pad") as CanvasLayer
-		if pad != null:
-			pad.visible = true
-		_pad_hidden = false
+	_restore_game_hud()
 
 func _mk_label(text: String, col: Color, px: int) -> Label:
 	var l: = Label.new()
@@ -205,6 +216,18 @@ func _process(delta: float) -> void :
 			closing = 0.0
 		closing += delta
 		if closing > 0.9:
+			_restore_game_hud()
+			queue_free()
+			return
+	# nothing may leave him looking at a dead screen: if the connect has not got
+	# through in 75 s, say so and give the game back
+	if stage != "ready" and stage != "failed" and shown_t > 75.0:
+		_set_stage("failed", 0.0)
+		closing = 0.0
+	if stage == "failed" and closing >= 0.0:
+		closing += delta
+		if closing > 2.5:
+			_restore_game_hud()
 			queue_free()
 			return
 	_bar.queue_redraw()

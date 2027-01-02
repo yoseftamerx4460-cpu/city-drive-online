@@ -207,19 +207,28 @@ func start_server(port: int) -> void :
 	print("NET server listening ", "ws" if _ws else "udp", " port ", port, " relay=", _relay,
 		" ready_in_ms=", Time.get_ticks_msec() - _boot_ms, " t=", Time.get_ticks_msec())
 
+## A freed node is not null in GDScript, so every use of the curtain has to ask
+## whether it is still valid, not just whether a reference exists. A dangling one
+## used to abort the connect half-way and leave the screen with no HUD and no
+## curtain on it: that is the black screen he reported.
+func _ui_ok() -> bool:
+	return ui != null and is_instance_valid(ui)
+
 func _ensure_ui() -> void :
-	if ui != null:
+	if _ui_ok():
 		return
+	ui = null
 	if DisplayServer.get_name() == "headless":
 		return
 	ui = load("res://scripts/net_connect_ui.gd").new()
 	get_tree().root.add_child(ui)
+	ui.tree_exiting.connect(func() -> void : ui = null)
 
 func start_client(host: String, port: int) -> void :
 	_tries += 1
 	_dial_t = 0.0
 	_ensure_ui()
-	if ui != null:
+	if _ui_ok():
 		ui.set_stage("dial", 0.08)
 	print("NET dial t=", Time.get_ticks_msec(), " attempt ", _tries)
 	var err: int = OK
@@ -252,7 +261,7 @@ func start_client(host: String, port: int) -> void :
 
 func _on_connected() -> void :
 	my_id = multiplayer.get_unique_id()
-	if ui != null:
+	if _ui_ok():
 		ui.set_stage("transport", 0.35)
 	_hello.rpc_id(1, PROTO, "player%d" % my_id)
 	print("NET transport up, my id ", my_id)
@@ -265,7 +274,7 @@ func _on_failed() -> void :
 		print("NET retry ", _tries + 1)
 		start_client(_join_host, _port)
 		return
-	if ui != null:
+	if _ui_ok():
 		ui.set_stage("failed", 0.0)
 	connect_failed.emit("connection_failed")
 
@@ -338,7 +347,13 @@ func _welcome(proto: int, id: int, slot: int) -> void :
 	welcomed = true
 	_reconnect_tries = 0
 	_ready_sent = false
-	if ui != null:
+	# the teleport above moves him across the map; the chase camera was never told,
+	# so it stayed where it was and looked at the inside of a wall. Snap it to him.
+	if main != null and main.get("cam") != null:
+		var cm: Node = main.get("cam")
+		if cm != null and cm.has_method("snap_now"):
+			cm.call("snap_now")
+	if _ui_ok():
 		ui.set_stage("welcome", 0.7)
 	net_status.emit("connected")
 	print("NET welcome: id ", id, " slot ", slot, " joined t=", Time.get_ticks_msec(), " after ", _tries, " attempt(s)")
@@ -464,7 +479,7 @@ func _physics_process(delta: float) -> void :
 			_hard_redial()
 	if role == "client" and welcomed and not _ready_sent:
 		_ready_sent = true
-		if ui != null:
+		if _ui_ok():
 			ui.set_stage("ready", 1.0)
 	if role == "client" and not welcomed:
 		_wait_t += delta
