@@ -19,8 +19,11 @@ signal finished(ok: bool, reason: String, changed: bool)
 const BuildInfo = preload("res://scripts/build_info.gd")
 
 ## Set when the release host is decided. It must serve a JSON manifest:
-##   {"build": 47, "packs": [{"name": "scripts", "version": 3, "url": "https://...",
-##                            "size": 123456, "sha256": "hex"}, ...]}
+##   {"build": 53, "needs_new_apk": false,
+##    "patch": {"name": "p53", "version": 53, "url": "https://...", "size": 5760,
+##              "sha256": "hex", "base": "p52"}}
+## A patch is built with Godot's own --export-patch against the base pack of the
+## build the phone already has, so it carries only the files that changed.
 var manifest_url: String = ""
 
 const DIR: String = "user://packs"
@@ -41,6 +44,19 @@ var _last_byte_ms: int = 0
 var _changed: bool = false
 var _part_path: String = ""
 
+## Called by the game once it is running on the mounted packs. Until this has run
+## for a pack, that pack is "pending": if the next launch finds it still pending,
+## the game did not survive it and the pack is thrown away.
+func confirm_boot() -> void:
+	var dirty: bool = false
+	for n in _state.keys():
+		var e: Dictionary = _state[n]
+		if not bool(e.get("ok", false)):
+			e["ok"] = true
+			dirty = true
+	if dirty:
+		_save_state()
+
 func _ready() -> void:
 	# first autoload in the project: whatever is already downloaded mounts here,
 	# before any scene or any other autoload reads a texture or a script
@@ -52,6 +68,16 @@ func boot() -> int:
 	DirAccess.make_dir_recursive_absolute(DIR)
 	_state = _load_state()
 	var mounted: int = 0
+	# a pack that was never confirmed means the last launch died on it: drop it
+	for n in _state.keys().duplicate():
+		var e: Dictionary = _state[n]
+		if not bool(e.get("ok", false)):
+			var p2: String = DIR.path_join(String(n) + ".pck")
+			if FileAccess.file_exists(p2):
+				DirAccess.remove_absolute(p2)
+			_state.erase(n)
+			push_warning("packs: dropped unconfirmed pack %s" % n)
+	_save_state()
 	# every pack already on disk goes in now, before anything reads a texture
 	var names: Array = _state.keys()
 	names.sort()
@@ -85,20 +111,22 @@ func _on_manifest(_result: int, code: int, _headers: PackedStringArray, body: Pa
 		return
 	var man: Dictionary = parsed
 	build = int(man.get("build", 0))
-	# a manifest from a newer build describes files this APK does not have
+	# the engine, a native plugin or the manifest itself changed: no patch can fix
+	# that, so say so instead of downloading something that will not apply
+	if bool(man.get("needs_new_apk", false)):
+		finished.emit(false, "needs_new_apk", false)
+		return
 	if build != 0 and build > BuildInfo.CODE:
 		finished.emit(false, "manifest_newer", false)
 		return
 	_queue.clear()
-	for p in man.get("packs", []):
-		var pk: Dictionary = p
+	var patch = man.get("patch", null)
+	if typeof(patch) == TYPE_DICTIONARY:
+		var pk: Dictionary = patch
 		var name: String = String(pk.get("name", ""))
-		if name == "":
-			continue
 		var have: Dictionary = _state.get(name, {})
-		if int(have.get("version", -1)) == int(pk.get("version", -2)):
-			continue
-		_queue.append(pk)
+		if name != "" and int(have.get("version", -1)) != int(pk.get("version", -2)):
+			_queue.append(pk)
 	if _queue.is_empty():
 		finished.emit(true, "up_to_date", false)
 		return
@@ -164,7 +192,7 @@ func _on_pack_done(_result: int, response: int, _headers: PackedStringArray, _bo
 	if DirAccess.rename_absolute(_part_path, full) != OK:
 		_fail("rename")
 		return
-	_state[name] = {"version": int(_target.get("version", 0)), "sha256": digest}
+	_state[name] = {"version": int(_target.get("version", 0)), "sha256": digest, "ok": false}
 	_changed = true
 	_next()
 
